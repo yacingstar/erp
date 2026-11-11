@@ -22,7 +22,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *   <li>Database access outside a transaction (auto-commit) sees no tenant, so no rows: always use a transaction.</li>
  *   <li>Code started on another thread ({@code @Async}, executors) does not inherit the tenant.</li>
  * </ul>
- * Later (phase B), a web filter will call {@code runAs(tenantOfLoggedInUser, () -> chain.doFilter(...))}.
+ * For a web request of a logged-in user, {@code CurrentUserFilter} binds the user AND its tenant
+ * (through {@code CurrentUserContext}) around the rest of the request.
  */
 public final class TenantContext {
 

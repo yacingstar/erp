@@ -1,0 +1,157 @@
+package dz.erp.backend.platform.auth;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * SQL of the login / session code (JdbcClient, raw SQL). Every method must be called inside a transaction.
+ * <ul>
+ *   <li>{@link #findForLogin} and {@link #recordLoginResult} call SECURITY DEFINER functions: they work before the
+ *       tenant is known;</li>
+ *   <li>all other methods are plain queries filtered by Row-Level Security: call them inside
+ *       {@code TenantContext.runAs(tenant)} (they only ever see the user's own tenant).</li>
+ * </ul>
+ */
+@Repository
+class AuthRepository {
+
+	record LoginRow(long userId, long tenantId, String passwordHash, boolean userActive, String tenantStatus,
+			LocalDate subscriptionEndsOn, int failedLoginCount, OffsetDateTime lockedUntil) {
+	}
+
+	record StatusRow(boolean userActive, String tenantStatus, LocalDate subscriptionEndsOn) {
+	}
+
+	record UserRow(long id, String fullName, String phone, String email, String language, boolean owner) {
+	}
+
+	record TenantRow(long id, String name, LocalDate subscriptionEndsOn) {
+	}
+
+	record CompanyRow(long id, String legalName, String tradeName, String currency) {
+	}
+
+	record DepotRow(long id, String code, String name) {
+	}
+
+	/** One row per (access row, permission of its role); permission is null for a role without permissions. */
+	record AccessRow(Long depotId, String permission) {
+	}
+
+	private final JdbcClient jdbc;
+
+	AuthRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	// ---------- before the tenant is known (SECURITY DEFINER functions) ----------
+
+	Optional<LoginRow> findForLogin(String login) {
+		return jdbc.sql("""
+				SELECT user_id, tenant_id, password_hash, user_active, tenant_status,
+				       subscription_ends_on, failed_login_count, locked_until
+				  FROM auth_find_user(?)
+				""")
+			.param(login)
+			.query((rs, rowNum) -> new LoginRow(rs.getLong("user_id"), rs.getLong("tenant_id"),
+					rs.getString("password_hash"), rs.getBoolean("user_active"), rs.getString("tenant_status"),
+					rs.getObject("subscription_ends_on", LocalDate.class), rs.getInt("failed_login_count"),
+					rs.getObject("locked_until", OffsetDateTime.class)))
+			.optional();
+	}
+
+	void recordLoginResult(long userId, boolean success) {
+		jdbc.sql("SELECT auth_record_login_result(?, ?)").param(userId).param(success).query().listOfRows();
+	}
+
+	// ---------- inside the user's tenant (RLS) ----------
+
+	Optional<StatusRow> status(long userId) {
+		return jdbc.sql("""
+				SELECT u.active, t.status, t.subscription_ends_on
+				  FROM app_user u
+				  JOIN tenant t ON t.id = u.tenant_id
+				 WHERE u.id = ?
+				""")
+			.param(userId)
+			.query((rs, rowNum) -> new StatusRow(rs.getBoolean("active"), rs.getString("status"),
+					rs.getObject("subscription_ends_on", LocalDate.class)))
+			.optional();
+	}
+
+	Optional<UserRow> user(long userId) {
+		return jdbc.sql("SELECT id, full_name, phone, email, language, is_owner FROM app_user WHERE id = ?")
+			.param(userId)
+			.query((rs, rowNum) -> new UserRow(rs.getLong("id"), rs.getString("full_name"), rs.getString("phone"),
+					rs.getString("email"), rs.getString("language"), rs.getBoolean("is_owner")))
+			.optional();
+	}
+
+	Optional<TenantRow> tenant(long tenantId) {
+		return jdbc.sql("SELECT id, name, subscription_ends_on FROM tenant WHERE id = ?")
+			.param(tenantId)
+			.query((rs, rowNum) -> new TenantRow(rs.getLong("id"), rs.getString("name"),
+					rs.getObject("subscription_ends_on", LocalDate.class)))
+			.optional();
+	}
+
+	/** All active companies of the tenant (for the owner). */
+	List<CompanyRow> activeCompanies() {
+		return jdbc.sql("""
+				SELECT id, legal_name, trade_name, currency
+				  FROM company
+				 WHERE active
+				 ORDER BY legal_name, id
+				""")
+			.query(CompanyRow.class)
+			.list();
+	}
+
+	/** Active companies where the user has at least one access row. */
+	List<CompanyRow> activeCompaniesOf(long userId) {
+		return jdbc.sql("""
+				SELECT c.id, c.legal_name, c.trade_name, c.currency
+				  FROM company c
+				 WHERE c.active
+				   AND EXISTS (SELECT 1 FROM user_access ua WHERE ua.company_id = c.id AND ua.user_id = ?)
+				 ORDER BY c.legal_name, c.id
+				""")
+			.param(userId)
+			.query(CompanyRow.class)
+			.list();
+	}
+
+	Optional<CompanyRow> activeCompany(long companyId) {
+		return jdbc.sql("SELECT id, legal_name, trade_name, currency FROM company WHERE id = ? AND active")
+			.param(companyId)
+			.query(CompanyRow.class)
+			.optional();
+	}
+
+	List<DepotRow> activeDepots(long companyId) {
+		return jdbc.sql("SELECT id, code, name FROM depot WHERE company_id = ? AND active ORDER BY code, id")
+			.param(companyId)
+			.query(DepotRow.class)
+			.list();
+	}
+
+	List<AccessRow> access(long userId, long companyId) {
+		return jdbc.sql("""
+				SELECT ua.depot_id, rp.permission
+				  FROM user_access ua
+				  LEFT JOIN role_permission rp ON rp.role_id = ua.role_id
+				 WHERE ua.user_id = ?
+				   AND ua.company_id = ?
+				""")
+			.param(userId)
+			.param(companyId)
+			.query((rs, rowNum) -> new AccessRow(rs.getObject("depot_id", Long.class), rs.getString("permission")))
+			.list();
+	}
+
+}
