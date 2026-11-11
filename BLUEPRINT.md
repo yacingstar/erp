@@ -44,7 +44,7 @@ Confirmed project reference. Change it only by explicit decision.
 | Deployment | Cloud only |
 | Connectivity | Always online, no offline mode (advise clients to keep a 4G backup) |
 | Languages | French + Arabic (RTL) from day 1; documents FR / AR / bilingual |
-| Currency | DZD only in v1; every amount stores its currency (multi-currency ready) |
+| Currency | DZD only in v1; every document stores its currency (`currency`, default DZD); master-data prices and costs are in the company currency (`company.currency`) |
 | Localization | RC/NIF/NIS/AI on documents, TVA 19% / 9% / exempt, droit de timbre on cash payments, IFU-regime clients, gapless legal numbering |
 | Design rule | Data model is ledger-ready from day 1 so v2.0 accounting plugs in |
 
@@ -107,6 +107,32 @@ Confirmed project reference. Change it only by explicit decision.
 | Customers / suppliers | Separate tables |
 | Seed data | Default TVA rates (19 / 9 / 0), units and price levels are created by the app when a company is created, not by migration |
 | Customer debt | Never stored; computed from invoices and payments (Group 6) |
+
+### Group 3 — Sales (`backend/src/main/resources/db/migration/V4__sales.sql`)
+
+| Topic | Decision |
+|---|---|
+| Tables | `stamp_duty_bracket`, `sales_document`, `sales_document_line`, `sales_invoice_delivery` |
+| One document table | `sales_document` holds proforma, BL, invoice and credit note, told apart by `doc_type` (`PROFORMA`, `DELIVERY`, `INVOICE`, `CREDIT_NOTE`) |
+| Two sales paths | (1) BL → invoice: one invoice groups several BLs of the same customer (`sales_invoice_delivery`, a BL can be invoiced only once). (2) Direct invoice. Stock leaves exactly once: with the BL, or with the direct invoice (`moves_stock = true`); an invoice created from BLs has `moves_stock = false`. A proforma never moves stock |
+| Discounts | Line discount % + one global discount % on the document |
+| Counter sale | A direct invoice, paid immediately (`is_counter_sale = true`), for a default customer "Client comptoir" |
+| Snapshot | At validation the customer data (name, address, wilaya, RC/NIF/NIS/AI, tax regime, TVA exemption) is copied onto the document; lines keep description, unit price HT and TVA rate. Later changes to the customer or product never alter a validated document |
+| Life cycle | `DRAFT` → `VALIDATED` → `CANCELLED`. Only proforma and BL can be cancelled (reason required); an invoice is never cancelled, it is corrected by a credit note (`source_document_id` required) |
+| Numbering | The legal number is assigned at validation, from `document_sequence`, inside the validating transaction; drafts have no number |
+| Stamp duty | Brackets in `stamp_duty_bracket`, entered by the company from the current Loi de Finances (never hard-coded); applied only on an `INVOICE` paid in `CASH` |
+| Quantities | A line is in the chosen packaging (`quantity`) and also stores `qty_base` (base unit, used by stock); `unit_cost` keeps the CMUP at validation for margin reports |
+
+**Totals calculation rules** (computed by the application, to be confirmed by the accountant):
+
+```
+line total HT = round(qty x unit price HT x (1 - line discount %), 2)
+subtotal HT = sum of line totals; global discount = round(subtotal x global %, 2); total HT = subtotal - global discount
+TVA per rate = round(HT base of that rate after global discount x rate, 2), summed;
+  0 if customer TVA-exempt or IFU, or company IFU
+stamp duty only on INVOICE paid CASH, from stamp_duty_bracket; total TTC = total HT + TVA + stamp duty
+(to be confirmed by the accountant)
+```
 
 ## 5. Non-code tasks
 
