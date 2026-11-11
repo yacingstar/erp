@@ -198,20 +198,22 @@ OUT moves carry the CMUP of that moment in stock_move.unit_cost
 ```
 invoice remaining = invoice TTC - its validated credit notes - allocations of validated, not bounced payments
 customer balance = opening balance + validated invoices - validated credit notes - validated, not bounced, not cancelled payments
+supplier balance = opening balance + validated supplier invoices - validated supplier credit notes - validated, not bounced, not cancelled payments OUT
 customer advance = payment amount - sum of its allocations
 treasury balance = sum of the account's treasury movements
 ```
 
 ## Pending hardening (database security step, before the Java code)
 
-- [ ] Create a dedicated app database role (NOSUPERUSER, NOBYPASSRLS); the app connects with it, migrations keep the owner role.
-- [ ] Real RLS test as the app role: tenant 1 must not see or write tenant 2 rows.
-- [ ] App role gets no INSERT/UPDATE/DELETE on stock_level; the stock_move trigger function becomes SECURITY DEFINER with a fixed search_path.
-- [ ] No TRUNCATE for the app role on any table.
-- [ ] Trigger: a reversal move must match its original (same depot, product, lot; opposite quantity).
-- [ ] SECURITY DEFINER login lookup function (find app_user by phone/email before the tenant is known).
-- [ ] Java rule: insert a document's stock moves sorted by product_id, then lot_id (avoids deadlocks).
-- [ ] Trigger: allocations of a payment must never exceed its amount (and never exceed the invoice remaining).
+- [x] Create a dedicated app database role (NOSUPERUSER, NOBYPASSRLS); the app connects with it, migrations keep the owner role.
+- [x] Real RLS test as the app role: tenant 1 must not see or write tenant 2 rows.
+- [x] App role gets no INSERT/UPDATE/DELETE on stock_level; the stock_move trigger function becomes SECURITY DEFINER with a fixed search_path.
+- [x] No TRUNCATE for the app role on any table.
+- [x] Trigger: a reversal move must match its original (same depot, product, lot; opposite quantity).
+- [x] SECURITY DEFINER login lookup function (find app_user by phone/email before the tenant is known).
+- [ ] Java rule: insert a document's stock moves sorted by product_id, then lot_id (avoids deadlocks). Recorded in CLAUDE.md section 4; to apply when the stock Java code is written.
+- [x] Trigger: allocations of a payment must never exceed its amount. "Never exceed the invoice remaining" stays an application rule (checked by Java, not by the database).
+- [ ] Platform admin path to create tenants/companies (SECURITY DEFINER functions or a separate admin role).
 
 ## 5. Non-code tasks
 

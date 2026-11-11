@@ -2,12 +2,23 @@ spring:
   application:
     name: backend
   datasource:
-    url: jdbc:postgresql://localhost:5432/erp  
-    username: erp
-    password: erp
+    url: jdbc:postgresql://localhost:5432/erp
+    # The application connects as erp_app: no superuser, Row-Level Security always applies.
+    username: erp_app
+    # Password from the environment variable ERP_APP_DB_PASSWORD.
+    # 'erp_app_dev' is a DEV-ONLY default for the local Docker database. Production MUST set the variable.
+    password: ${ERP_APP_DB_PASSWORD:erp_app_dev}
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
   flyway:
     enabled: true
+    # Flyway migrates as the OWNER role (creates tables, roles, grants). The app never uses this role.
+    # 'erp' / 'erp' are the DEV-ONLY defaults of compose.yaml. Production MUST set both variables.
+    user: ${ERP_DB_OWNER_USER:erp}
+    password: ${ERP_DB_OWNER_PASSWORD:erp}
+    placeholders:
+      # Used by db/migration/afterMigrate.sql to (re)set erp_app's password at every start.
+      # Same value as the datasource password above, so the two can never differ.
+      erp_app_password: ${spring.datasource.password}
