@@ -83,7 +83,7 @@ Confirmed project reference. Change it only by explicit decision.
 | Deleting | Master data archived (`active` flag); validated documents never deleted — cancelled or corrected by avoir/return; only drafts can be deleted |
 | Audit | `created_at`, `created_by`, `updated_at`, `updated_by` on every table + one `audit_log` table (user, time, record, old → new values as JSONB) for important changes |
 
-### Group 1 — Platform (`schema/V1__platform.sql`)
+### Group 1 — Platform (`backend/src/main/resources/db/migration/V1__platform.sql`)
 
 | Topic | Decision |
 |---|---|
