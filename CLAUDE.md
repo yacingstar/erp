@@ -27,6 +27,19 @@ do not contradict it; it changes only by explicit decision of the developer.
 
 `JAVA_HOME` must point to JDK 25.
 
+Database roles and passwords (no real password is in git):
+- `erp` = owner role, used ONLY by Flyway (`spring.flyway.user/password`, env `ERP_DB_OWNER_USER` /
+  `ERP_DB_OWNER_PASSWORD`, dev default `erp`/`erp` from `compose.yaml`).
+- `erp_app` = the role the application connects with. Created by V10. Its password comes from the env
+  variable `ERP_APP_DB_PASSWORD`; the Flyway callback `db/migration/afterMigrate.sql` (re)sets it at every
+  start, so the database and the app always use the same value.
+- Dev: nothing to do. Without the variable, the dev-only default `erp_app_dev` (in `application.yaml`) is used.
+  To use another dev password: set `ERP_APP_DB_PASSWORD` before `.\mvnw spring-boot:run`
+  (PowerShell: `$env:ERP_APP_DB_PASSWORD = "..."`). The password must not contain a single quote (`'`).
+- Production: ops MUST set `ERP_APP_DB_PASSWORD`, `ERP_DB_OWNER_USER`, `ERP_DB_OWNER_PASSWORD` (never the defaults).
+- psql as the app role (to test RLS): `docker compose exec postgres psql -U erp -d erp`, then
+  `SET ROLE erp_app;` and `SELECT set_config('app.tenant_id', '<id>', false);`.
+
 ## 4. Database rules (always follow)
 
 - Every schema change = a NEW Flyway file in `backend/src/main/resources/db/migration`
@@ -53,6 +66,8 @@ do not contradict it; it changes only by explicit decision of the developer.
   blocks UPDATE/DELETE, corrections are reversal rows.
 - stock_level is written ONLY by the stock_move trigger. Java never inserts/updates it; it only reads it.
 - Documents without amounts (stock_transfer, inventory_count) have no currency column.
+- The app connects as erp_app (no superuser, RLS enforced); Flyway migrates as the owner role.
+- Insert a document's stock moves sorted by product_id, then lot_id (avoids deadlocks).
 
 ## 5. Architecture
 
@@ -73,3 +88,5 @@ do not contradict it; it changes only by explicit decision of the developer.
 - The developer is an intermediate dev who is learning: at the end, explain what you changed and
   WHY, in simple words, file by file, in a short list.
 - Don't commit unless the prompt says to.
+- At the end of every prompt, write your final report (what you did, test results,
+  things noticed but not fixed) to reports/NN-short-name.md, NN = the prompt number.
