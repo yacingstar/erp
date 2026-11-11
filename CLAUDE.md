@@ -44,6 +44,7 @@ do not contradict it; it changes only by explicit decision of the developer.
 - Validated documents are never deleted or edited: they are cancelled or corrected with a
   credit note (avoir) / return. Only drafts can be deleted.
 - Legal numbering is gapless: use the `document_sequence` table, taken inside the validating transaction.
+- Every document header table has `currency CHAR(3) NOT NULL DEFAULT 'DZD'`; its lines and amounts are in that currency.
 - Integrity across tenants/companies: every reference to company, app_user or role uses a composite FK
   (tenant_id, x_id) -> x (tenant_id, id); every reference to a depot or master-data row uses
   (company_id, x_id) -> x (company_id, id). Foreign keys ignore RLS, so these FKs are what block

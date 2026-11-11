@@ -44,7 +44,7 @@ Confirmed project reference. Change it only by explicit decision.
 | Deployment | Cloud only |
 | Connectivity | Always online, no offline mode (advise clients to keep a 4G backup) |
 | Languages | French + Arabic (RTL) from day 1; documents FR / AR / bilingual |
-| Currency | DZD only in v1; every amount stores its currency (multi-currency ready) |
+| Currency | DZD only in v1; every document stores its currency (`currency`, default DZD); master-data prices and costs are in the company currency (`company.currency`) |
 | Localization | RC/NIF/NIS/AI on documents, TVA 19% / 9% / exempt, droit de timbre on cash payments, IFU-regime clients, gapless legal numbering |
 | Design rule | Data model is ledger-ready from day 1 so v2.0 accounting plugs in |
 
