@@ -2,7 +2,7 @@ spring:
   application:
     name: backend
   datasource:
-    url: jdbc:postgresql://localhost:5432/jdbc:postgresql://localhost:5432/erp
+    url: jdbc:postgresql://localhost:5432/erp  
     username: erp
     password: erp
   jpa:

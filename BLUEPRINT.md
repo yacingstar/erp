@@ -1,0 +1,109 @@
+# ERP Blueprint — Algeria Wholesale
+
+Confirmed project reference. Change it only by explicit decision.
+
+## 1. Business
+
+| Topic | Decision |
+|---|---|
+| Market | Algeria, whole country |
+| Builder | Solo, part-time, intermediate dev (Java + JS/TS) |
+| Target customer | Wholesale / distribution (grossistes): food, cosmetics, building materials, auto parts, hardware |
+| Build path | From scratch, own product |
+| Pricing | Yearly subscription paid upfront (plans by users / depots) + one-time setup & training fee |
+
+## 2. Product
+
+### Releases
+
+| Release | Scope |
+|---|---|
+| **v1.0** | Core (below) + counter sale (vente comptoir) — first sellable version |
+| **v1.1** | Delivery tracking: tournées, drivers, cash collected per driver |
+| **v1.2** | Sales rep mobile (online) |
+| **v2.0** | Full SCF accounting: general ledger, journals, balance sheet, P&L, G50 preparation |
+
+### v1.0 core
+
+| Module | Contents |
+|---|---|
+| Setup | Company info (RC, NIF, NIS, AI, RIB), users & roles, depots, document numbering, TVA rates, droit de timbre |
+| Master data | Products (units, barcode, 3 price levels gros / demi-gros / détail, cost), families, customers (fiscal IDs, credit limit, price level), suppliers |
+| Sales | Proforma → Bon de livraison → Facture (grouping several BLs), returns, avoirs, PDF in FR / AR / bilingual |
+| Purchases | Bon de commande → Bon de réception → supplier invoice, returns |
+| Stock | Stock per depot, transfers, inventory counts, CMUP (weighted average cost), movement history |
+| Payments & créances | Cash, cheques (incl. bounced), traites with due dates, transfers, partial payments, customer/supplier statements, debt aging |
+| Reports | Daily sales, margins, stock value, top products/customers, TVA summary |
+| Accountant export | Excel/CSV of invoices and payments |
+| Counter sale | Fast sale screen at the depot counter + receipt printing |
+
+### Constraints
+
+| Topic | Decision |
+|---|---|
+| Deployment | Cloud only |
+| Connectivity | Always online, no offline mode (advise clients to keep a 4G backup) |
+| Languages | French + Arabic (RTL) from day 1; documents FR / AR / bilingual |
+| Currency | DZD only in v1; every amount stores its currency (multi-currency ready) |
+| Localization | RC/NIF/NIS/AI on documents, TVA 19% / 9% / exempt, droit de timbre on cash payments, IFU-regime clients, gapless legal numbering |
+| Design rule | Data model is ledger-ready from day 1 so v2.0 accounting plugs in |
+
+## 3. Tech
+
+| Layer | Decision |
+|---|---|
+| Architecture | Modular monolith, module boundaries enforced by Spring Modulith; modules talk via services/domain events, never each other's tables |
+| Tenancy | One PostgreSQL DB, `tenant_id` on every table, Row-Level Security; multi-company per tenant (Tenant → Company → Depot) |
+| Language | Java 25 LTS |
+| Framework | Spring Boot + Spring Modulith |
+| Build | Maven |
+| Database | PostgreSQL |
+| Data access | Spring Data JPA (documents/entities) + JdbcClient (reports, raw SQL) |
+| Migrations | Flyway |
+| Auth | Spring Security, session cookies (httpOnly), sessions in PostgreSQL (Spring Session JDBC) |
+| API docs | springdoc OpenAPI (+ generated typed client for React) |
+| Frontend | React + Vite SPA (ERP only, no marketing site) |
+| UI library | Ant Design (RTL + fr_FR / ar locales) |
+| Frontend data | TanStack Query |
+| i18n | react-i18next |
+| PDF | Thymeleaf HTML templates → Gotenberg (headless Chromium) |
+| Tests | JUnit + Testcontainers |
+| Deployment | Docker Compose (Nginx, Spring Boot, PostgreSQL, Gotenberg), GitHub Actions CI/CD |
+| Hosting | EU VPS (Hetzner/OVH) for dev/test/demo; Algerian host for production before first paying client. Start size 4 vCPU / 8 GB |
+| Operations | Nightly PostgreSQL backups to a second location, uptime + error monitoring |
+
+## 4. Database foundations
+
+| Topic | Decision |
+|---|---|
+| Primary keys | `BIGINT GENERATED ALWAYS AS IDENTITY` |
+| Amounts / totals | `NUMERIC(18,2)` |
+| Unit prices / costs (CMUP) | `NUMERIC(18,4)` |
+| Quantities | `NUMERIC(18,3)` |
+| Deleting | Master data archived (`active` flag); validated documents never deleted — cancelled or corrected by avoir/return; only drafts can be deleted |
+| Audit | `created_at`, `created_by`, `updated_at`, `updated_by` on every table + one `audit_log` table (user, time, record, old → new values as JSONB) for important changes |
+
+### Group 1 — Platform (`schema/V1__platform.sql`)
+
+| Topic | Decision |
+|---|---|
+| Hierarchy | Tenant (pays) → Company (legal entity, RC/NIF/NIS/AI, tax regime NORMAL/IFU) → Depot (store or warehouse, holds stock) |
+| Tables | `tenant`, `company`, `depot`, `app_user`, `role`, `role_permission`, `user_access`, `document_sequence`, `audit_log` |
+| Login | Phone OR email (unique system-wide) + password |
+| Roles | Ready-made roles per new tenant + owner can create custom roles; permission codes fixed in Java |
+| Access | `user_access` = user + company + depot (NULL = all depots) + role; `is_owner` sees everything |
+| Numbering | Gapless, per company + doc type + year; optional per-depot series with prefix (confirm with accountant) |
+| Isolation | RLS on every table via `SET LOCAL app.tenant_id`; app connects with a non-superuser role; login lookup via SECURITY DEFINER function |
+
+## 5. Non-code tasks
+
+1. Find an expert-comptable to review TVA, timbre, invoice rules (and SCF for v2.0).
+2. Collect official texts: current Loi de Finances (TVA, timbre rates), legal invoice requirements.
+3. Interview 5–10 grossistes: current tools, pains, willingness to pay.
+4. Legal status (auto-entrepreneur to start); verify Law 18-07 / ANPDP requirements before go-live.
+
+## 6. Next phases
+
+1. Database schema for v1.0, table by table (propose → confirm).
+2. Project skeleton: Spring Boot + React + Docker Compose.
+3. Build v1.0 module by module.
