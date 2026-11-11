@@ -155,6 +155,30 @@ NORMAL regime: unit cost = (line total HT + landed cost amount) / qty_base      
 IFU regime:    unit cost = (line total HT + line TVA + landed cost amount) / qty_base  (TVA is not recoverable, so it is a cost)
 ```
 
+### Group 5 — Stock (`backend/src/main/resources/db/migration/V7__stock.sql`)
+
+| Topic | Decision |
+|---|---|
+| Tables | `stock_lot`, `stock_transfer`, `stock_transfer_line`, `inventory_count`, `inventory_count_line`, `stock_move`, `stock_level`; `lot_id` added to `sales_document_line` and `purchase_document_line`; `allow_negative_stock` added to `company` |
+| Ledger + balance | `stock_move` is the ledger (one signed row per quantity in/out, base unit: + in, − out). `stock_level` is the balance per depot + product + lot, kept in sync by a trigger on `stock_move`; it always equals the sum of the moves. Java only reads `stock_level` |
+| Insert-only | Moves are never updated or deleted (a trigger blocks it); a mistake is corrected by a reversal move (`reversal_of_move_id`, a move is reversed at most once) |
+| Move source | Every move points to exactly one document line: sales, purchase, transfer or inventory line |
+| Negative stock | Company setting `company.allow_negative_stock`, default `false` (blocked). Enforced by the trigger: an OUT move that leaves a level below 0 fails with `INSUFFICIENT_STOCK`. The row lock taken by the trigger's upsert serializes concurrent moves on the same depot + product + lot |
+| Transfers | One step: at validation each line creates 2 moves (`TRANSFER_OUT` from the source depot, `TRANSFER_IN` to the target depot). No amounts, no currency. Life cycle `DRAFT` → `VALIDATED` → `CANCELLED` (reason required) |
+| Inventory counts | `kind` = `INITIAL` (opening stock, with its cost) or `COUNT`. `expected_qty` = system quantity frozen at validation; `difference` = counted − expected, computed by the database. Life cycle `DRAFT` → `VALIDATED` only: a wrong count is corrected by a new count. No currency |
+| Opening stock | An `inventory_count` of kind `INITIAL`; its lines create `INITIAL_IN` moves at their `unit_cost` |
+| Lots | `stock_lot` (lot number + expiry date) per product; FEFO suggestion (first expired, first out) by the application. A lot always belongs to the line's product (composite FK) |
+| Reservation | No stock reservation in v1 |
+
+**CMUP rule** (weighted average cost, per company, stored in `product.cost_price`, updated by the stock module on each IN move; to be confirmed by the accountant):
+
+```
+new CMUP = (stock before x old CMUP + qty in x unit cost) / (stock before + qty in)
+stock before = quantity of the product in ALL depots of the company, before the move
+if stock before <= 0 then new CMUP = unit cost
+OUT moves carry the CMUP of that moment in stock_move.unit_cost
+```
+
 ## 5. Non-code tasks
 
 1. Find an expert-comptable to review TVA, timbre, invoice rules (and SCF for v2.0).

@@ -49,6 +49,10 @@ do not contradict it; it changes only by explicit decision of the developer.
   (tenant_id, x_id) -> x (tenant_id, id); every reference to a depot or master-data row uses
   (company_id, x_id) -> x (company_id, id). Foreign keys ignore RLS, so these FKs are what block
   cross-tenant links.
+- Ledger tables (stock_move, later payment ledgers) are insert-only: created_at/created_by only, a trigger
+  blocks UPDATE/DELETE, corrections are reversal rows.
+- stock_level is written ONLY by the stock_move trigger. Java never inserts/updates it; it only reads it.
+- Documents without amounts (stock_transfer, inventory_count) have no currency column.
 
 ## 5. Architecture
 
