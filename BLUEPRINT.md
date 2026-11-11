@@ -134,6 +134,27 @@ stamp duty only on INVOICE paid CASH, from stamp_duty_bracket; total TTC = total
 (to be confirmed by the accountant)
 ```
 
+### Group 4 — Purchases (`backend/src/main/resources/db/migration/V6__purchases.sql`)
+
+| Topic | Decision |
+|---|---|
+| Tables | `purchase_document`, `purchase_document_line`, `purchase_invoice_receipt`, `purchase_landed_cost` |
+| Mirrors sales | Same structure, naming, composite FKs, RLS, snapshot and numbering rules as Group 3. One document table told apart by `doc_type`: `ORDER` → `RECEIPT` → `INVOICE` → `CREDIT_NOTE`. No price level, no counter sale; `supplier_*` snapshot has no tax regime / TVA exemption |
+| Orders | Optional. A reception line points to its order line (`source_line_id`); receptions can be partial. The quantity remaining to receive is computed (ordered − sum received), never stored. An `ORDER` never moves stock |
+| Two purchase paths | (1) Receipt → invoice: one supplier invoice groups several receipts (`purchase_invoice_receipt`, a receipt can be invoiced only once). (2) Direct invoice. Stock enters exactly once: with the receipt, or with the direct invoice (`moves_stock = true`); an invoice created from receipts has `moves_stock = false` |
+| Supplier invoice | `supplier_invoice_number` (+ date) is required to validate an `INVOICE` or `CREDIT_NOTE` and is unique per company + supplier + doc type, so the same supplier bill can't be entered twice. Our own legal `number` still comes from `document_sequence` |
+| Stamp duty | Copied from the supplier's invoice into `stamp_duty`, never computed |
+| Life cycle | `DRAFT` → `VALIDATED` → `CANCELLED`. Only orders and receptions can be cancelled (reason required); an invoice is corrected by a credit note (`source_document_id` required) |
+| Tax regime snapshot | `company_tax_regime` (NORMAL / IFU) is copied at validation; it decides whether purchase TVA is part of the cost |
+| Landed costs | `purchase_landed_cost`: extra costs (transport, unloading, customs) with an optional transporter (`supplier_id`). The app spreads them over the document lines by value (default) or by quantity into `landed_cost_amount`; the sum is `landed_cost_total`. Only allowed on documents that move stock (application rule) |
+
+**Unit cost rule** (computed by the application into `purchase_document_line.unit_cost`, per base unit; to be confirmed by the accountant):
+
+```
+NORMAL regime: unit cost = (line total HT + landed cost amount) / qty_base          (TVA is recoverable, not a cost)
+IFU regime:    unit cost = (line total HT + line TVA + landed cost amount) / qty_base  (TVA is not recoverable, so it is a cost)
+```
+
 ## 5. Non-code tasks
 
 1. Find an expert-comptable to review TVA, timbre, invoice rules (and SCF for v2.0).
