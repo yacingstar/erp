@@ -95,6 +95,19 @@ Confirmed project reference. Change it only by explicit decision.
 | Numbering | Gapless, per company + doc type + year; optional per-depot series with prefix (confirm with accountant) |
 | Isolation | RLS on every table via `SET LOCAL app.tenant_id`; app connects with a non-superuser role; login lookup via SECURITY DEFINER function |
 
+### Group 2 — Master data (`backend/src/main/resources/db/migration/V2__master_data.sql`)
+
+| Topic | Decision |
+|---|---|
+| Tables | `tax_rate`, `unit`, `product_family`, `product`, `product_packaging`, `price_level`, `product_price`, `customer`, `supplier` |
+| Ownership | Per company: `company_id` on every table; composite foreign keys `(company_id, x_id)` block links across companies |
+| Price levels | Flexible: `price_level` + `product_price`; default levels Gros / Demi-gros / Détail created by the app |
+| Units | One base unit per product + packagings (carton, palette…) with a conversion quantity; stock is always kept in the base unit |
+| Prices | Stored HT (excluding tax); TTC is always computed, never stored |
+| Customers / suppliers | Separate tables |
+| Seed data | Default TVA rates (19 / 9 / 0), units and price levels are created by the app when a company is created, not by migration |
+| Customer debt | Never stored; computed from invoices and payments (Group 6) |
+
 ## 5. Non-code tasks
 
 1. Find an expert-comptable to review TVA, timbre, invoice rules (and SCF for v2.0).
