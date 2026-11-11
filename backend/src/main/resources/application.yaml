@@ -1,6 +1,9 @@
 spring:
   application:
     name: backend
+  autoconfigure:
+    # No in-memory "user" with a generated password: users come from app_user (our own login endpoint).
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   datasource:
     url: jdbc:postgresql://localhost:5432/erp
     # The application connects as erp_app: no superuser, Row-Level Security always applies.
@@ -22,3 +25,16 @@ spring:
       # Used by db/migration/afterMigrate.sql to (re)set erp_app's password at every start.
       # Same value as the datasource password above, so the two can never differ.
       erp_app_password: ${spring.datasource.password}
+  session:
+    # Sessions are stored in PostgreSQL (tables created by Flyway V12, never by Spring Boot).
+    # Idle timeout: a session unused for 2 hours expires (each request resets the clock).
+    timeout: 2h
+    jdbc:
+      initialize-schema: never
+server:
+  servlet:
+    session:
+      cookie:
+        # Session cookie "SESSION": not readable by JavaScript, not sent by cross-site POSTs.
+        http-only: true
+        same-site: lax

@@ -1,0 +1,253 @@
+package dz.erp.backend.platform.auth;
+
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+
+import dz.erp.backend.platform.Permission;
+import dz.erp.backend.platform.auth.AuthRepository.AccessRow;
+import dz.erp.backend.platform.auth.AuthRepository.CompanyRow;
+import dz.erp.backend.platform.auth.AuthRepository.DepotRow;
+import dz.erp.backend.platform.auth.AuthRepository.LoginRow;
+import dz.erp.backend.platform.auth.AuthRepository.StatusRow;
+import dz.erp.backend.shared.security.CurrentUser;
+import dz.erp.backend.shared.tenant.TenantContext;
+import dz.erp.backend.shared.tenant.TenantId;
+import dz.erp.backend.shared.time.AlgeriaTime;
+import dz.erp.backend.shared.web.ApiException;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Login, company selection, "who am I", and the per-request "is this session still allowed" check.
+ * <p>
+ * Login rules:
+ * <ul>
+ *   <li>login = phone OR email ({@link LoginIdentifiers});</li>
+ *   <li>unknown login and wrong password give the SAME error ({@code INVALID_CREDENTIALS}), and an unknown login
+ *       still costs one bcrypt check, so neither the message nor the response time tells whether an account
+ *       exists;</li>
+ *   <li>5 wrong passwords in a row lock the account for 15 minutes (rule in SQL: auth_record_login_result).
+ *       While locked, even the right password is refused;</li>
+ *   <li>the specific refusals (locked, inactive user, tenant not ACTIVE, subscription expired) are only told to
+ *       someone who typed the RIGHT password: a stranger only ever sees {@code INVALID_CREDENTIALS}.</li>
+ * </ul>
+ */
+@Service
+class AuthService {
+
+	private static final Log logger = LogFactory.getLog(AuthService.class);
+
+	private static final String TENANT_ACTIVE = "ACTIVE";
+
+	private static final Set<String> ALL_PERMISSIONS = Arrays.stream(Permission.values())
+		.map(Permission::code)
+		.collect(Collectors.toUnmodifiableSet());
+
+	private final AuthRepository repository;
+
+	private final PasswordEncoder passwordEncoder;
+
+	private final TransactionTemplate tx;
+
+	private final TransactionTemplate readOnlyTx;
+
+	/** Checked against when the login is unknown, so that case takes as long as a wrong password. */
+	private final String dummyPasswordHash;
+
+	AuthService(AuthRepository repository, PasswordEncoder passwordEncoder, PlatformTransactionManager transactionManager) {
+		this.repository = repository;
+		this.passwordEncoder = passwordEncoder;
+		this.tx = new TransactionTemplate(transactionManager);
+		this.readOnlyTx = new TransactionTemplate(transactionManager);
+		this.readOnlyTx.setReadOnly(true);
+		this.dummyPasswordHash = passwordEncoder.encode("not-a-real-password-only-for-timing");
+	}
+
+	// ---------- login ----------
+
+	/** Checks the credentials and returns the logged-in user (with a company if the user has exactly one). */
+	CurrentUser login(String rawLogin, String rawPassword) {
+		String login = LoginIdentifiers.normalizeLogin(rawLogin);
+		Optional<LoginRow> found = tx.execute(status -> repository.findForLogin(login));
+
+		if (found.isEmpty()) {
+			passwordMatches(rawPassword, dummyPasswordHash);          // same cost as a wrong password
+			throw invalidCredentials();
+		}
+		LoginRow row = found.get();
+		boolean passwordOk = passwordMatches(rawPassword, row.passwordHash());
+
+		if (row.lockedUntil() != null && row.lockedUntil().toInstant().isAfter(Instant.now())) {
+			// locked: refused even with the right password; the attempt is not counted
+			if (passwordOk) {
+				throw new ApiException(HttpStatus.LOCKED, "ACCOUNT_LOCKED",
+						"Compte bloqué après trop de mots de passe incorrects. Réessayez plus tard.",
+						Map.of("lockedUntil", row.lockedUntil().toInstant().toString()));
+			}
+			throw invalidCredentials();
+		}
+
+		if (!passwordOk) {
+			tx.executeWithoutResult(status -> repository.recordLoginResult(row.userId(), false));
+			throw invalidCredentials();
+		}
+
+		// right password: from here the person may know why they are refused
+		if (!row.userActive()) {
+			throw new ApiException(HttpStatus.FORBIDDEN, "USER_INACTIVE", "Ce compte utilisateur est désactivé.");
+		}
+		if (!TENANT_ACTIVE.equals(row.tenantStatus())) {
+			throw new ApiException(HttpStatus.FORBIDDEN, "TENANT_INACTIVE",
+					"L'accès de votre entreprise est suspendu. Contactez le support.");
+		}
+		if (row.subscriptionEndsOn().isBefore(AlgeriaTime.today())) {
+			throw new ApiException(HttpStatus.FORBIDDEN, "SUBSCRIPTION_EXPIRED",
+					"L'abonnement de votre entreprise a expiré. Contactez le support.",
+					Map.of("subscriptionEndsOn", row.subscriptionEndsOn().toString()));
+		}
+
+		tx.executeWithoutResult(status -> repository.recordLoginResult(row.userId(), true));
+
+		TenantId tenant = TenantId.of(row.tenantId());
+		return TenantContext.callAs(tenant, () -> tx.execute(status -> {
+			boolean owner = repository.user(row.userId()).orElseThrow().owner();
+			List<CompanyRow> companies = accessibleCompanies(row.userId(), owner);
+			return companies.size() == 1
+					? userInCompany(row.userId(), tenant, owner, companies.getFirst().id())
+					: CurrentUser.withoutCompany(row.userId(), tenant, owner);
+		}));
+	}
+
+	private boolean passwordMatches(String rawPassword, String hash) {
+		try {
+			return passwordEncoder.matches(rawPassword == null ? "" : rawPassword, hash);
+		}
+		catch (IllegalArgumentException ex) {                      // hash without a known {id} prefix
+			logger.warn("password hash in an unknown format: login refused");
+			return false;
+		}
+	}
+
+	private static ApiException invalidCredentials() {
+		return new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS",
+				"Identifiant ou mot de passe incorrect.");
+	}
+
+	// ---------- company selection ----------
+
+	/** The same user, now working in {@code companyId}. Must run inside the user's scope (tenant set). */
+	CurrentUser selectCompany(CurrentUser current, long companyId) {
+		return tx.execute(status -> {
+			boolean owner = repository.user(current.userId()).orElseThrow().owner();
+			return userInCompany(current.userId(), current.tenantId(), owner, companyId);
+		});
+	}
+
+	/**
+	 * Permissions and depots of a user in one company:
+	 * <ul>
+	 *   <li>owner: every permission, every active depot of the company;</li>
+	 *   <li>others: union of the permissions of their roles in that company (user_access + role_permission); depots =
+	 *       all active depots if one access row has depot_id NULL, else the listed ones.</li>
+	 * </ul>
+	 * Runs inside a transaction of the user's tenant: a company of another tenant is invisible (RLS), so it is
+	 * refused like a company without access.
+	 */
+	private CurrentUser userInCompany(long userId, TenantId tenant, boolean owner, long companyId) {
+		if (repository.activeCompany(companyId).isEmpty()) {
+			throw companyNotAccessible();
+		}
+		Set<Long> companyDepots = repository.activeDepots(companyId).stream()
+			.map(DepotRow::id)
+			.collect(Collectors.toSet());
+		if (owner) {
+			return new CurrentUser(userId, tenant, companyId, companyDepots, ALL_PERMISSIONS, true);
+		}
+
+		List<AccessRow> access = repository.access(userId, companyId);
+		if (access.isEmpty()) {
+			throw companyNotAccessible();
+		}
+		boolean allDepots = access.stream().anyMatch(row -> row.depotId() == null);
+		Set<Long> depots = new HashSet<>(companyDepots);
+		if (!allDepots) {
+			depots.retainAll(access.stream().map(AccessRow::depotId).collect(Collectors.toSet()));
+		}
+		Set<String> permissions = access.stream()
+			.map(AccessRow::permission)
+			.filter(code -> code != null && Permission.fromCode(code).isPresent())   // unknown codes are ignored
+			.collect(Collectors.toSet());
+		return new CurrentUser(userId, tenant, companyId, depots, permissions, false);
+	}
+
+	private List<CompanyRow> accessibleCompanies(long userId, boolean owner) {
+		return owner ? repository.activeCompanies() : repository.activeCompaniesOf(userId);
+	}
+
+	private static ApiException companyNotAccessible() {
+		return new ApiException(HttpStatus.FORBIDDEN, "COMPANY_NOT_ACCESSIBLE",
+				"Vous n'avez pas accès à cette société.");
+	}
+
+	// ---------- per-request check ----------
+
+	/**
+	 * Cheap check done on every authenticated request (one indexed query): the user is still active, the tenant
+	 * still ACTIVE and its subscription not expired. False also if the user no longer exists in that tenant.
+	 */
+	boolean isStillAllowed(CurrentUser user) {
+		Optional<StatusRow> status = TenantContext.callAs(user.tenantId(),
+				() -> readOnlyTx.execute(s -> repository.status(user.userId())));
+		return status.isPresent()
+				&& status.get().userActive()
+				&& TENANT_ACTIVE.equals(status.get().tenantStatus())
+				&& !status.get().subscriptionEndsOn().isBefore(AlgeriaTime.today());
+	}
+
+	// ---------- who am I ----------
+
+	/** Must run inside the user's scope (tenant set). */
+	MeResponse me(CurrentUser user) {
+		return readOnlyTx.execute(status -> {
+			AuthRepository.UserRow u = repository.user(user.userId()).orElseThrow();
+			AuthRepository.TenantRow t = repository.tenant(user.tenantId().value()).orElseThrow();
+			List<MeResponse.Company> companies = accessibleCompanies(user.userId(), u.owner()).stream()
+				.map(AuthService::toCompany)
+				.toList();
+			MeResponse.Company current = user.company()
+				.flatMap(repository::activeCompany)
+				.map(AuthService::toCompany)
+				.orElse(null);
+			List<MeResponse.Depot> depots = user.company()
+				.map(repository::activeDepots)
+				.orElse(List.of())
+				.stream()
+				.filter(d -> user.canUseDepot(d.id()))
+				.map(d -> new MeResponse.Depot(d.id(), d.code(), d.name()))
+				.toList();
+			return new MeResponse(
+					new MeResponse.User(u.id(), u.fullName(), u.phone(), u.email(), u.language(), u.owner()),
+					new MeResponse.Tenant(t.id(), t.name(), t.subscriptionEndsOn()),
+					current, companies, depots,
+					user.permissions().stream().sorted().toList());
+		});
+	}
+
+	private static MeResponse.Company toCompany(CompanyRow c) {
+		return new MeResponse.Company(c.id(), c.legalName(), c.tradeName(), c.currency());
+	}
+
+}

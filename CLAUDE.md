@@ -39,6 +39,22 @@ Database roles and passwords (no real password is in git):
 - Production: ops MUST set `ERP_APP_DB_PASSWORD`, `ERP_DB_OWNER_USER`, `ERP_DB_OWNER_PASSWORD` (never the defaults).
 - psql as the app role (to test RLS): `docker compose exec postgres psql -U erp -d erp`, then
   `SET ROLE erp_app;` and `SELECT set_config('app.tenant_id', '<id>', false);`.
+- `erp_admin` = NOLOGIN role for the onboarding CLI (V12, no superuser, no BYPASSRLS). Nobody logs in as it: the
+  CLI connects as the owner role and runs `SET LOCAL ROLE erp_admin`.
+
+Onboarding a new client (tenant) — command-line tool, no web server is started. In `backend/` (PowerShell):
+```
+.\mvnw -q package -DskipTests
+java -jar target\backend-0.0.1-SNAPSHOT.jar onboard-tenant --name "Démo Grossiste" --company "Démo Grossiste SARL" --owner-name "Propriétaire Démo" --owner-phone 0550000001 --owner-email demo@example.dz --subscription-until 2027-12-31
+```
+- `--owner-email` is optional; `--option=value` also works. One transaction: all or nothing. Exit code 0 = OK,
+  1 = failed (nothing created), 2 = wrong options.
+- It prints the owner's random password ONCE (only the bcrypt hash is stored).
+- Database: env `ERP_DB_URL` (default `jdbc:postgresql://localhost:5432/erp`) + the owner credentials
+  `ERP_DB_OWNER_USER` / `ERP_DB_OWNER_PASSWORD` (dev defaults `erp`/`erp`). The schema must be migrated (start
+  the app once first).
+- The Windows console may show accents wrongly (code page); the data in the database is correct (checked).
+  `chcp 65001` before the command should fix the display (not tested).
 
 ## 4. Database rules (always follow)
 
@@ -77,6 +93,9 @@ Database roles and passwords (no real password is in git):
 - Modules talk through public services or domain events, never through another module's
   tables or internal classes.
 - Spring Modulith verifies the boundaries; do not work around it.
+- Always access the database inside a transaction (@Transactional or TransactionTemplate); outside one, no tenant
+  is set and RLS shows nothing.
+- TenantAwareJpaTransactionManager is the ONLY transaction manager; never add another one.
 
 ## 6. Working rules for Claude
 

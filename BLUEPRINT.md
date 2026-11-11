@@ -213,7 +213,12 @@ treasury balance = sum of the account's treasury movements
 - [x] SECURITY DEFINER login lookup function (find app_user by phone/email before the tenant is known).
 - [ ] Java rule: insert a document's stock moves sorted by product_id, then lot_id (avoids deadlocks). Recorded in CLAUDE.md section 4; to apply when the stock Java code is written.
 - [x] Trigger: allocations of a payment must never exceed its amount. "Never exceed the invoice remaining" stays an application rule (checked by Java, not by the database).
-- [ ] Platform admin path to create tenants/companies (SECURITY DEFINER functions or a separate admin role).
+- [x] Platform admin path to create tenants/companies (V12): onboarding CLI (`onboard-tenant`) connects as the owner
+   role and runs `SET LOCAL ROLE erp_admin` (NOLOGIN, no superuser, NOBYPASSRLS, SELECT + INSERT only on the tables
+   it fills). The tenant row is created only by the SECURITY DEFINER function `platform_create_tenant()` (EXECUTE:
+   erp_admin only), which also sets `app.tenant_id` to the new tenant for the transaction; every other row is then
+   inserted under normal RLS. Works with a non-superuser owner (policy `platform_create_tenant` FOR INSERT on
+   tenant for the owner). Still to test there: the owner can `SET ROLE erp_admin` (V12 grants it WITH SET TRUE).
 - [ ] Deployment: a prod Spring profile without any default credentials (startup must fail if env vars are missing);
    production owner role with CREATEROLE but not superuser; re-test owner_login_lookup there.
 - [ ] Reversal rows must keep the original's move_type / kind and source; transfer legs must be TRANSFER_OUT/TRANSFER_IN,

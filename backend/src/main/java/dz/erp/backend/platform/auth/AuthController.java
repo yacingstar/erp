@@ -1,0 +1,113 @@
+package dz.erp.backend.platform.auth;
+
+import java.util.Map;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import dz.erp.backend.shared.security.CurrentUser;
+import dz.erp.backend.shared.security.CurrentUserContext;
+
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Login API for the SPA. All answers are JSON.
+ * <pre>
+ * GET  /api/auth/csrf            → {"headerName":"X-XSRF-TOKEN","token":"..."} (+ cookie XSRF-TOKEN)   anonymous
+ * POST /api/auth/login           {"login":"0550...","password":"..."} → me                              anonymous + CSRF
+ * POST /api/auth/select-company  {"companyId":12} → me                                                  logged in + CSRF
+ * GET  /api/auth/me              → me                                                                    logged in
+ * POST /api/auth/logout          → 204 (handled by Spring Security, see SecurityConfiguration)           CSRF
+ * </pre>
+ */
+@RestController
+@RequestMapping("/api/auth")
+class AuthController {
+
+	record LoginRequest(@NotBlank @Size(max = 254) String login, @NotBlank @Size(max = 200) String password) {
+	}
+
+	record SelectCompanyRequest(@NotNull @Positive Long companyId) {
+	}
+
+	private final AuthService authService;
+
+	private final SecurityContextRepository securityContextRepository;
+
+	private final CookieCsrfTokenRepository csrfTokenRepository;
+
+	AuthController(AuthService authService, SecurityContextRepository securityContextRepository,
+			CookieCsrfTokenRepository csrfTokenRepository) {
+		this.authService = authService;
+		this.securityContextRepository = securityContextRepository;
+		this.csrfTokenRepository = csrfTokenRepository;
+	}
+
+	/**
+	 * The CSRF token for the SPA. Reading the token here also makes Spring Security write the XSRF-TOKEN cookie.
+	 * The SPA calls it once at start-up (and after logout), then sends the value in the X-XSRF-TOKEN header of every
+	 * POST/PUT/PATCH/DELETE.
+	 */
+	@GetMapping("/csrf")
+	Map<String, String> csrf(CsrfToken token) {
+		return Map.of("headerName", token.getHeaderName(), "token", token.getToken());
+	}
+
+	@PostMapping("/login")
+	MeResponse login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
+			HttpServletResponse response) {
+		CurrentUser user = authService.login(body.login(), body.password());
+
+		// Session fixation protection: a session that existed before the login gets a NEW id (the old id, which
+		// someone else might know, becomes useless). Without an existing session, a brand-new one is created below.
+		if (request.getSession(false) != null) {
+			request.changeSessionId();
+		}
+		// New CSRF token after login (the cookie XSRF-TOKEN of this response carries it).
+		csrfTokenRepository.saveToken(csrfTokenRepository.generateToken(request), request, response);
+
+		storeInSession(user, request, response);
+		return CurrentUserContext.callAs(user, () -> authService.me(user));
+	}
+
+	@PostMapping("/select-company")
+	MeResponse selectCompany(@Valid @RequestBody SelectCompanyRequest body, HttpServletRequest request,
+			HttpServletResponse response) {
+		CurrentUser user = authService.selectCompany(CurrentUserContext.require(), body.companyId());
+		storeInSession(user, request, response);
+		return CurrentUserContext.callAs(user, () -> authService.me(user));
+	}
+
+	@GetMapping("/me")
+	MeResponse me() {
+		return authService.me(CurrentUserContext.require());
+	}
+
+	/** The user becomes the principal of the request and of the session; permissions become authorities. */
+	private void storeInSession(CurrentUser user, HttpServletRequest request, HttpServletResponse response) {
+		Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(user, null,
+				user.permissions().stream().map(SimpleGrantedAuthority::new).toList());
+		SecurityContext context = SecurityContextHolder.createEmptyContext();
+		context.setAuthentication(authentication);
+		SecurityContextHolder.setContext(context);
+		securityContextRepository.saveContext(context, request, response);
+	}
+
+}
