@@ -17,12 +17,13 @@ do not contradict it; it changes only by explicit decision of the developer.
 - PostgreSQL 18 (Docker, see `compose.yaml`)
 - Flyway for migrations
 - Spring Data JPA (entities/documents) + JdbcClient (reports, raw SQL)
-- Frontend (not created yet, will be in `frontend/`): React + Vite + TypeScript + Ant Design
+- Frontend (in `frontend/`): React 19.3.1 + Vite 8.3.8 + TypeScript 7.0.2 + Ant Design 6.7.0
 
 ## 3. How to run
 
 1. `docker compose up -d` at the repo root (starts PostgreSQL 18 on port 5432, db/user/password: `erp`).
 2. `.\mvnw spring-boot:run` in `backend/`.
+3. Frontend: `npm run dev` in `frontend/` -> http://localhost:5173
 
 `JAVA_HOME` must point to JDK 25.
 
