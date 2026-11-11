@@ -179,6 +179,29 @@ if stock before <= 0 then new CMUP = unit cost
 OUT moves carry the CMUP of that moment in stock_move.unit_cost
 ```
 
+### Group 6 — Payments (`backend/src/main/resources/db/migration/V8__payments.sql`)
+
+| Topic | Decision |
+|---|---|
+| Tables | `treasury_account`, `opening_balance`, `payment`, `payment_allocation`, `treasury_movement`, `cash_session` |
+| Payment | One table for money received (`direction = IN`) and paid (`OUT`), for exactly one partner (customer or supplier). Methods `CASH`, `CHEQUE`, `TRAITE`, `TRANSFER`, `CARD`; amount always > 0. Life cycle `DRAFT` → `VALIDATED` → `CANCELLED` (reason required); gapless number at validation; only drafts can be deleted |
+| Allocations | `payment_allocation` splits a payment over the invoices it pays: one payment → several invoices (and an invoice can be paid by several payments). A target is a validated `INVOICE` of the same partner, or the partner's opening balance (application rule). The unallocated part of a payment is an advance |
+| Cheques / traites | Reduce the debt immediately, as soon as the payment is `VALIDATED`. Life cycle `instrument_status`: `IN_HAND` → `DEPOSITED` → `CLEARED` / `BOUNCED` (`bounced_at` + `bounce_reason` required). The money reaches the bank account only at `CLEARED`. A bounced payment stops counting (the debt comes back by computation) |
+| Treasury accounts | `treasury_account` = cash box (`CASH`, normally linked to a depot), `BANK` or `CCP`; master data with `active` flag and its own `currency` |
+| Treasury ledger | `treasury_movement`: one signed row per amount in/out of an account (+ in, − out). Insert-only (trigger blocks UPDATE/DELETE); corrected by a reversal row (`reversal_of_movement_id`, at most once). `PAYMENT_IN` / `PAYMENT_OUT` point to their payment; account-to-account transfers are a `TRANSFER_OUT` + a `TRANSFER_IN` |
+| Cash sessions | `cash_session`: open with the cash found in the box, close with `expected_amount` (frozen by the app) and `counted_amount`; `difference` = counted − expected, computed by the database. At most one `OPEN` session per account |
+| Opening balances | `opening_balance`: the starting debt (solde initial) of a customer or supplier, one per partner. Positive = the partner owes / is owed this amount at the start. Payments can be allocated to it |
+| Balances | Never stored: always computed with the formulas below |
+
+**Computed values** (by the application, never stored):
+
+```
+invoice remaining = invoice TTC - its validated credit notes - allocations of validated, not bounced payments
+customer balance = opening balance + validated invoices - validated credit notes - validated, not bounced, not cancelled payments
+customer advance = payment amount - sum of its allocations
+treasury balance = sum of the account's treasury movements
+```
+
 ## Pending hardening (database security step, before the Java code)
 
 - [ ] Create a dedicated app database role (NOSUPERUSER, NOBYPASSRLS); the app connects with it, migrations keep the owner role.
@@ -188,6 +211,7 @@ OUT moves carry the CMUP of that moment in stock_move.unit_cost
 - [ ] Trigger: a reversal move must match its original (same depot, product, lot; opposite quantity).
 - [ ] SECURITY DEFINER login lookup function (find app_user by phone/email before the tenant is known).
 - [ ] Java rule: insert a document's stock moves sorted by product_id, then lot_id (avoids deadlocks).
+- [ ] Trigger: allocations of a payment must never exceed its amount (and never exceed the invoice remaining).
 
 ## 5. Non-code tasks
 
