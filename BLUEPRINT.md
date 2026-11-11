@@ -179,6 +179,16 @@ if stock before <= 0 then new CMUP = unit cost
 OUT moves carry the CMUP of that moment in stock_move.unit_cost
 ```
 
+## Pending hardening (database security step, before the Java code)
+
+- [ ] Create a dedicated app database role (NOSUPERUSER, NOBYPASSRLS); the app connects with it, migrations keep the owner role.
+- [ ] Real RLS test as the app role: tenant 1 must not see or write tenant 2 rows.
+- [ ] App role gets no INSERT/UPDATE/DELETE on stock_level; the stock_move trigger function becomes SECURITY DEFINER with a fixed search_path.
+- [ ] No TRUNCATE for the app role on any table.
+- [ ] Trigger: a reversal move must match its original (same depot, product, lot; opposite quantity).
+- [ ] SECURITY DEFINER login lookup function (find app_user by phone/email before the tenant is known).
+- [ ] Java rule: insert a document's stock moves sorted by product_id, then lot_id (avoids deadlocks).
+
 ## 5. Non-code tasks
 
 1. Find an expert-comptable to review TVA, timbre, invoice rules (and SCF for v2.0).
