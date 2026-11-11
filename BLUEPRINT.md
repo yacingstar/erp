@@ -188,8 +188,8 @@ OUT moves carry the CMUP of that moment in stock_move.unit_cost
 | Allocations | `payment_allocation` splits a payment over the invoices it pays: one payment → several invoices (and an invoice can be paid by several payments). A target is a validated `INVOICE` of the same partner, or the partner's opening balance (application rule). The unallocated part of a payment is an advance |
 | Cheques / traites | Reduce the debt immediately, as soon as the payment is `VALIDATED`. Life cycle `instrument_status`: `IN_HAND` → `DEPOSITED` → `CLEARED` / `BOUNCED` (`bounced_at` + `bounce_reason` required). The money reaches the bank account only at `CLEARED`. A bounced payment stops counting (the debt comes back by computation) |
 | Treasury accounts | `treasury_account` = cash box (`CASH`, normally linked to a depot), `BANK` or `CCP`; master data with `active` flag and its own `currency` |
-| Treasury ledger | `treasury_movement`: one signed row per amount in/out of an account (+ in, − out). Insert-only (trigger blocks UPDATE/DELETE); corrected by a reversal row (`reversal_of_movement_id`, at most once). `PAYMENT_IN` / `PAYMENT_OUT` point to their payment; account-to-account transfers are a `TRANSFER_OUT` + a `TRANSFER_IN` |
-| Cash sessions | `cash_session`: open with the cash found in the box, close with `expected_amount` (frozen by the app) and `counted_amount`; `difference` = counted − expected, computed by the database. At most one `OPEN` session per account |
+| Treasury ledger | `treasury_movement`: one signed row per amount in/out of an account (+ in, − out). Insert-only (trigger blocks UPDATE/DELETE); corrected by a reversal row (`reversal_of_movement_id`, at most once). `PAYMENT_IN` / `PAYMENT_OUT` point to their payment; account-to-account transfers are a `TRANSFER_OUT` + a `TRANSFER_IN`, linked by `transfer_counterpart_id` (set on the second leg inserted, pointing to the first; unique) |
+| Cash sessions | `cash_session`: open with the cash found in the box, close with `expected_amount` (frozen by the app) and `counted_amount`; `difference` = counted − expected, computed by the database. At most one `OPEN` session per account. A movement made during a session points to it (`treasury_movement.cash_session_id`), so `expected_amount` = opening amount + the session's movements |
 | Opening balances | `opening_balance`: the starting debt (solde initial) of a customer or supplier, one per partner. Positive = the partner owes / is owed this amount at the start. Payments can be allocated to it |
 | Balances | Never stored: always computed with the formulas below |
 
@@ -214,6 +214,10 @@ treasury balance = sum of the account's treasury movements
 - [ ] Java rule: insert a document's stock moves sorted by product_id, then lot_id (avoids deadlocks). Recorded in CLAUDE.md section 4; to apply when the stock Java code is written.
 - [x] Trigger: allocations of a payment must never exceed its amount. "Never exceed the invoice remaining" stays an application rule (checked by Java, not by the database).
 - [ ] Platform admin path to create tenants/companies (SECURITY DEFINER functions or a separate admin role).
+- [ ] Deployment: a prod Spring profile without any default credentials (startup must fail if env vars are missing);
+   production owner role with CREATEROLE but not superuser; re-test owner_login_lookup there.
+- [ ] Reversal rows must keep the original's move_type / kind and source; transfer legs must be TRANSFER_OUT/TRANSFER_IN,
+   opposite amounts, different accounts.
 
 ## 5. Non-code tasks
 

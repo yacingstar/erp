@@ -1,18 +1,42 @@
 package dz.erp.backend;
 
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+/**
+ * Test database: a throw-away PostgreSQL 18 container (same image as compose.yaml).
+ * <p>
+ * Same roles as dev / production:
+ * <ul>
+ *   <li>Flyway migrates as the container's owner role (its superuser, like "erp" in dev), so V10 can create
+ *       erp_app and afterMigrate.sql can set its password;</li>
+ *   <li>the application DataSource keeps {@code username: erp_app} and
+ *       {@code password: ${ERP_APP_DB_PASSWORD:erp_app_dev}} from application.yaml: only the URL is replaced.</li>
+ * </ul>
+ * So tests run as erp_app, with Row-Level Security enforced exactly like production.
+ * <p>
+ * Not {@code @ServiceConnection} on purpose: it would replace the DataSource AND Flyway credentials with the
+ * container's superuser, and the app would ignore RLS in tests.
+ */
 @TestConfiguration(proxyBeanMethods = false)
-class TestcontainersConfiguration {
+public class TestcontainersConfiguration {
 
 	@Bean
-	@ServiceConnection
 	PostgreSQLContainer postgresContainer() {
-		return new PostgreSQLContainer(DockerImageName.parse("postgres:latest"));
+		return new PostgreSQLContainer(DockerImageName.parse("postgres:18"));
+	}
+
+	@Bean
+	DynamicPropertyRegistrar databaseProperties(PostgreSQLContainer postgres) {
+		return registry -> {
+			registry.add("spring.datasource.url", postgres::getJdbcUrl);
+			registry.add("spring.flyway.url", postgres::getJdbcUrl);
+			registry.add("spring.flyway.user", postgres::getUsername);
+			registry.add("spring.flyway.password", postgres::getPassword);
+		};
 	}
 
 }
