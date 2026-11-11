@@ -68,6 +68,8 @@ Database roles and passwords (no real password is in git):
 - Documents without amounts (stock_transfer, inventory_count) have no currency column.
 - The app connects as erp_app (no superuser, RLS enforced); Flyway migrates as the owner role.
 - Insert a document's stock moves sorted by product_id, then lot_id (avoids deadlocks).
+- Every new function: REVOKE EXECUTE ... FROM PUBLIC; SECURITY DEFINER functions always
+  SET search_path = public, pg_temp and GRANT EXECUTE only to the role that needs it.
 
 ## 5. Architecture
 
