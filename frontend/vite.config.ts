@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
@@ -7,5 +8,14 @@ export default defineConfig({
   server: {
     // Calls to /api are forwarded to the Spring Boot backend.
     proxy: { '/api': 'http://localhost:8080' },
+  },
+  test: {
+    // a simulated browser (window, document, localStorage) for the tests
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
+    // Windows: when the terminal is in "d:\..." (lower-case drive letter, e.g. VS Code opened on d:\CODE\erp), the
+    // default pool ('forks') loads Vitest twice and every test file fails with "Vitest failed to find the runner".
+    // The 'vmThreads' pool does not have this problem (checked with Vitest 5.1.0, from d:\ and D:\).
+    pool: 'vmThreads',
   },
 })

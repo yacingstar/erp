@@ -223,6 +223,9 @@ treasury balance = sum of the account's treasury movements
    production owner role with CREATEROLE but not superuser; re-test owner_login_lookup there.
 - [ ] Reversal rows must keep the original's move_type / kind and source; transfer legs must be TRANSFER_OUT/TRANSFER_IN,
    opposite amounts, different accounts.
+- [ ] User management: when roles/access of a user change, invalidate that user's sessions (by principal_name).
+- [ ] Deployment: Secure cookies (prod profile, forward headers behind Nginx), Nginx rate limit on /api/auth/login.
+- [ ] Numbering: create next year's document_sequence rows on demand; public DocumentType enum in platform.
 
 ## 5. Non-code tasks
 

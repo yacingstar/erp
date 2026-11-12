@@ -4,15 +4,18 @@ import java.util.Map;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -23,8 +26,10 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -35,6 +40,8 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/auth/select-company  {"companyId":12} → me                                                  logged in + CSRF
  * GET  /api/auth/me              → me                                                                    logged in
  * POST /api/auth/logout          → 204 (handled by Spring Security, see SecurityConfiguration)           CSRF
+ * POST /api/auth/change-password {"currentPassword","newPassword"} → 204                                 logged in + CSRF
+ * PUT  /api/auth/me/language     {"language":"fr"|"ar"} → me                                            logged in + CSRF
  * </pre>
  */
 @RestController
@@ -45,6 +52,14 @@ class AuthController {
 	}
 
 	record SelectCompanyRequest(@NotNull @Positive Long companyId) {
+	}
+
+	/** Length rules of the new password are checked by the service, which answers with precise error codes. */
+	record ChangePasswordRequest(@NotNull @Size(max = 200) String currentPassword,
+			@NotNull @Size(max = 200) String newPassword) {
+	}
+
+	record LanguageRequest(@NotNull @Pattern(regexp = "fr|ar") String language) {
 	}
 
 	private final AuthService authService;
@@ -98,6 +113,23 @@ class AuthController {
 	@GetMapping("/me")
 	MeResponse me() {
 		return authService.me(CurrentUserContext.require());
+	}
+
+	/** Changes the password; the user's other sessions are ended, this one stays logged in. */
+	@PostMapping("/change-password")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void changePassword(@Valid @RequestBody ChangePasswordRequest body, HttpServletRequest request) {
+		HttpSession session = request.getSession(false);       // exists: the user is logged in
+		authService.changePassword(CurrentUserContext.require(), body.currentPassword(), body.newPassword(),
+				session == null ? null : session.getId());
+	}
+
+	/** Saves the interface language of the user (used by the SPA after login). */
+	@PutMapping("/me/language")
+	MeResponse changeLanguage(@Valid @RequestBody LanguageRequest body) {
+		CurrentUser user = CurrentUserContext.require();
+		authService.changeLanguage(user, body.language());
+		return authService.me(user);
 	}
 
 	/** The user becomes the principal of the request and of the session; permissions become authorities. */

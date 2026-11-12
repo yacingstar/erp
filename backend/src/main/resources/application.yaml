@@ -5,7 +5,8 @@ spring:
     # No in-memory "user" with a generated password: users come from app_user (our own login endpoint).
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   datasource:
-    url: jdbc:postgresql://localhost:5432/erp
+    # Same variable as the onboarding CLI (ERP_DB_URL); the default is the local Docker database.
+    url: ${ERP_DB_URL:jdbc:postgresql://localhost:5432/erp}
     # The application connects as erp_app: no superuser, Row-Level Security always applies.
     username: erp_app
     # Password from the environment variable ERP_APP_DB_PASSWORD.

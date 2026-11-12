@@ -1,0 +1,89 @@
+{
+  "app": {
+    "name": "ERP Grossiste"
+  },
+  "common": {
+    "loading": "Chargement…",
+    "retry": "Réessayer",
+    "logout": "Se déconnecter",
+    "backHome": "Retour au tableau de bord"
+  },
+  "language": {
+    "label": "Langue",
+    "fr": "Français",
+    "ar": "العربية"
+  },
+  "login": {
+    "title": "Connexion",
+    "subtitle": "Connectez-vous avec votre numéro de téléphone ou votre e-mail.",
+    "login": "Téléphone ou e-mail",
+    "loginPlaceholder": "0550 00 00 00 ou nom@exemple.dz",
+    "loginRequired": "Saisissez votre téléphone ou votre e-mail.",
+    "password": "Mot de passe",
+    "passwordRequired": "Saisissez votre mot de passe.",
+    "submit": "Se connecter"
+  },
+  "selectCompany": {
+    "title": "Choisir une société",
+    "subtitle": "Dans quelle société voulez-vous travailler ?",
+    "choose": "Ouvrir",
+    "empty": "Aucune société ne vous est accessible. Contactez le responsable de votre entreprise."
+  },
+  "menu": {
+    "dashboard": "Tableau de bord",
+    "sales": "Ventes",
+    "purchases": "Achats",
+    "stock": "Stock",
+    "payments": "Paiements & trésorerie",
+    "masterdata": "Données de base",
+    "settings": "Paramètres"
+  },
+  "header": {
+    "company": "Société",
+    "changePassword": "Changer le mot de passe",
+    "logout": "Se déconnecter"
+  },
+  "dashboard": {
+    "welcome": "Bienvenue, {{name}}",
+    "company": "Vous travaillez dans la société {{company}}.",
+    "tenant": "Entreprise : {{tenant}}"
+  },
+  "comingSoon": {
+    "text": "Cet écran est à venir."
+  },
+  "forbidden": {
+    "title": "Accès refusé",
+    "text": "Vous n'avez aucune permission pour cette partie de l'application."
+  },
+  "changePassword": {
+    "title": "Changer le mot de passe",
+    "current": "Mot de passe actuel",
+    "new": "Nouveau mot de passe",
+    "confirm": "Confirmer le nouveau mot de passe",
+    "submit": "Enregistrer",
+    "required": "Ce champ est obligatoire.",
+    "minLength": "Au moins {{min}} caractères.",
+    "mismatch": "Les deux mots de passe ne sont pas identiques.",
+    "sameAsCurrent": "Le nouveau mot de passe doit être différent de l'actuel.",
+    "success": "Mot de passe changé. Vos autres sessions (autres appareils) ont été déconnectées."
+  },
+  "errors": {
+    "INVALID_CREDENTIALS": "Identifiant ou mot de passe incorrect.",
+    "ACCOUNT_LOCKED": "Compte bloqué après trop de mots de passe incorrects. Réessayez après le {{until}}.",
+    "USER_INACTIVE": "Ce compte est désactivé. Contactez le responsable de votre entreprise.",
+    "TENANT_INACTIVE": "L'accès de votre entreprise est suspendu. Contactez le support.",
+    "SUBSCRIPTION_EXPIRED": "L'abonnement de votre entreprise a expiré le {{date}}. Contactez le support.",
+    "COMPANY_NOT_ACCESSIBLE": "Vous n'avez pas accès à cette société.",
+    "CSRF_INVALID": "La page a expiré. Rechargez-la puis réessayez.",
+    "VALIDATION_ERROR": "Certaines données sont invalides. Vérifiez les champs.",
+    "BAD_REQUEST": "Requête invalide.",
+    "UNAUTHENTICATED": "Votre session a expiré. Reconnectez-vous.",
+    "FORBIDDEN": "Vous n'avez pas la permission de faire cette action.",
+    "CURRENT_PASSWORD_INVALID": "Le mot de passe actuel est incorrect.",
+    "PASSWORD_TOO_SHORT": "Le nouveau mot de passe doit contenir au moins {{minLength}} caractères.",
+    "PASSWORD_TOO_LONG": "Le nouveau mot de passe est trop long.",
+    "PASSWORD_UNCHANGED": "Le nouveau mot de passe doit être différent de l'actuel.",
+    "NETWORK_ERROR": "Impossible de joindre le serveur. Vérifiez votre connexion Internet.",
+    "UNKNOWN": "Une erreur inattendue s'est produite. Réessayez."
+  }
+}
