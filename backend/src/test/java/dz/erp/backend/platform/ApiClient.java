@@ -49,6 +49,21 @@ public final class ApiClient {
 			.header(CSRF_HEADER, cookies.get("XSRF-TOKEN")));
 	}
 
+	/** PUT with the CSRF header, like the SPA. */
+	public MvcResult put(String url, String jsonBody) {
+		if (!cookies.containsKey("XSRF-TOKEN")) {
+			get("/api/auth/csrf");
+		}
+		return perform(MockMvcRequestBuilders.put(url).contentType(MediaType.APPLICATION_JSON)
+			.content(jsonBody)
+			.header(CSRF_HEADER, cookies.get("XSRF-TOKEN")));
+	}
+
+	/** PUT without any CSRF header. */
+	public MvcResult putWithoutCsrf(String url, String jsonBody) {
+		return perform(MockMvcRequestBuilders.put(url).contentType(MediaType.APPLICATION_JSON).content(jsonBody));
+	}
+
 	/** POST without any CSRF header (what a forged cross-site request looks like). */
 	public MvcResult postWithoutCsrf(String url, String jsonBody) {
 		return perform(MockMvcRequestBuilders.post(url).contentType(MediaType.APPLICATION_JSON).content(jsonBody));

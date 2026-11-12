@@ -1,5 +1,6 @@
 package dz.erp.backend.platform.auth;
 
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -24,7 +25,11 @@ class AuthRepository {
 			LocalDate subscriptionEndsOn, int failedLoginCount, OffsetDateTime lockedUntil) {
 	}
 
-	record StatusRow(boolean userActive, String tenantStatus, LocalDate subscriptionEndsOn) {
+	/**
+	 * @param companyOk the session's current company is still active and still accessible to the user (always
+	 *                  true when no company is selected)
+	 */
+	record StatusRow(boolean userActive, String tenantStatus, LocalDate subscriptionEndsOn, boolean companyOk) {
 	}
 
 	record UserRow(long id, String fullName, String phone, String email, String language, boolean owner) {
@@ -71,17 +76,48 @@ class AuthRepository {
 
 	// ---------- inside the user's tenant (RLS) ----------
 
-	Optional<StatusRow> status(long userId) {
+	/**
+	 * The per-request check, in ONE query: user active? tenant status and subscription? and, if a company is
+	 * selected ({@code companyId} not null), is that company still active and still accessible (owner: any active
+	 * company of the tenant; others: at least one user_access row in it)?
+	 */
+	Optional<StatusRow> status(long userId, Long companyId) {
 		return jdbc.sql("""
-				SELECT u.active, t.status, t.subscription_ends_on
+				SELECT u.active, t.status, t.subscription_ends_on,
+				       (:companyId IS NULL OR EXISTS (
+				           SELECT 1 FROM company c
+				            WHERE c.id = :companyId
+				              AND c.active
+				              AND (u.is_owner
+				                   OR EXISTS (SELECT 1 FROM user_access ua
+				                               WHERE ua.company_id = c.id AND ua.user_id = u.id)))) AS company_ok
 				  FROM app_user u
 				  JOIN tenant t ON t.id = u.tenant_id
-				 WHERE u.id = ?
+				 WHERE u.id = :userId
 				""")
-			.param(userId)
+			.param("userId", userId)
+			.param("companyId", companyId, Types.BIGINT)       // typed, so a NULL is sent as a bigint NULL
 			.query((rs, rowNum) -> new StatusRow(rs.getBoolean("active"), rs.getString("status"),
-					rs.getObject("subscription_ends_on", LocalDate.class)))
+					rs.getObject("subscription_ends_on", LocalDate.class), rs.getBoolean("company_ok")))
 			.optional();
+	}
+
+	Optional<String> passwordHash(long userId) {
+		return jdbc.sql("SELECT password_hash FROM app_user WHERE id = ?").param(userId).query(String.class).optional();
+	}
+
+	/** The user changes their own password: they are also the author of the change (updated_by). */
+	void updatePassword(long userId, String passwordHash) {
+		jdbc.sql("UPDATE app_user SET password_hash = ?, updated_at = now(), updated_by = ? WHERE id = ?")
+			.params(passwordHash, userId, userId)
+			.update();
+	}
+
+	/** The user changes their own interface language ('fr' or 'ar', also checked by the column's CHECK). */
+	void updateLanguage(long userId, String language) {
+		jdbc.sql("UPDATE app_user SET language = ?, updated_at = now(), updated_by = ? WHERE id = ?")
+			.params(language, userId, userId)
+			.update();
 	}
 
 	Optional<UserRow> user(long userId) {

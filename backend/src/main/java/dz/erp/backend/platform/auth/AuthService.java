@@ -1,5 +1,6 @@
 package dz.erp.backend.platform.auth;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -26,6 +27,8 @@ import dz.erp.backend.shared.web.ApiException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.session.Session;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -67,8 +70,13 @@ class AuthService {
 	/** Checked against when the login is unknown, so that case takes as long as a wrong password. */
 	private final String dummyPasswordHash;
 
-	AuthService(AuthRepository repository, PasswordEncoder passwordEncoder, PlatformTransactionManager transactionManager) {
+	/** Spring Session's store (spring_session table), to find and delete the sessions of one user. */
+	private final FindByIndexNameSessionRepository<? extends Session> sessions;
+
+	AuthService(AuthRepository repository, PasswordEncoder passwordEncoder, PlatformTransactionManager transactionManager,
+			FindByIndexNameSessionRepository<? extends Session> sessions) {
 		this.repository = repository;
+		this.sessions = sessions;
 		this.passwordEncoder = passwordEncoder;
 		this.tx = new TransactionTemplate(transactionManager);
 		this.readOnlyTx = new TransactionTemplate(transactionManager);
@@ -204,17 +212,86 @@ class AuthService {
 
 	// ---------- per-request check ----------
 
+	/** Result of the per-request check of a logged-in session. */
+	enum SessionCheck {
+		/** Everything still allowed. */
+		VALID,
+		/** User, tenant and subscription OK, but the current company is no longer active / accessible. */
+		COMPANY_LOST,
+		/** User inactive or gone, tenant not ACTIVE, or subscription expired: the session must end. */
+		INVALID
+	}
+
 	/**
 	 * Cheap check done on every authenticated request (one indexed query): the user is still active, the tenant
-	 * still ACTIVE and its subscription not expired. False also if the user no longer exists in that tenant.
+	 * still ACTIVE and its subscription not expired, and the current company (if one is selected) is still active
+	 * and accessible to the user. INVALID also if the user no longer exists in that tenant.
 	 */
-	boolean isStillAllowed(CurrentUser user) {
+	SessionCheck checkSession(CurrentUser user) {
 		Optional<StatusRow> status = TenantContext.callAs(user.tenantId(),
-				() -> readOnlyTx.execute(s -> repository.status(user.userId())));
-		return status.isPresent()
-				&& status.get().userActive()
-				&& TENANT_ACTIVE.equals(status.get().tenantStatus())
-				&& !status.get().subscriptionEndsOn().isBefore(AlgeriaTime.today());
+				() -> readOnlyTx.execute(s -> repository.status(user.userId(), user.companyId())));
+		if (status.isEmpty()
+				|| !status.get().userActive()
+				|| !TENANT_ACTIVE.equals(status.get().tenantStatus())
+				|| status.get().subscriptionEndsOn().isBefore(AlgeriaTime.today())) {
+			return SessionCheck.INVALID;
+		}
+		return status.get().companyOk() ? SessionCheck.VALID : SessionCheck.COMPANY_LOST;
+	}
+
+	// ---------- own account: password, language ----------
+
+	/** Shortest accepted new password, in characters. */
+	static final int PASSWORD_MIN_LENGTH = 8;
+
+	/** bcrypt only uses the first 72 bytes of a password (and Spring Security refuses longer ones). */
+	static final int PASSWORD_MAX_BYTES = 72;
+
+	/**
+	 * Changes the password of the logged-in user, then ends all their OTHER sessions (other browsers / devices),
+	 * keeping {@code keepSessionId} (the session that asked). Must run inside the user's scope (tenant set).
+	 * <p>
+	 * Errors (400): {@code CURRENT_PASSWORD_INVALID}, {@code PASSWORD_TOO_SHORT}, {@code PASSWORD_TOO_LONG},
+	 * {@code PASSWORD_UNCHANGED}. Never 401: for the SPA a 401 means "your session is gone".
+	 */
+	void changePassword(CurrentUser user, String currentPassword, String newPassword, String keepSessionId) {
+		if (newPassword.codePointCount(0, newPassword.length()) < PASSWORD_MIN_LENGTH) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "PASSWORD_TOO_SHORT",
+					"Le nouveau mot de passe doit contenir au moins " + PASSWORD_MIN_LENGTH + " caractères.",
+					Map.of("minLength", PASSWORD_MIN_LENGTH));
+		}
+		if (newPassword.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_BYTES) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "PASSWORD_TOO_LONG", "Le nouveau mot de passe est trop long.",
+					Map.of("maxBytes", PASSWORD_MAX_BYTES));
+		}
+		tx.executeWithoutResult(status -> {
+			String hash = repository.passwordHash(user.userId()).orElseThrow();
+			if (!passwordMatches(currentPassword, hash)) {
+				throw new ApiException(HttpStatus.BAD_REQUEST, "CURRENT_PASSWORD_INVALID",
+						"Le mot de passe actuel est incorrect.");
+			}
+			if (newPassword.equals(currentPassword)) {
+				throw new ApiException(HttpStatus.BAD_REQUEST, "PASSWORD_UNCHANGED",
+						"Le nouveau mot de passe doit être différent de l'actuel.");
+			}
+			repository.updatePassword(user.userId(), passwordEncoder.encode(newPassword));   // "{bcrypt}$2a$..."
+		});
+		endOtherSessions(user, keepSessionId);
+	}
+
+	/**
+	 * Deletes every session of this user except {@code keepSessionId}. Spring Session stores the principal name
+	 * (= the user id, see {@link CurrentUser#getName()}) in spring_session.principal_name, so they are found by it.
+	 */
+	void endOtherSessions(CurrentUser user, String keepSessionId) {
+		sessions.findByPrincipalName(user.getName()).keySet().stream()
+			.filter(id -> !id.equals(keepSessionId))
+			.forEach(sessions::deleteById);
+	}
+
+	/** Must run inside the user's scope (tenant set). */
+	void changeLanguage(CurrentUser user, String language) {
+		tx.executeWithoutResult(status -> repository.updateLanguage(user.userId(), language));
 	}
 
 	// ---------- who am I ----------
