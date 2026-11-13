@@ -1,14 +1,16 @@
 import { Button, Result } from 'antd'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Outlet } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { FullPageSpin } from '../components/FullPageSpin'
 import { errorMessage } from '../i18n/errorMessage'
 import { useProfileLanguage } from '../i18n/useProfileLanguage'
+import { returnState } from './returnTo'
 import { useAuth } from './session'
 
 /** Route guard: the pages below need a logged-in user, otherwise -> /login. */
 export function RequireSession() {
   const { t } = useTranslation()
+  const location = useLocation()
   const { me, isPending, error, refetch } = useAuth()
   useProfileLanguage(me?.user.language)
 
@@ -23,6 +25,7 @@ export function RequireSession() {
       />
     )
   }
-  if (me === null) return <Navigate to="/login" replace />
+  // remember the /app URL that was asked: the login page sends the user back to it
+  if (me === null) return <Navigate to="/login" replace state={returnState(location)} />
   return <Outlet />
 }

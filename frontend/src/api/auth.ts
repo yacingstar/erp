@@ -46,9 +46,10 @@ export async function getMe(signal?: AbortSignal): Promise<Me | null> {
   }
 }
 
-export async function login(loginValue: string, password: string): Promise<Me> {
+/** `language` = the language of the login page: the backend saves it as the user's language after a good login. */
+export async function login(loginValue: string, password: string, language?: Language): Promise<Me> {
   // a wrong password is a 401 too: show the message, do not "redirect to the login page"
-  const me = await api.post<Me>('/auth/login', { login: loginValue, password }, { redirectOn401: false })
+  const me = await api.post<Me>('/auth/login', { login: loginValue, password, language }, { redirectOn401: false })
   await refreshCsrf() // the server issued a new CSRF token with the new session
   return me
 }

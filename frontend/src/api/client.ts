@@ -4,7 +4,8 @@
  * What it does for every call:
  *  - URL: '/api' + path. Same origin (Vite proxies /api in dev, Nginx in production), cookies sent
  *    (credentials 'same-origin'): the SESSION cookie identifies the logged-in user.
- *  - JSON in and out.
+ *  - JSON in and out. A FormData body (file upload, `api.upload`) is sent as multipart: the browser sets the
+ *    Content-Type itself (with the boundary).
  *  - CSRF: for POST/PUT/PATCH/DELETE it adds the CSRF header. The token is fetched once from GET /api/auth/csrf
  *    and kept in memory; refreshCsrf() gets a new one (after login), forgetCsrf() drops it (after logout).
  *    If the server answers 403 CSRF_INVALID (token expired or replaced), the token is refreshed and the call is
@@ -99,7 +100,8 @@ async function toApiError(response: Response): Promise<ApiError> {
 
 async function send(method: Method, path: string, body: unknown, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (method !== 'GET') {
     const csrf = await getCsrfToken()
     headers[csrf.headerName] = csrf.token
@@ -109,7 +111,7 @@ async function send(method: Method, path: string, body: unknown, options: Reques
       method,
       headers,
       credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal: options.signal,
     })
   } catch (error) {
@@ -145,6 +147,9 @@ export const api = {
   get: <T>(path: string, options: RequestOptions = {}) => fetchJson<T>('GET', path, undefined, options),
   post: <T = void>(path: string, body?: unknown, options: RequestOptions = {}) =>
     fetchJson<T>('POST', path, body, options),
+  /** POST of a multipart form (file upload): `const form = new FormData(); form.append('file', file)`. */
+  upload: <T = void>(path: string, form: FormData, options: RequestOptions = {}) =>
+    fetchJson<T>('POST', path, form, options),
   put: <T = void>(path: string, body?: unknown, options: RequestOptions = {}) =>
     fetchJson<T>('PUT', path, body, options),
   patch: <T = void>(path: string, body?: unknown, options: RequestOptions = {}) =>

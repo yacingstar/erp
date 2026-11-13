@@ -1,7 +1,8 @@
 import { Alert, Button, Card, Flex, Form, Input, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
-import { Navigate } from 'react-router'
+import { Navigate, useLocation } from 'react-router'
 import { useLogin } from '../auth/actions'
+import { safeReturnPath } from '../auth/returnTo'
 import { useAuth } from '../auth/session'
 import { FullPageSpin } from '../components/FullPageSpin'
 import { LanguageSwitch } from '../components/LanguageSwitch'
@@ -14,15 +15,24 @@ interface LoginForm {
 
 /**
  * Phone or email + password. After a good login the new `me` is in the cache, this page re-renders and the
- * <Navigate> below sends the user on: no company yet -> /select-company, else /app.
+ * <Navigate> below sends the user on: no company yet -> /select-company, else the /app URL the user first tried to
+ * open (router state `from`, see returnTo.ts), else /app.
  */
 export default function LoginPage() {
   const { t } = useTranslation()
+  const location = useLocation()
   const { me, isPending } = useAuth()
   const login = useLogin()
 
   if (isPending) return <FullPageSpin />
-  if (me !== null) return <Navigate to={me.currentCompany ? '/app' : '/select-company'} replace />
+  if (me !== null) {
+    const from = safeReturnPath(location.state)
+    return me.currentCompany ? (
+      <Navigate to={from ?? '/app'} replace />
+    ) : (
+      <Navigate to="/select-company" replace state={from === null ? undefined : { from }} />
+    )
+  }
 
   return (
     <Flex vertical align="center" justify="center" gap={16} style={{ minHeight: '100vh', padding: 16 }}>

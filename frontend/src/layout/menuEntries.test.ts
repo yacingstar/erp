@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { entryOfPath, MENU_AREAS, visibleEntries, visibleMenuAreas } from './menu'
+
+const area = (key: string) => MENU_AREAS.find((candidate) => candidate.key === key)!
+const entries = (key: string, permissions: string[]) => visibleEntries(area(key), permissions).map((entry) => entry.key)
+
+describe('menu sub-entries', () => {
+  it('Données de base: all five screens with masterdata.view', () => {
+    expect(entries('masterdata', ['masterdata.view'])).toEqual([
+      'products',
+      'families',
+      'customers',
+      'suppliers',
+      'reference-data',
+    ])
+  })
+
+  it('Données de base: no screen without masterdata.view, even with masterdata.edit alone', () => {
+    expect(entries('masterdata', [])).toEqual([])
+    expect(entries('masterdata', ['masterdata.edit', 'masterdata.prices.edit'])).toEqual([])
+    expect(entries('masterdata', ['sales.view'])).toEqual([])
+  })
+
+  it('Paramètres: Société, Dépôts and Droit de timbre need platform.settings.edit', () => {
+    expect(entries('settings', ['platform.settings.edit'])).toEqual(['company', 'depots', 'stamp-duty'])
+    expect(entries('settings', ['platform.users.manage'])).toEqual([])
+    expect(entries('settings', ['masterdata.view'])).toEqual([])
+  })
+
+  it('an area without sub-entries has none, whatever the permissions', () => {
+    expect(entries('sales', ['sales.view', 'masterdata.view', 'platform.settings.edit'])).toEqual([])
+  })
+
+  it('a user with both permissions sees both folders; a manager of users sees Paramètres but no screen in it', () => {
+    const both = ['masterdata.view', 'platform.settings.edit']
+    expect(visibleMenuAreas(both).map((a) => a.key)).toEqual(['dashboard', 'masterdata', 'settings'])
+    expect(entries('masterdata', both)).toHaveLength(5)
+    expect(entries('settings', both)).toHaveLength(3)
+
+    const usersOnly = ['platform.users.manage']
+    expect(visibleMenuAreas(usersOnly).map((a) => a.key)).toContain('settings') // the area stays (users screen to come)
+    expect(entries('settings', usersOnly)).toEqual([])
+  })
+
+  it('every sub-entry lives under the URL of its area and has its own path', () => {
+    const paths = MENU_AREAS.flatMap((a) => (a.children ?? []).map((entry) => ({ area: a.path, path: entry.path })))
+    expect(paths.length).toBe(8)
+    for (const { area: areaPath, path } of paths) expect(path.startsWith(areaPath + '/')).toBe(true)
+    expect(new Set(paths.map((p) => p.path)).size).toBe(paths.length)
+  })
+
+  it('finds the selected sub-entry from the URL', () => {
+    expect(entryOfPath('/app/masterdata/products')?.key).toBe('products')
+    expect(entryOfPath('/app/masterdata/products/12')?.key).toBe('products')
+    expect(entryOfPath('/app/settings/stamp-duty')?.key).toBe('stamp-duty')
+    expect(entryOfPath('/app/masterdata')).toBeUndefined()
+    expect(entryOfPath('/app/sales')).toBeUndefined()
+  })
+})

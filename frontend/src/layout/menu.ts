@@ -13,6 +13,21 @@ export interface MenuArea {
   labelKey: string
   /** permission code prefixes; empty = always visible */
   permissionPrefixes: readonly string[]
+  /**
+   * Sub-entries (screens) of the area. Each one is visible only with its own permission. An area with no visible
+   * sub-entry is a plain link to the area page (a placeholder "à venir" until it has screens).
+   */
+  children?: readonly MenuEntry[]
+}
+
+/** A screen inside an area: /app/masterdata/products, shown if the user has `permission` (an exact code). */
+export interface MenuEntry {
+  key: string
+  path: string
+  /** translation key of the label */
+  labelKey: string
+  /** exact permission code, e.g. 'masterdata.view' */
+  permission: string
 }
 
 export const MENU_AREAS: readonly MenuArea[] = [
@@ -26,8 +41,30 @@ export const MENU_AREAS: readonly MenuArea[] = [
     labelKey: 'menu.payments',
     permissionPrefixes: ['payments.', 'treasury.'],
   },
-  { key: 'masterdata', path: '/app/masterdata', labelKey: 'menu.masterdata', permissionPrefixes: ['masterdata.'] },
-  { key: 'settings', path: '/app/settings', labelKey: 'menu.settings', permissionPrefixes: ['platform.'] },
+  {
+    key: 'masterdata',
+    path: '/app/masterdata',
+    labelKey: 'menu.masterdata',
+    permissionPrefixes: ['masterdata.'],
+    children: [
+      { key: 'products', path: '/app/masterdata/products', labelKey: 'menuEntries.products', permission: 'masterdata.view' },
+      { key: 'families', path: '/app/masterdata/families', labelKey: 'menuEntries.families', permission: 'masterdata.view' },
+      { key: 'customers', path: '/app/masterdata/customers', labelKey: 'menuEntries.customers', permission: 'masterdata.view' },
+      { key: 'suppliers', path: '/app/masterdata/suppliers', labelKey: 'menuEntries.suppliers', permission: 'masterdata.view' },
+      { key: 'reference-data', path: '/app/masterdata/reference-data', labelKey: 'menuEntries.referenceData', permission: 'masterdata.view' },
+    ],
+  },
+  {
+    key: 'settings',
+    path: '/app/settings',
+    labelKey: 'menu.settings',
+    permissionPrefixes: ['platform.'],
+    children: [
+      { key: 'company', path: '/app/settings/company', labelKey: 'menuEntries.company', permission: 'platform.settings.edit' },
+      { key: 'depots', path: '/app/settings/depots', labelKey: 'menuEntries.depots', permission: 'platform.settings.edit' },
+      { key: 'stamp-duty', path: '/app/settings/stamp-duty', labelKey: 'menuEntries.stampDuty', permission: 'platform.settings.edit' },
+    ],
+  },
 ]
 
 export function canSeeArea(area: MenuArea, permissions: readonly string[]): boolean {
@@ -43,5 +80,17 @@ export function visibleMenuAreas(permissions: readonly string[]): MenuArea[] {
 export function areaOfPath(pathname: string): MenuArea | undefined {
   return MENU_AREAS.find(
     (area) => pathname === area.path || (area.key !== 'dashboard' && pathname.startsWith(area.path + '/')),
+  )
+}
+
+/** The sub-entries of an area this user may see (empty for an area without sub-entries or without permission). */
+export function visibleEntries(area: MenuArea, permissions: readonly string[]): MenuEntry[] {
+  return (area.children ?? []).filter((entry) => permissions.includes(entry.permission))
+}
+
+/** The sub-entry a URL belongs to ("/app/masterdata/products/12" -> products), for the selected menu item. */
+export function entryOfPath(pathname: string): MenuEntry | undefined {
+  return MENU_AREAS.flatMap((area) => area.children ?? []).find(
+    (entry) => pathname === entry.path || pathname.startsWith(entry.path + '/'),
   )
 }

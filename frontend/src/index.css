@@ -6,3 +6,8 @@ body {
 #root {
   min-height: 100vh;
 }
+
+/* archived rows in master-data lists are shown faded */
+.row-archived > td {
+  opacity: 0.55;
+}
