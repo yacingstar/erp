@@ -36,7 +36,8 @@ import org.springframework.web.bind.annotation.RestController;
  * Login API for the SPA. All answers are JSON.
  * <pre>
  * GET  /api/auth/csrf            → {"headerName":"X-XSRF-TOKEN","token":"..."} (+ cookie XSRF-TOKEN)   anonymous
- * POST /api/auth/login           {"login":"0550...","password":"..."} → me                              anonymous + CSRF
+ * POST /api/auth/login           {"login":"0550...","password":"...","language":"ar"} → me              anonymous + CSRF
+ *                                ("language" optional: the choice made on the login page, saved on the user)
  * POST /api/auth/select-company  {"companyId":12} → me                                                  logged in + CSRF
  * GET  /api/auth/me              → me                                                                    logged in
  * POST /api/auth/logout          → 204 (handled by Spring Security, see SecurityConfiguration)           CSRF
@@ -48,7 +49,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 class AuthController {
 
-	record LoginRequest(@NotBlank @Size(max = 254) String login, @NotBlank @Size(max = 200) String password) {
+	/** {@code language} is optional ("fr" or "ar"): when present it is saved on the user (the login-page choice wins). */
+	record LoginRequest(@NotBlank @Size(max = 254) String login, @NotBlank @Size(max = 200) String password,
+			@Pattern(regexp = "fr|ar") String language) {
 	}
 
 	record SelectCompanyRequest(@NotNull @Positive Long companyId) {
@@ -89,6 +92,10 @@ class AuthController {
 	MeResponse login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
 			HttpServletResponse response) {
 		CurrentUser user = authService.login(body.login(), body.password());
+		if (body.language() != null) {
+			// The person chose a language on the login page: it becomes their saved language.
+			CurrentUserContext.runAs(user, () -> authService.changeLanguage(user, body.language()));
+		}
 
 		// Session fixation protection: a session that existed before the login gets a NEW id (the old id, which
 		// someone else might know, becomes useless). Without an existing session, a brand-new one is created below.
@@ -115,13 +122,33 @@ class AuthController {
 		return authService.me(CurrentUserContext.require());
 	}
 
-	/** Changes the password; the user's other sessions are ended, this one stays logged in. */
+	/**
+	 * Changes the password; the user's other sessions are ended and this one stays logged in, under a NEW session id.
+	 * A wrong current password counts as a failed login: if it locks the account, ALL the user's sessions (this one
+	 * too) are ended and the answer is 423 ACCOUNT_LOCKED.
+	 */
 	@PostMapping("/change-password")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void changePassword(@Valid @RequestBody ChangePasswordRequest body, HttpServletRequest request) {
 		HttpSession session = request.getSession(false);       // exists: the user is logged in
-		authService.changePassword(CurrentUserContext.require(), body.currentPassword(), body.newPassword(),
-				session == null ? null : session.getId());
+		try {
+			authService.changePassword(CurrentUserContext.require(), body.currentPassword(), body.newPassword(),
+					session == null ? null : session.getId());
+		}
+		catch (AccountLockedException ex) {
+			// The service already deleted every session of the user; invalidate() also expires this browser's cookie.
+			if (session != null) {
+				session.invalidate();
+			}
+			SecurityContextHolder.clearContext();
+			throw ex;
+		}
+		// The other sessions are gone; this one gets a new id (whoever knew the old id can't use it any more).
+		// Done AFTER ending the other sessions: they are found by the ids stored in the database, which still holds
+		// the old id of this session until the end of the request.
+		if (session != null) {
+			request.changeSessionId();
+		}
 	}
 
 	/** Saves the interface language of the user (used by the SPA after login). */

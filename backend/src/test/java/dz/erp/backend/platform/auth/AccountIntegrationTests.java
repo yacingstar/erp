@@ -191,7 +191,90 @@ class AccountIntegrationTests {
 		assertThat(code(anonymous, notLoggedIn)).isEqualTo("UNAUTHENTICATED");
 	}
 
+	@Test
+	void wrongCurrentPasswordCountsAsAFailedLoginAndTheLockEndsAllSessions() {
+		String phone = createCashier();
+		long id = userId(phone);
+		ApiClient here = client();
+		ApiClient elsewhere = client();
+		here.login(phone, PASSWORD);
+		elsewhere.login(phone, PASSWORD);
+		assertThat(sessionsOf(id)).isEqualTo(2);
+
+		for (int attempt = 1; attempt <= 4; attempt++) {
+			MvcResult wrong = changePassword(here, "not-my-password", NEW_PASSWORD);
+			assertThat(status(wrong)).isEqualTo(400);
+			assertThat(code(here, wrong)).isEqualTo("CURRENT_PASSWORD_INVALID");
+		}
+		assertThat(owner.sql("SELECT failed_login_count FROM app_user WHERE id = ?").param(id).query(Integer.class)
+			.single()).as("counted like failed logins").isEqualTo(4);
+		assertThat(sessionsOf(id)).as("not locked yet: sessions untouched").isEqualTo(2);
+
+		MvcResult fifth = changePassword(here, "not-my-password", NEW_PASSWORD);
+
+		assertThat(status(fifth)).isEqualTo(423);
+		assertThat(code(here, fifth)).isEqualTo("ACCOUNT_LOCKED");
+		assertThat(here.body(fifth).at("/details/lockedUntil").asString()).isNotBlank();
+		assertThat(sessionsOf(id)).as("ALL sessions ended, this one too").isZero();
+		assertThat(status(here.get("/api/auth/me"))).isEqualTo(401);
+		assertThat(status(elsewhere.get("/api/auth/me"))).isEqualTo(401);
+		ApiClient fresh = client();
+		assertThat(code(fresh, fresh.login(phone, PASSWORD))).as("locked: even the right password is refused")
+			.isEqualTo("ACCOUNT_LOCKED");
+		assertThat(ENCODER.matches(PASSWORD, passwordHash(id))).as("password unchanged").isTrue();
+	}
+
+	@Test
+	void changePasswordGivesThisSessionANewId() {
+		String phone = createCashier();
+		ApiClient client = client();
+		client.login(phone, PASSWORD);
+		String oldSessionId = client.cookie("SESSION");
+
+		assertThat(status(changePassword(client, PASSWORD, NEW_PASSWORD))).isEqualTo(204);
+
+		String newSessionId = client.cookie("SESSION");
+		assertThat(newSessionId).isNotNull().isNotEqualTo(oldSessionId);
+		assertThat(status(client.get("/api/auth/me"))).as("the new id works").isEqualTo(200);
+		ApiClient replay = client().withCookie("SESSION", oldSessionId);
+		assertThat(status(replay.get("/api/auth/me"))).as("the old id is dead").isEqualTo(401);
+		assertThat(sessionsOf(userId(phone))).isEqualTo(1);
+	}
+
 	// ---------- b) language ----------
+
+	@Test
+	void languageChosenOnTheLoginPageIsSaved() {
+		String phone = createCashier();
+		long id = userId(phone);
+		ApiClient client = client();
+
+		MvcResult arabic = client.post("/api/auth/login",
+				"{\"login\":\"" + phone + "\",\"password\":\"" + PASSWORD + "\",\"language\":\"ar\"}");
+
+		assertThat(status(arabic)).isEqualTo(200);
+		assertThat(client.body(arabic).at("/user/language").asString()).isEqualTo("ar");
+		assertThat(owner.sql("SELECT language FROM app_user WHERE id = ?").param(id).query(String.class).single())
+			.isEqualTo("ar");
+		ApiClient noChoice = client();
+		assertThat(noChoice.body(noChoice.login(phone, PASSWORD)).at("/user/language").asString())
+			.as("no language in the body: the saved one stays").isEqualTo("ar");
+		ApiClient french = client();
+		MvcResult backToFrench = french.post("/api/auth/login",
+				"{\"login\":\"" + phone + "\",\"password\":\"" + PASSWORD + "\",\"language\":\"fr\"}");
+		assertThat(french.body(backToFrench).at("/user/language").asString()).isEqualTo("fr");
+
+		ApiClient english = client();
+		MvcResult refused = english.post("/api/auth/login",
+				"{\"login\":\"" + phone + "\",\"password\":\"" + PASSWORD + "\",\"language\":\"en\"}");
+		assertThat(status(refused)).isEqualTo(400);
+		assertThat(code(english, refused)).isEqualTo("VALIDATION_ERROR");
+		ApiClient wrongPassword = client();
+		wrongPassword.post("/api/auth/login",
+				"{\"login\":\"" + phone + "\",\"password\":\"wrong-one\",\"language\":\"ar\"}");
+		assertThat(owner.sql("SELECT language FROM app_user WHERE id = ?").param(id).query(String.class).single())
+			.as("a failed login saves nothing").isEqualTo("fr");
+	}
 
 	@Test
 	void languageIsSavedAndReturnedByMe() {

@@ -29,6 +29,9 @@
 	<properties>
 		<java.version>25</java.version>
 		<spring-modulith.version>2.1.1</spring-modulith.version>
+		<!-- master data import: Excel .xlsx (POI) and CSV (Commons CSV); not managed by Spring Boot -->
+		<poi.version>5.5.1</poi.version>
+		<commons-csv.version>1.14.1</commons-csv.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -62,6 +65,17 @@
 		<dependency>
 			<groupId>org.springframework.modulith</groupId>
 			<artifactId>spring-modulith-starter-core</artifactId>
+		</dependency>
+
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>${poi.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-csv</artifactId>
+			<version>${commons-csv.version}</version>
 		</dependency>
 
 		<dependency>

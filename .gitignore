@@ -4,3 +4,4 @@ frontend/dist/
 .idea/
 *.log
 reports/
+build/
