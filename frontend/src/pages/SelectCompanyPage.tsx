@@ -1,16 +1,18 @@
 import { Alert, Button, Card, Empty, Flex, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useLogout, useSelectCompany } from '../auth/actions'
+import { safeReturnPath } from '../auth/returnTo'
 import { useSession } from '../auth/session'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 import { errorMessage } from '../i18n/errorMessage'
 import { companyName } from '../layout/companyName'
 
-/** The companies the user may work in; picking one opens /app in that company. */
+/** The companies the user may work in; picking one opens /app (or the /app URL first asked) in that company. */
 export default function SelectCompanyPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const { me } = useSession()
   const selectCompany = useSelectCompany()
   const logout = useLogout()
@@ -37,7 +39,8 @@ export default function SelectCompanyPage() {
                 block
                 loading={selectCompany.isPending && selectCompany.variables === company.id}
                 disabled={selectCompany.isPending}
-                onClick={() => selectCompany.mutate(company.id, { onSuccess: () => void navigate('/app') })}
+                onClick={() => selectCompany.mutate(company.id, { onSuccess: () => void navigate(safeReturnPath(location.state) ?? '/app', { replace: true }),
+                })}
               >
                 {companyName(company)}
               </Button>

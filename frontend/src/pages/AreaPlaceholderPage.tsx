@@ -1,21 +1,27 @@
 import { Button, Result } from 'antd'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useLocation, useNavigate } from 'react-router'
 import { useSession } from '../auth/session'
-import { canSeeArea, MENU_AREAS } from '../layout/menu'
+import { canSeeArea, MENU_AREAS, visibleEntries } from '../layout/menu'
 
 /**
- * Placeholder for the areas that have no screen yet (/app/sales, /app/stock, ...). It also shows how a page checks
+ * Page of an area URL (/app/sales, /app/masterdata...). An area with screens redirects to its first screen; the
+ * others (no screen yet) say "à venir". It also shows how a page checks
  * the user's permissions: typing the URL of an area without permission shows "access denied".
  */
 export default function AreaPlaceholderPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { area: areaKey } = useParams()
+  const { pathname } = useLocation()
   const { me } = useSession()
+  const areaKey = pathname.split('/')[2] // /app/<area>
 
   const area = MENU_AREAS.find((candidate) => candidate.key === areaKey && candidate.key !== 'dashboard')
   if (area === undefined) return <Navigate to="/app" replace />
+
+  // an area with screens (Données de base, Paramètres) opens on its first screen
+  const entries = visibleEntries(area, me.permissions)
+  if (entries.length > 0) return <Navigate to={entries[0].path} replace />
 
   const back = <Button onClick={() => void navigate('/app')}>{t('common.backHome')}</Button>
   if (!canSeeArea(area, me.permissions)) {

@@ -226,6 +226,9 @@ treasury balance = sum of the account's treasury movements
 - [ ] User management: when roles/access of a user change, invalidate that user's sessions (by principal_name).
 - [ ] Deployment: Secure cookies (prod profile, forward headers behind Nginx), Nginx rate limit on /api/auth/login.
 - [ ] Numbering: create next year's document_sequence rows on demand; public DocumentType enum in platform.
+- [ ] Import performance: measure 20 000 products; if too slow, batch inserts (JdbcClient) or an async import job.
+- [ ] audit_log rows for price changes, imports and other important changes (who, when, old -> new).
+- [ ] A settings view permission (e.g. platform.settings.view) so a Gérant can read company info.
 
 ## 5. Non-code tasks
 

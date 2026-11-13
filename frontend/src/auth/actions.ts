@@ -4,13 +4,15 @@
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import * as authApi from '../api/auth'
-import { changeLanguage, type Language } from '../i18n'
+import { changeLanguage, currentLanguage, type Language } from '../i18n'
 import { ME_KEY, resetSessionData } from './session'
 
 export function useLogin() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (values: { login: string; password: string }) => authApi.login(values.login, values.password),
+    // the login page language is sent too: it becomes the user's language (see the backend, prompt 13)
+    mutationFn: (values: { login: string; password: string }) =>
+      authApi.login(values.login, values.password, currentLanguage()),
     onSuccess: (me) => resetSessionData(queryClient, me),
   })
 }

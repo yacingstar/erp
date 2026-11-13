@@ -1,0 +1,139 @@
+import { Select } from 'antd'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useSession } from '../auth/session'
+import { EntityDrawer } from '../crud/EntityDrawer'
+import { activeColumn } from '../crud/activeColumn'
+import { ListPage } from '../crud/ListPage'
+import { useDrawerSelection } from '../crud/useDrawerSelection'
+import { formatMoney } from '../format/number'
+import { customers, suppliers } from './api'
+import { ImportButton } from './import/ImportButton'
+import { usePriceLevelOptions } from './options'
+import { PartnerFormFields, type PartnerFormValues } from './PartnerFormFields'
+import type { CustomerDetail, CustomerRequest, PartnerListItem, SupplierRequest } from './types'
+import { WILAYA_OPTIONS } from './wilayas'
+
+/** The code of the customer used for counter sales: it can't be archived and its code can't change. */
+const COUNTER_CODE = 'COMPTOIR'
+
+const NEW_CUSTOMER: PartnerFormValues = { code: '', name: '', taxRegime: 'NORMAL', tvaExempt: false, paymentTermsDays: 0 }
+const NEW_SUPPLIER: PartnerFormValues = { code: '', name: '', paymentTermsDays: 0 }
+
+/**
+ * Clients and Fournisseurs: the same screen, the supplier one without the sales terms (tax regime, price level,
+ * credit limit). List with filters (wilaya, and price level for customers), side form, import.
+ */
+export function PartnersPage({ kind }: { kind: 'customer' | 'supplier' }) {
+  const { t } = useTranslation()
+  const { me, hasPermission } = useSession()
+  const isCustomer = kind === 'customer'
+  const crud = isCustomer ? customers : suppliers
+  const drawer = useDrawerSelection(crud)
+  const archive = crud.useArchiveActions()
+  const levels = usePriceLevelOptions()
+  const [wilaya, setWilaya] = useState<string>()
+  const [priceLevelId, setPriceLevelId] = useState<number>()
+  const currency = me.currentCompany?.currency ?? 'DZD'
+  const levelName = (id: number | null) => levels.options.find((level) => level.value === id)?.label ?? ''
+  const detail = drawer.detail
+  const isCounter = isCustomer && (detail as CustomerDetail | undefined)?.counterCustomer === true
+
+  return (
+    <>
+      <ListPage<PartnerListItem>
+        title={t(isCustomer ? 'customers.title' : 'suppliers.title')}
+        queryKey={crud.key}
+        fetchList={crud.fetchList}
+        editPermission="masterdata.edit"
+        searchPlaceholder={t('partner.searchPlaceholder')}
+        filters={isCustomer ? { wilaya, priceLevelId } : { wilaya }}
+        filtersNode={
+          <>
+            <Select
+              allowClear
+              showSearch
+              style={{ width: 180 }}
+              placeholder={t('fields.wilaya')}
+              aria-label={t('fields.wilaya')}
+              options={WILAYA_OPTIONS}
+              value={wilaya}
+              onChange={setWilaya}
+            />
+            {isCustomer && (
+              <Select
+                allowClear
+                style={{ width: 180 }}
+                placeholder={t('customers.priceLevel')}
+                aria-label={t('customers.priceLevel')}
+                options={levels.options}
+                value={priceLevelId}
+                onChange={setPriceLevelId}
+              />
+            )}
+          </>
+        }
+        toolbarExtra={<ImportButton type={isCustomer ? 'customers' : 'suppliers'} />}
+        newLabel={t(isCustomer ? 'customers.new' : 'suppliers.new')}
+        onNew={drawer.openNew}
+        onOpen={(row) => drawer.openEdit(row.id)}
+        archive={{ ...archive, allowed: (row) => !(isCustomer && row.code === COUNTER_CODE) }}
+        rowLabel={(row) => row.name}
+        columns={[
+          { key: 'code', title: t('fields.code'), dataIndex: 'code', sorter: true },
+          { key: 'name', title: t('partner.name'), dataIndex: 'name', sorter: true },
+          { key: 'phone', title: t('fields.phone'), dataIndex: 'phone' },
+          { key: 'wilaya', title: t('fields.wilaya'), dataIndex: 'wilaya', sorter: true },
+          ...(isCustomer
+            ? [
+                {
+                  key: 'priceLevel',
+                  title: t('customers.priceLevel'),
+                  dataIndex: 'priceLevelId',
+                  render: (id: number | null) => levelName(id),
+                },
+                {
+                  key: 'creditLimit',
+                  title: t('customers.creditLimit'),
+                  dataIndex: 'creditLimit',
+                  align: 'end' as const,
+                  render: (limit: number | null) => (limit === null ? t('customers.noLimit') : formatMoney(limit, currency)),
+                },
+              ]
+            : []),
+          activeColumn(t),
+        ]}
+      />
+      <EntityDrawer<PartnerFormValues, unknown>
+        open={drawer.open}
+        onClose={drawer.close}
+        formKey={drawer.formKey}
+        title={t(
+          drawer.isEdit
+            ? isCustomer ? 'customers.edit' : 'suppliers.edit'
+            : isCustomer ? 'customers.new' : 'suppliers.new',
+        )}
+        width={720}
+        loading={drawer.loading}
+        loadError={drawer.loadError}
+        readOnly={!hasPermission('masterdata.edit')}
+        initialValues={detail ?? (isCustomer ? NEW_CUSTOMER : NEW_SUPPLIER)}
+        save={(values) => {
+          if (isCustomer) {
+            const body: CustomerRequest = { ...values }
+            return detail ? customers.update(detail.id, body) : customers.create(body)
+          }
+          const { taxRegime: _t, tvaExempt: _e, priceLevelId: _p, creditLimit: _c, ...rest } = values
+          const body: SupplierRequest = rest
+          return detail ? suppliers.update(detail.id, body) : suppliers.create(body)
+        }}
+        onSaved={() => {
+          void archive.refresh()
+          drawer.close()
+        }}
+      >
+        {() => <PartnerFormFields customer={isCustomer} codeLocked={isCounter} />}
+      </EntityDrawer>
+    </>
+  )
+}

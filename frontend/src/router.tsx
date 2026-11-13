@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { RequireCompany } from './auth/RequireCompany'
+import { RequirePermission } from './auth/RequirePermission'
 import { RequireSession } from './auth/RequireSession'
 import { FullPageSpin } from './components/FullPageSpin'
 
@@ -17,6 +18,8 @@ function page(load: () => Promise<{ default: ComponentType }>) {
  *   /login            public
  *   /select-company   needs a session
  *   /app/...          needs a session AND a current company (frame: AppLayout)
+ *   /app/masterdata/* needs masterdata.view; /app/settings/* needs platform.settings.edit (RequirePermission)
+ * A new screen = one line here (lazy) + one entry in layout/menu.ts + its texts in fr.json / ar.json.
  */
 export const router = createBrowserRouter([
   {
@@ -37,6 +40,37 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, lazy: page(() => import('./pages/DashboardPage')) },
                   { path: 'change-password', lazy: page(() => import('./pages/ChangePasswordPage')) },
+                  {
+                    path: 'masterdata',
+                    children: [
+                      // /app/masterdata itself: goes to the first screen the user may see
+                      { index: true, lazy: page(() => import('./pages/AreaPlaceholderPage')) },
+                      {
+                        element: <RequirePermission code="masterdata.view" />,
+                        children: [
+                          { path: 'products', lazy: page(() => import('./masterdata/ProductsPage')) },
+                          { path: 'families', lazy: page(() => import('./masterdata/FamiliesPage')) },
+                          { path: 'customers', lazy: page(() => import('./masterdata/CustomersPage')) },
+                          { path: 'suppliers', lazy: page(() => import('./masterdata/SuppliersPage')) },
+                          { path: 'reference-data', lazy: page(() => import('./masterdata/ReferenceDataPage')) },
+                        ],
+                      },
+                    ],
+                  },
+                  {
+                    path: 'settings',
+                    children: [
+                      { index: true, lazy: page(() => import('./pages/AreaPlaceholderPage')) },
+                      {
+                        element: <RequirePermission code="platform.settings.edit" />,
+                        children: [
+                          { path: 'company', lazy: page(() => import('./settings/CompanyPage')) },
+                          { path: 'depots', lazy: page(() => import('./settings/DepotsPage')) },
+                          { path: 'stamp-duty', lazy: page(() => import('./settings/StampDutyPage')) },
+                        ],
+                      },
+                    ],
+                  },
                   // areas without a screen yet: /app/sales, /app/stock, ... (a real screen gets its own route)
                   { path: ':area', lazy: page(() => import('./pages/AreaPlaceholderPage')) },
                 ],

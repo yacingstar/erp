@@ -17,5 +17,8 @@ export default defineConfig({
     // default pool ('forks') loads Vitest twice and every test file fails with "Vitest failed to find the runner".
     // The 'vmThreads' pool does not have this problem (checked with Vitest 5.1.0, from d:\ and D:\).
     pool: 'vmThreads',
+    // The first test of a file that renders antd (Table, Drawer, Tabs...) is slow in jsdom, and slower when all the
+    // test files run in parallel: 5 s (the default) was sometimes not enough.
+    testTimeout: 30_000,
   },
 })
