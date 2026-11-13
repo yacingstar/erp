@@ -10,9 +10,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
@@ -73,6 +74,26 @@ public final class ApiClient {
 		return perform(MockMvcRequestBuilders.post(url).contentType(MediaType.APPLICATION_JSON).content(jsonBody).header(CSRF_HEADER, token));
 	}
 
+	/** POST without a body (archive / unarchive...), with the CSRF header. */
+	public MvcResult post(String url) {
+		return post(url, "");
+	}
+
+	/** Multipart upload of one file in the part "file", with the CSRF header, like the SPA. */
+	public MvcResult upload(String url, String fileName, byte[] content) {
+		if (!cookies.containsKey("XSRF-TOKEN")) {
+			get("/api/auth/csrf");
+		}
+		MockMultipartFile file = new MockMultipartFile("file", fileName, "application/octet-stream", content);
+		return perform(MockMvcRequestBuilders.multipart(url).file(file).header(CSRF_HEADER, cookies.get("XSRF-TOKEN")));
+	}
+
+	/** Replaces a cookie, e.g. to replay an old SESSION id. */
+	public ApiClient withCookie(String name, String value) {
+		cookies.put(name, value);
+		return this;
+	}
+
 	public MvcResult login(String login, String password) {
 		return post("/api/auth/login", "{\"login\":" + quote(login) + ",\"password\":" + quote(password) + "}");
 	}
@@ -94,7 +115,7 @@ public final class ApiClient {
 		}
 	}
 
-	private MvcResult perform(MockHttpServletRequestBuilder request) {
+	private MvcResult perform(AbstractMockHttpServletRequestBuilder<?> request) {
 		cookies.forEach((name, value) -> request.cookie(new Cookie(name, value)));
 		try {
 			MvcResult result = mvc.perform(request).andReturn();

@@ -101,9 +101,7 @@ class AuthService {
 		if (row.lockedUntil() != null && row.lockedUntil().toInstant().isAfter(Instant.now())) {
 			// locked: refused even with the right password; the attempt is not counted
 			if (passwordOk) {
-				throw new ApiException(HttpStatus.LOCKED, "ACCOUNT_LOCKED",
-						"Compte bloqué après trop de mots de passe incorrects. Réessayez plus tard.",
-						Map.of("lockedUntil", row.lockedUntil().toInstant().toString()));
+				throw new AccountLockedException(row.lockedUntil().toInstant());
 			}
 			throw invalidCredentials();
 		}
@@ -251,6 +249,10 @@ class AuthService {
 	 * Changes the password of the logged-in user, then ends all their OTHER sessions (other browsers / devices),
 	 * keeping {@code keepSessionId} (the session that asked). Must run inside the user's scope (tenant set).
 	 * <p>
+	 * A wrong current password counts as a failed login ({@code auth_record_login_result(user, false)}), so a stolen
+	 * open session can't be used to guess the password without limit. If that failure locks the account, every
+	 * session of the user is ended and {@link AccountLockedException} (423 ACCOUNT_LOCKED) is thrown.
+	 * <p>
 	 * Errors (400): {@code CURRENT_PASSWORD_INVALID}, {@code PASSWORD_TOO_SHORT}, {@code PASSWORD_TOO_LONG},
 	 * {@code PASSWORD_UNCHANGED}. Never 401: for the SPA a 401 means "your session is gone".
 	 */
@@ -264,23 +266,45 @@ class AuthService {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "PASSWORD_TOO_LONG", "Le nouveau mot de passe est trop long.",
 					Map.of("maxBytes", PASSWORD_MAX_BYTES));
 		}
-		tx.executeWithoutResult(status -> {
+		Boolean changed = tx.execute(status -> {
 			String hash = repository.passwordHash(user.userId()).orElseThrow();
 			if (!passwordMatches(currentPassword, hash)) {
-				throw new ApiException(HttpStatus.BAD_REQUEST, "CURRENT_PASSWORD_INVALID",
-						"Le mot de passe actuel est incorrect.");
+				return false;                                         // counted below, in its own transaction
 			}
 			if (newPassword.equals(currentPassword)) {
 				throw new ApiException(HttpStatus.BAD_REQUEST, "PASSWORD_UNCHANGED",
 						"Le nouveau mot de passe doit être différent de l'actuel.");
 			}
 			repository.updatePassword(user.userId(), passwordEncoder.encode(newPassword));   // "{bcrypt}$2a$..."
+			return true;
 		});
+		if (!Boolean.TRUE.equals(changed)) {
+			throw wrongCurrentPassword(user);
+		}
 		endOtherSessions(user, keepSessionId);
 	}
 
 	/**
-	 * Deletes every session of this user except {@code keepSessionId}. Spring Session stores the principal name
+	 * Counts the wrong current password like a failed login (committed, even though the request fails). If THIS
+	 * failure locked the account (locked_until changed and is in the future), all sessions of the user are ended.
+	 */
+	private ApiException wrongCurrentPassword(CurrentUser user) {
+		Instant newLock = tx.execute(status -> {
+			Optional<Instant> before = repository.lockedUntil(user.userId());
+			repository.recordLoginResult(user.userId(), false);
+			Optional<Instant> after = repository.lockedUntil(user.userId());
+			return after.filter(until -> until.isAfter(Instant.now()) && !after.equals(before)).orElse(null);
+		});
+		if (newLock != null) {
+			endOtherSessions(user, null);                             // null = keep none: all sessions end
+			return new AccountLockedException(newLock);
+		}
+		return new ApiException(HttpStatus.BAD_REQUEST, "CURRENT_PASSWORD_INVALID",
+				"Le mot de passe actuel est incorrect.");
+	}
+
+	/**
+	 * Deletes every session of this user except {@code keepSessionId} ({@code null} = delete them all). Spring Session stores the principal name
 	 * (= the user id, see {@link CurrentUser#getName()}) in spring_session.principal_name, so they are found by it.
 	 */
 	void endOtherSessions(CurrentUser user, String keepSessionId) {

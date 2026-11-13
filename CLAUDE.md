@@ -24,6 +24,8 @@ do not contradict it; it changes only by explicit decision of the developer.
 1. `docker compose up -d` at the repo root (starts PostgreSQL 18 on port 5432, db/user/password: `erp`).
 2. `.\mvnw spring-boot:run` in `backend/`.
 3. Frontend: `npm run dev` in `frontend/` -> http://localhost:5173
+4. Frontend checks, in `frontend/`: `npm test` (all Vitest tests once), `npm run test:watch` (re-runs the tests on
+   every save), `npm run lint` (oxlint). Backend tests: `.\mvnw test` in `backend/` (needs Docker: Testcontainers).
 
 `JAVA_HOME` must point to JDK 25.
 

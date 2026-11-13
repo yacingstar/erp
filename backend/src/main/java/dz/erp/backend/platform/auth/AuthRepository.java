@@ -1,6 +1,7 @@
 package dz.erp.backend.platform.auth;
 
 import java.sql.Types;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -106,6 +107,15 @@ class AuthRepository {
 		return jdbc.sql("SELECT password_hash FROM app_user WHERE id = ?").param(userId).query(String.class).optional();
 	}
 
+	/** Until when the account is locked (empty = not locked, or the lock was cleared by a successful login). */
+	Optional<Instant> lockedUntil(long userId) {
+		return jdbc.sql("SELECT locked_until FROM app_user WHERE id = ?")
+			.param(userId)
+			.query((rs, rowNum) -> Optional.ofNullable(rs.getObject("locked_until", OffsetDateTime.class))
+				.map(OffsetDateTime::toInstant))
+			.single();
+	}
+
 	/** The user changes their own password: they are also the author of the change (updated_by). */
 	void updatePassword(long userId, String passwordHash) {
 		jdbc.sql("UPDATE app_user SET password_hash = ?, updated_at = now(), updated_by = ? WHERE id = ?")
@@ -113,10 +123,13 @@ class AuthRepository {
 			.update();
 	}
 
-	/** The user changes their own interface language ('fr' or 'ar', also checked by the column's CHECK). */
+	/**
+	 * The user changes their own interface language ('fr' or 'ar', also checked by the column's CHECK).
+	 * Nothing is written when it is already that language (login sends it every time: no needless updated_at).
+	 */
 	void updateLanguage(long userId, String language) {
-		jdbc.sql("UPDATE app_user SET language = ?, updated_at = now(), updated_by = ? WHERE id = ?")
-			.params(language, userId, userId)
+		jdbc.sql("UPDATE app_user SET language = ?, updated_at = now(), updated_by = ? WHERE id = ? AND language <> ?")
+			.params(language, userId, userId, language)
 			.update();
 	}
 

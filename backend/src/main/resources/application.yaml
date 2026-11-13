@@ -26,6 +26,12 @@ spring:
       # Used by db/migration/afterMigrate.sql to (re)set erp_app's password at every start.
       # Same value as the datasource password above, so the two can never differ.
       erp_app_password: ${spring.datasource.password}
+  servlet:
+    multipart:
+      # Master data import (Excel / CSV): the import code refuses files above 10 MB with FILE_TOO_LARGE;
+      # these limits stop bigger uploads before they are even read (also answered as FILE_TOO_LARGE).
+      max-file-size: 10MB
+      max-request-size: 11MB
   session:
     # Sessions are stored in PostgreSQL (tables created by Flyway V12, never by Spring Boot).
     # Idle timeout: a session unused for 2 hours expires (each request resets the clock).
