@@ -81,9 +81,10 @@ public class StockQueries {
 	// ---------- levels ----------
 
 	/**
-	 * Stock per depot + product (sum of its lots), with the lots. Only depot + product pairs that have had at least
-	 * one move are listed (a product never received in a depot has no row). {@code belowMin}: quantity of the
-	 * depot &lt; product.min_stock. Sorted by product code, then depot.
+	 * Stock per depot + product (sum of its lots), with the lots. Listed: the depot + product pairs that have had at
+	 * least one move. {@code belowMin}: those whose depot quantity &lt; product.min_stock, PLUS the active products
+	 * with a minimum stock (&gt; 0) that have no stock row at all in a depot (shown with quantity 0): in the filtered
+	 * depot, or in every active depot of the company when no depot is filtered. Sorted by product code, then depot.
 	 * <p>
 	 * The product filter (q, family) and the order come from master data: the matching product ids, codes order and
 	 * minimum stocks are passed as arrays and joined with {@code unnest(...) WITH ORDINALITY}.
@@ -97,19 +98,33 @@ public class StockQueries {
 		if (keys.isEmpty()) {
 			return new PageResponse<>(List.of(), page, size, 0, 0);
 		}
+		// lv = the existing levels (depot + product); with belowMin, the missing pairs are added as quantity 0
+		String missingPairs = """
+				 UNION ALL
+				SELECT d.depot_id, p.product_id, 0::numeric(18,3), p.min_stock, p.ord
+				  FROM p CROSS JOIN unnest(:missingDepots) AS d(depot_id)
+				 WHERE p.active AND p.min_stock > 0
+				   AND NOT EXISTS (SELECT 1 FROM lv WHERE lv.depot_id = d.depot_id AND lv.product_id = p.product_id)""";
 		String grouped = """
-				WITH p AS (SELECT * FROM unnest(:ids, :mins) WITH ORDINALITY AS p(product_id, min_stock, ord)),
-				     r AS (SELECT sl.depot_id, sl.product_id, SUM(sl.quantity) AS quantity, p.min_stock, p.ord
-				             FROM stock_level sl
-				             JOIN p ON p.product_id = sl.product_id
-				            WHERE sl.company_id = :company %s
-				            GROUP BY sl.depot_id, sl.product_id, p.min_stock, p.ord %s)
+				WITH p AS (SELECT * FROM unnest(:ids, :mins, :actives) WITH ORDINALITY
+				                    AS p(product_id, min_stock, active, ord)),
+				     lv AS (SELECT sl.depot_id, sl.product_id, SUM(sl.quantity) AS quantity, p.min_stock, p.ord
+				              FROM stock_level sl
+				              JOIN p ON p.product_id = sl.product_id
+				             WHERE sl.company_id = :company %s
+				             GROUP BY sl.depot_id, sl.product_id, p.min_stock, p.ord),
+				     r AS (SELECT depot_id, product_id, quantity, min_stock, ord FROM lv %s %s)
 				""".formatted(filter.depotId() == null ? "" : "AND sl.depot_id = :depot",
-				filter.belowMin() ? "HAVING SUM(sl.quantity) < p.min_stock" : "");
+				filter.belowMin() ? "WHERE lv.quantity < lv.min_stock" : "", filter.belowMin() ? missingPairs : "");
 		Map<String, Object> params = new HashMap<>();
 		params.put("ids", SqlArrays.bigint(keys.stream().map(StockKey::id).toList()));
 		params.put("mins", SqlArrays.numeric(keys.stream().map(StockKey::minStock).toList()));
+		params.put("actives", SqlArrays.bool(keys.stream().map(StockKey::active).toList()));
 		params.put("company", companyId);
+		if (filter.belowMin()) {
+			params.put("missingDepots", SqlArrays.bigint(filter.depotId() != null ? List.of(filter.depotId())
+					: companies.allDepots().stream().filter(DepotInfo::active).map(DepotInfo::id).toList()));
+		}
 		if (filter.depotId() != null) {
 			params.put("depot", filter.depotId());
 		}

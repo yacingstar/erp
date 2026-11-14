@@ -164,12 +164,20 @@ purchases: no TVA exemption (the supplier's TVA is on its bill); stamp duty = th
 **Unit cost rule** (computed by the application into `purchase_document_line.unit_cost`, per base unit; to be confirmed by the accountant):
 
 ```
-NORMAL regime: unit cost = (line total HT + landed cost amount) / qty_base          (TVA is recoverable, not a cost)
-IFU regime:    unit cost = (line total HT + line TVA + landed cost amount) / qty_base  (TVA is not recoverable, so it is a cost)
-line TVA = round(line total HT x rate, 2); unit cost rounded HALF_UP to 4 decimals
+global discount share of a line = the document's global discount amount spread over the lines in proportion to
+  their line totals HT, to the cent (largest remainder, the shares add up to the discount exactly)
+net HT of a line = line total HT - its global discount share                          (the discount lowers the cost)
+NORMAL regime: unit cost = (net HT + landed cost amount) / qty_base             (TVA is recoverable, not a cost)
+IFU regime:    unit cost = (net HT + line TVA + landed cost amount) / qty_base  (TVA is not recoverable, so it is a cost)
+line TVA = round(net HT x rate, 2); unit cost rounded HALF_UP to 4 decimals
 landed costs: each one spread by its own method, VALUE (line totals HT; by quantity if they are all 0) or
 QUANTITY (qty_base), to the cent, the parts add up to the cost exactly
 ```
+
+Worked example (tested in `PurchaseCostRulesIntegrationTests`): A 10 × 100.00 = 1000.00, B 30 × 50.00 = 1500.00,
+subtotal 2500.00, global discount 5 % = 125.00 → shares A 125 × 1000 / 2500 = 50.00, B 75.00; transport 200.00 by
+value → A 80.00, B 120.00. Unit cost A = (1000.00 − 50.00 + 80.00) / 10 = **103.0000**, B = (1500.00 − 75.00 + 120.00)
+/ 30 = **51.5000**. IFU company, A alone with 5 %: net 950.00, TVA 180.50 → (950.00 + 180.50) / 10 = **113.0500**.
 
 **Return cost rule** (goods sent back to the supplier with a `CREDIT_NOTE`, `moves_stock = true`; to be confirmed by
 the accountant):
@@ -274,6 +282,38 @@ treasury balance = sum of the account's treasury movements
 - [ ] audit_log rows for price changes, imports and other important changes (who, when, old -> new).
 - [ ] A settings view permission (e.g. platform.settings.view) so a Gérant can read company info.
 - [ ] Optimistic locking (version column) on price grid and draft documents: today the last save wins.
+- [ ] Close the remaining quantity of a partly received order.
+- [ ] Cost adjustment when the supplier invoice price differs from the reception.
+
+## Accountant checklist
+
+Every rule written above as "to be confirmed by the accountant", with the question to ask (in French, as asked).
+Tick a line when the accountant has answered, and change the rule above if needed.
+
+- [ ] **Totals of a document** (Group 3): « Le total HT de chaque ligne est arrondi au centime, puis la remise globale
+  est appliquée sur le total : est-ce la bonne méthode ? »
+- [ ] **TVA per rate** (Group 3): « La TVA est-elle calculée une fois par taux (sur le total HT du taux après remise
+  globale), et non ligne par ligne ? »
+- [ ] **Global discount spread over the rates** (Group 3): « La remise globale est répartie entre les taux de TVA au
+  prorata des montants HT : est-ce accepté ? »
+- [ ] **Stamp duty only on cash invoices** (Group 3): « Le droit de timbre s'applique-t-il seulement aux factures
+  payées en espèces, sur le montant TTC ? »
+- [ ] **Stamp duty brackets** (Group 3): « Le taux de la tranche s'applique-t-il à tout le montant, ou par tranches
+  successives ? Quel est le minimum par facture ? »
+- [ ] **Purchase cost of an IFU company includes TVA** (Group 4): « Pour une société à l'IFU, la TVA payée au fournisseur
+  fait-elle partie du coût d'achat du stock ? »
+- [ ] **Global discount lowers the purchase cost** (Group 4): « La remise globale d'une facture fournisseur diminue-t-elle
+  le coût de revient de chaque article, au prorata de son montant ? »
+- [ ] **Landed costs in the cost** (Group 4): « Les frais d'approche (transport, déchargement, douane) sont-ils répartis
+  par valeur ou par quantité dans le coût de revient ? »
+- [ ] **Return to supplier at CMUP** (Group 4): « Une marchandise retournée au fournisseur sort-elle au CMUP du jour,
+  l'écart avec le prix de l'avoir étant un résultat ? »
+- [ ] **CMUP formula** (Group 5): « Le CMUP est-il calculé sur le stock de tous les dépôts de la société, et recalculé à
+  chaque entrée ? »
+- [ ] **CMUP when a reception is cancelled** (Group 5): « Quand une réception est annulée, faut-il recalculer le CMUP
+  en retirant cette entrée, ou garder le CMUP actuel ? »
+- [ ] **Invoice numbering per depot** (Group 1): « La numérotation des factures peut-elle avoir une série par dépôt
+  (préfixe), ou doit-elle être unique pour toute la société ? »
 
 ## 5. Non-code tasks
 

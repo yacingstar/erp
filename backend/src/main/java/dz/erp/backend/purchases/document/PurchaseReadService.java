@@ -17,6 +17,7 @@ import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.shared.persistence.Specs;
 import dz.erp.backend.shared.security.CompanyScope;
+import dz.erp.backend.shared.security.DepotAccess;
 import dz.erp.backend.shared.totals.DocumentTotals;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.shared.web.PageResponse;
@@ -73,7 +74,7 @@ public class PurchaseReadService {
 	}
 
 	public PageResponse<PurchaseDto.ListItem> list(Filter filter, Pageable pageable) {
-		Specification<PurchaseDocument> spec = Specs.inCompany(CompanyScope.current().companyId());
+		Specification<PurchaseDocument> spec = inUserDepots(Specs.inCompany(CompanyScope.current().companyId()));
 		if (filter.docType() != null) {
 			spec = spec.and((root, query, cb) -> cb.equal(root.get("docType"), filter.docType()));
 		}
@@ -99,7 +100,8 @@ public class PurchaseReadService {
 
 	/** Validated receptions of the supplier that are in no invoice yet (not even a draft one), oldest first. */
 	public List<PurchaseDto.ListItem> receiptsNotInvoiced(long supplierId) {
-		Specification<PurchaseDocument> spec = Specs.<PurchaseDocument>inCompany(CompanyScope.current().companyId())
+		Specification<PurchaseDocument> spec = inUserDepots(
+				Specs.<PurchaseDocument>inCompany(CompanyScope.current().companyId()))
 			.and((root, query, cb) -> {
 				Subquery<Long> linked = query.subquery(Long.class);
 				Root<PurchaseInvoiceReceipt> link = linked.from(PurchaseInvoiceReceipt.class);
@@ -114,8 +116,17 @@ public class PurchaseReadService {
 	}
 
 	public PurchaseDto.Detail get(long id) {
-		return detail(documents.findByIdAndCompanyId(id, CompanyScope.current().companyId())
-			.orElseThrow(Errors::notFound));
+		PurchaseDocument doc = documents.findByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound);
+		DepotAccess.requireReadable(doc.getDepotId());
+		return detail(doc);
+	}
+
+	/** Lists show only the documents of the user's depots (owner: all). */
+	private static Specification<PurchaseDocument> inUserDepots(Specification<PurchaseDocument> spec) {
+		return DepotAccess.restriction()
+			.map(ids -> spec.and((root, query, cb) -> ids.isEmpty() ? cb.disjunction() : root.get("depotId").in(ids)))
+			.orElse(spec);
 	}
 
 	private java.util.function.Function<PurchaseDocument, PurchaseDto.ListItem> listMapper(

@@ -71,7 +71,48 @@ export const router = createBrowserRouter([
                       },
                     ],
                   },
-                  // areas without a screen yet: /app/sales, /app/stock, ... (a real screen gets its own route)
+                  {
+                    path: 'purchases',
+                    children: [
+                      { index: true, lazy: page(() => import('./pages/AreaPlaceholderPage')) },
+                      {
+                        element: <RequirePermission code="purchases.view" />,
+                        children: [
+                          // :kind = orders | receipts | invoices | credit-notes; :id = a number or "new"
+                          { path: ':kind', lazy: page(() => import('./purchases/PurchaseListPage')) },
+                          { path: ':kind/:id', lazy: page(() => import('./purchases/PurchaseEditorPage')) },
+                        ],
+                      },
+                    ],
+                  },
+                  {
+                    path: 'stock',
+                    children: [
+                      { index: true, lazy: page(() => import('./pages/AreaPlaceholderPage')) },
+                      {
+                        element: <RequirePermission code="stock.view" />,
+                        children: [
+                          { path: 'levels', lazy: page(() => import('./stock/StockLevelsPage')) },
+                          { path: 'card', lazy: page(() => import('./stock/StockCardPage')) },
+                          {
+                            element: <RequirePermission code="masterdata.cost.view" />,
+                            children: [{ path: 'valuation', lazy: page(() => import('./stock/ValuationPage')) }],
+                          },
+                          {
+                            path: 'transfers',
+                            lazy: async () => ({ Component: (await import('./stock/StockDocumentListPages')).TransferListPage }),
+                          },
+                          { path: 'transfers/:id', lazy: page(() => import('./stock/TransferEditorPage')) },
+                          {
+                            path: 'counts',
+                            lazy: async () => ({ Component: (await import('./stock/StockDocumentListPages')).CountListPage }),
+                          },
+                          { path: 'counts/:id', lazy: page(() => import('./stock/CountEditorPage')) },
+                        ],
+                      },
+                    ],
+                  },
+                  // areas without a screen yet: /app/sales, /app/payments ... (a real screen gets its own route)
                   { path: ':area', lazy: page(() => import('./pages/AreaPlaceholderPage')) },
                 ],
               },

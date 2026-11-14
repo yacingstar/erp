@@ -21,6 +21,7 @@ import dz.erp.backend.shared.persistence.Specs;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
+import dz.erp.backend.shared.security.DepotAccess;
 import dz.erp.backend.shared.time.AlgeriaTime;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.shared.web.PageResponse;
@@ -88,6 +89,13 @@ public class StockTransferService {
 	@Transactional(readOnly = true)
 	public PageResponse<StockTransferDto.ListItem> list(Filter filter, Pageable pageable) {
 		Specification<StockTransfer> spec = Specs.inCompany(CompanyScope.current().companyId());
+		// only the transfers whose two depots the user may use (owner: all)
+		var allowed = DepotAccess.restriction();
+		if (allowed.isPresent()) {
+			Set<Long> ids = allowed.get();
+			spec = spec.and((root, query, cb) -> ids.isEmpty() ? cb.disjunction()
+					: cb.and(root.get("fromDepotId").in(ids), root.get("toDepotId").in(ids)));
+		}
 		if (filter.status() != null) {
 			spec = spec.and((root, query, cb) -> cb.equal(root.get("status"), filter.status()));
 		}
@@ -148,6 +156,8 @@ public class StockTransferService {
 	private void apply(StockTransfer transfer, StockTransferDto.Request request) {
 		companies.requireActiveDepot(request.fromDepotId(), "fromDepotId");
 		companies.requireActiveDepot(request.toDepotId(), "toDepotId");
+		DepotAccess.requireUsable(request.fromDepotId(), "fromDepotId");
+		DepotAccess.requireUsable(request.toDepotId(), "toDepotId");
 		if (request.fromDepotId().equals(request.toDepotId())) {
 			throw Errors.validation("toDepotId", "doit être différent du dépôt de départ");
 		}
@@ -222,13 +232,20 @@ public class StockTransferService {
 
 	// ---------- helpers ----------
 
+	/** The transfer, if it is this company's and the user may use BOTH its depots; otherwise 404 NOT_FOUND. */
 	private StockTransfer find(long id) {
-		return transfers.findByIdAndCompanyId(id, CompanyScope.current().companyId()).orElseThrow(Errors::notFound);
+		return readable(transfers.findByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound));
 	}
 
 	private StockTransfer lock(long id) {
-		return transfers.findForUpdateByIdAndCompanyId(id, CompanyScope.current().companyId())
-			.orElseThrow(Errors::notFound);
+		return readable(transfers.findForUpdateByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound));
+	}
+
+	private static StockTransfer readable(StockTransfer transfer) {
+		DepotAccess.requireReadable(transfer.getFromDepotId(), transfer.getToDepotId());
+		return transfer;
 	}
 
 	private static void requireDraft(StockTransfer transfer) {

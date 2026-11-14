@@ -1,0 +1,1355 @@
+{
+  "_comment": [
+    "Shared test vectors of the document totals (BLUEPRINT Group 3 rules).",
+    "Read by BOTH the Java tests (DocumentTotalsVectorTests) and the vitest tests (src/documents/totals.test.ts):",
+    "if the Java calculator and the TypeScript preview ever differ, a test fails.",
+    "Every number is a string (exact decimals). globalDiscountPct null = 0.",
+    "stampDuty.kind: none | fixed (amount) | brackets (amountFrom included, amountTo excluded, null = no limit)."
+  ],
+  "cases": [
+    {
+      "name": "simple line: 3 x 100.00 at 19 %",
+      "input": {
+        "lines": [
+          {
+            "quantity": "3",
+            "unitPriceHt": "100.00",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          }
+        ],
+        "globalDiscountPct": "0",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "300.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "19.00",
+            "baseHt": "300.00",
+            "tva": "57.00"
+          }
+        ],
+        "subtotalHt": "300.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "300.00",
+        "totalTva": "57.00",
+        "stampDuty": "0.00",
+        "totalTtc": "357.00"
+      }
+    },
+    {
+      "name": "line rounding HALF_UP once: 99.9999 -> 100.00, 15.0075 -> 15.01, 2.345 -> 2.35, 0.124999 -> 0.12, 73.4825 -> 73.48",
+      "input": {
+        "lines": [
+          {
+            "quantity": "3",
+            "unitPriceHt": "33.3333",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          },
+          {
+            "quantity": "1.5",
+            "unitPriceHt": "10.005",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "2.345",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "0.124999",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          },
+          {
+            "quantity": "7",
+            "unitPriceHt": "12.35",
+            "discountPct": "15",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": "0",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "100.00",
+          "15.01",
+          "2.35",
+          "0.12",
+          "73.48"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "190.96",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "190.96",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "190.96",
+        "totalTva": "0.00",
+        "stampDuty": "0.00",
+        "totalTtc": "190.96"
+      }
+    },
+    {
+      "name": "a 100 % line discount gives 0",
+      "input": {
+        "lines": [
+          {
+            "quantity": "5",
+            "unitPriceHt": "10",
+            "discountPct": "100",
+            "taxRatePct": "19"
+          }
+        ],
+        "globalDiscountPct": "0",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "0.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "19.00",
+            "baseHt": "0.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "0.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "0.00",
+        "totalTva": "0.00",
+        "stampDuty": "0.00",
+        "totalTtc": "0.00"
+      }
+    },
+    {
+      "name": "empty document with a global discount: all 0",
+      "input": {
+        "lines": [],
+        "globalDiscountPct": "10",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [],
+        "taxes": [],
+        "subtotalHt": "0.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "0.00",
+        "totalTva": "0.00",
+        "stampDuty": "0.00",
+        "totalTtc": "0.00"
+      }
+    },
+    {
+      "name": "lines of the same rate (19 and 19.00) share one tax line",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "10",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          },
+          {
+            "quantity": "2",
+            "unitPriceHt": "10",
+            "discountPct": "0",
+            "taxRatePct": "19.00"
+          }
+        ],
+        "globalDiscountPct": "0",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "10.00",
+          "20.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "19.00",
+            "baseHt": "30.00",
+            "tva": "5.70"
+          }
+        ],
+        "subtotalHt": "30.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "30.00",
+        "totalTva": "5.70",
+        "stampDuty": "0.00",
+        "totalTtc": "35.70"
+      }
+    },
+    {
+      "name": "TVA rounded per rate HALF_UP: 0.9045 -> 0.90, 1.995 -> 2.00",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "10.05",
+            "discountPct": "0",
+            "taxRatePct": "9"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "10.50",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          }
+        ],
+        "globalDiscountPct": "0",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "10.05",
+          "10.50"
+        ],
+        "taxes": [
+          {
+            "ratePct": "9.00",
+            "baseHt": "10.05",
+            "tva": "0.90"
+          },
+          {
+            "ratePct": "19.00",
+            "baseHt": "10.50",
+            "tva": "2.00"
+          }
+        ],
+        "subtotalHt": "20.55",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "20.55",
+        "totalTva": "2.90",
+        "stampDuty": "0.00",
+        "totalTtc": "23.45"
+      }
+    },
+    {
+      "name": "per-rate rounding is not per-line rounding: 2 x 0.05 at 9 % -> 0.01",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "0.05",
+            "discountPct": "0",
+            "taxRatePct": "9"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "0.05",
+            "discountPct": "0",
+            "taxRatePct": "9"
+          }
+        ],
+        "globalDiscountPct": "0",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "0.05",
+          "0.05"
+        ],
+        "taxes": [
+          {
+            "ratePct": "9.00",
+            "baseHt": "0.10",
+            "tva": "0.01"
+          }
+        ],
+        "subtotalHt": "0.10",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "0.10",
+        "totalTva": "0.01",
+        "stampDuty": "0.00",
+        "totalTtc": "0.11"
+      }
+    },
+    {
+      "name": "several rates, exact global discount spread (10 % of 1700.00)",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "1000",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "500",
+            "discountPct": "0",
+            "taxRatePct": "9"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "200",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": "10",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "1000.00",
+          "500.00",
+          "200.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "180.00",
+            "tva": "0.00"
+          },
+          {
+            "ratePct": "9.00",
+            "baseHt": "450.00",
+            "tva": "40.50"
+          },
+          {
+            "ratePct": "19.00",
+            "baseHt": "900.00",
+            "tva": "171.00"
+          }
+        ],
+        "subtotalHt": "1700.00",
+        "globalDiscountAmount": "170.00",
+        "totalHt": "1530.00",
+        "totalTva": "211.50",
+        "stampDuty": "0.00",
+        "totalTtc": "1741.50"
+      }
+    },
+    {
+      "name": "global discount spread with a remainder cent (to the largest remainder)",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "33.33",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "33.33",
+            "discountPct": "0",
+            "taxRatePct": "9"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "33.34",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          }
+        ],
+        "globalDiscountPct": "10",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "33.33",
+          "33.33",
+          "33.34"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "30.00",
+            "tva": "0.00"
+          },
+          {
+            "ratePct": "9.00",
+            "baseHt": "30.00",
+            "tva": "2.70"
+          },
+          {
+            "ratePct": "19.00",
+            "baseHt": "30.00",
+            "tva": "5.70"
+          }
+        ],
+        "subtotalHt": "100.00",
+        "globalDiscountAmount": "10.00",
+        "totalHt": "90.00",
+        "totalTva": "8.40",
+        "stampDuty": "0.00",
+        "totalTtc": "98.40"
+      }
+    },
+    {
+      "name": "awkward amounts, 3 rates, global 7.77 %: the bases add up to total HT",
+      "input": {
+        "lines": [
+          {
+            "quantity": "3",
+            "unitPriceHt": "1.1111",
+            "discountPct": "3",
+            "taxRatePct": "19"
+          },
+          {
+            "quantity": "7",
+            "unitPriceHt": "2.33",
+            "discountPct": "0",
+            "taxRatePct": "9"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "999.99",
+            "discountPct": "12.5",
+            "taxRatePct": "19"
+          },
+          {
+            "quantity": "13",
+            "unitPriceHt": "0.07",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          },
+          {
+            "quantity": "2.5",
+            "unitPriceHt": "41.41",
+            "discountPct": "1",
+            "taxRatePct": "9"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "0.01",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          },
+          {
+            "quantity": "11",
+            "unitPriceHt": "3.03",
+            "discountPct": "50",
+            "taxRatePct": "19"
+          }
+        ],
+        "globalDiscountPct": "7.77",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "3.23",
+          "16.31",
+          "874.99",
+          "0.91",
+          "102.49",
+          "0.01",
+          "16.67"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "0.85",
+            "tva": "0.00"
+          },
+          {
+            "ratePct": "9.00",
+            "baseHt": "109.57",
+            "tva": "9.86"
+          },
+          {
+            "ratePct": "19.00",
+            "baseHt": "825.35",
+            "tva": "156.82"
+          }
+        ],
+        "subtotalHt": "1014.61",
+        "globalDiscountAmount": "78.84",
+        "totalHt": "935.77",
+        "totalTva": "166.68",
+        "stampDuty": "0.00",
+        "totalTtc": "1102.45"
+      }
+    },
+    {
+      "name": "global discount rounded HALF_UP: 99.99 x 2.5 % = 2.49975 -> 2.50",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "99.99",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": "2.5",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "99.99"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "97.49",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "99.99",
+        "globalDiscountAmount": "2.50",
+        "totalHt": "97.49",
+        "totalTva": "0.00",
+        "stampDuty": "0.00",
+        "totalTtc": "97.49"
+      }
+    },
+    {
+      "name": "TVA-exempt customer: no TVA, bases still shown",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "1000",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "500",
+            "discountPct": "0",
+            "taxRatePct": "9"
+          }
+        ],
+        "globalDiscountPct": "10",
+        "customerTvaExempt": true,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "1000.00",
+          "500.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "9.00",
+            "baseHt": "450.00",
+            "tva": "0.00"
+          },
+          {
+            "ratePct": "19.00",
+            "baseHt": "900.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "1500.00",
+        "globalDiscountAmount": "150.00",
+        "totalHt": "1350.00",
+        "totalTva": "0.00",
+        "stampDuty": "0.00",
+        "totalTtc": "1350.00"
+      }
+    },
+    {
+      "name": "IFU customer: no TVA",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "1000",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "500",
+            "discountPct": "0",
+            "taxRatePct": "9"
+          }
+        ],
+        "globalDiscountPct": "10",
+        "customerTvaExempt": false,
+        "customerIfu": true,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "1000.00",
+          "500.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "9.00",
+            "baseHt": "450.00",
+            "tva": "0.00"
+          },
+          {
+            "ratePct": "19.00",
+            "baseHt": "900.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "1500.00",
+        "globalDiscountAmount": "150.00",
+        "totalHt": "1350.00",
+        "totalTva": "0.00",
+        "stampDuty": "0.00",
+        "totalTtc": "1350.00"
+      }
+    },
+    {
+      "name": "IFU company: no TVA",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "1000",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "500",
+            "discountPct": "0",
+            "taxRatePct": "9"
+          }
+        ],
+        "globalDiscountPct": "10",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": true,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "1000.00",
+          "500.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "9.00",
+            "baseHt": "450.00",
+            "tva": "0.00"
+          },
+          {
+            "ratePct": "19.00",
+            "baseHt": "900.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "1500.00",
+        "globalDiscountAmount": "150.00",
+        "totalHt": "1350.00",
+        "totalTva": "0.00",
+        "stampDuty": "0.00",
+        "totalTtc": "1350.00"
+      }
+    },
+    {
+      "name": "same document with TVA: 40.50 + 171.00",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "1000",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          },
+          {
+            "quantity": "1",
+            "unitPriceHt": "500",
+            "discountPct": "0",
+            "taxRatePct": "9"
+          }
+        ],
+        "globalDiscountPct": "10",
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "1000.00",
+          "500.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "9.00",
+            "baseHt": "450.00",
+            "tva": "40.50"
+          },
+          {
+            "ratePct": "19.00",
+            "baseHt": "900.00",
+            "tva": "171.00"
+          }
+        ],
+        "subtotalHt": "1500.00",
+        "globalDiscountAmount": "150.00",
+        "totalHt": "1350.00",
+        "totalTva": "211.50",
+        "stampDuty": "0.00",
+        "totalTtc": "1561.50"
+      }
+    },
+    {
+      "name": "stamp duty brackets: 300.00 -> 5.00",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "300.00",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "brackets",
+          "brackets": [
+            {
+              "amountFrom": "0",
+              "amountTo": "30000",
+              "ratePct": "1",
+              "minAmount": "5.00"
+            },
+            {
+              "amountFrom": "30000",
+              "amountTo": "100000",
+              "ratePct": "1.5",
+              "minAmount": "0"
+            },
+            {
+              "amountFrom": "100000",
+              "amountTo": null,
+              "ratePct": "2",
+              "minAmount": "0"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "300.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "300.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "300.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "300.00",
+        "totalTva": "0.00",
+        "stampDuty": "5.00",
+        "totalTtc": "305.00"
+      }
+    },
+    {
+      "name": "stamp duty brackets: 500.00 -> 5.00",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "500.00",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "brackets",
+          "brackets": [
+            {
+              "amountFrom": "0",
+              "amountTo": "30000",
+              "ratePct": "1",
+              "minAmount": "5.00"
+            },
+            {
+              "amountFrom": "30000",
+              "amountTo": "100000",
+              "ratePct": "1.5",
+              "minAmount": "0"
+            },
+            {
+              "amountFrom": "100000",
+              "amountTo": null,
+              "ratePct": "2",
+              "minAmount": "0"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "500.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "500.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "500.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "500.00",
+        "totalTva": "0.00",
+        "stampDuty": "5.00",
+        "totalTtc": "505.00"
+      }
+    },
+    {
+      "name": "stamp duty brackets: 29999.99 -> 300.00",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "29999.99",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "brackets",
+          "brackets": [
+            {
+              "amountFrom": "0",
+              "amountTo": "30000",
+              "ratePct": "1",
+              "minAmount": "5.00"
+            },
+            {
+              "amountFrom": "30000",
+              "amountTo": "100000",
+              "ratePct": "1.5",
+              "minAmount": "0"
+            },
+            {
+              "amountFrom": "100000",
+              "amountTo": null,
+              "ratePct": "2",
+              "minAmount": "0"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "29999.99"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "29999.99",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "29999.99",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "29999.99",
+        "totalTva": "0.00",
+        "stampDuty": "300.00",
+        "totalTtc": "30299.99"
+      }
+    },
+    {
+      "name": "stamp duty brackets: 30000.00 -> 450.00",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "30000.00",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "brackets",
+          "brackets": [
+            {
+              "amountFrom": "0",
+              "amountTo": "30000",
+              "ratePct": "1",
+              "minAmount": "5.00"
+            },
+            {
+              "amountFrom": "30000",
+              "amountTo": "100000",
+              "ratePct": "1.5",
+              "minAmount": "0"
+            },
+            {
+              "amountFrom": "100000",
+              "amountTo": null,
+              "ratePct": "2",
+              "minAmount": "0"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "30000.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "30000.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "30000.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "30000.00",
+        "totalTva": "0.00",
+        "stampDuty": "450.00",
+        "totalTtc": "30450.00"
+      }
+    },
+    {
+      "name": "stamp duty brackets: 99999.99 -> 1500.00",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "99999.99",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "brackets",
+          "brackets": [
+            {
+              "amountFrom": "0",
+              "amountTo": "30000",
+              "ratePct": "1",
+              "minAmount": "5.00"
+            },
+            {
+              "amountFrom": "30000",
+              "amountTo": "100000",
+              "ratePct": "1.5",
+              "minAmount": "0"
+            },
+            {
+              "amountFrom": "100000",
+              "amountTo": null,
+              "ratePct": "2",
+              "minAmount": "0"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "99999.99"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "99999.99",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "99999.99",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "99999.99",
+        "totalTva": "0.00",
+        "stampDuty": "1500.00",
+        "totalTtc": "101499.99"
+      }
+    },
+    {
+      "name": "stamp duty brackets: 100000.00 -> 2000.00",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "100000.00",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "brackets",
+          "brackets": [
+            {
+              "amountFrom": "0",
+              "amountTo": "30000",
+              "ratePct": "1",
+              "minAmount": "5.00"
+            },
+            {
+              "amountFrom": "30000",
+              "amountTo": "100000",
+              "ratePct": "1.5",
+              "minAmount": "0"
+            },
+            {
+              "amountFrom": "100000",
+              "amountTo": null,
+              "ratePct": "2",
+              "minAmount": "0"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "100000.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "100000.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "100000.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "100000.00",
+        "totalTva": "0.00",
+        "stampDuty": "2000.00",
+        "totalTtc": "102000.00"
+      }
+    },
+    {
+      "name": "stamp duty brackets: 0 -> 0.00",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "0",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "brackets",
+          "brackets": [
+            {
+              "amountFrom": "0",
+              "amountTo": "30000",
+              "ratePct": "1",
+              "minAmount": "5.00"
+            },
+            {
+              "amountFrom": "30000",
+              "amountTo": "100000",
+              "ratePct": "1.5",
+              "minAmount": "0"
+            },
+            {
+              "amountFrom": "100000",
+              "amountTo": null,
+              "ratePct": "2",
+              "minAmount": "0"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "0.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "0.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "0.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "0.00",
+        "totalTva": "0.00",
+        "stampDuty": "0.00",
+        "totalTtc": "0.00"
+      }
+    },
+    {
+      "name": "no matching bracket: no stamp",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "100",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "brackets",
+          "brackets": [
+            {
+              "amountFrom": "300",
+              "amountTo": null,
+              "ratePct": "1",
+              "minAmount": "5"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "100.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "100.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "100.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "100.00",
+        "totalTva": "0.00",
+        "stampDuty": "0.00",
+        "totalTtc": "100.00"
+      }
+    },
+    {
+      "name": "stamp base = HT + TVA, stamp is in TTC: 1190.00 -> 11.90",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "1000",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "brackets",
+          "brackets": [
+            {
+              "amountFrom": "0",
+              "amountTo": "30000",
+              "ratePct": "1",
+              "minAmount": "5.00"
+            },
+            {
+              "amountFrom": "30000",
+              "amountTo": "100000",
+              "ratePct": "1.5",
+              "minAmount": "0"
+            },
+            {
+              "amountFrom": "100000",
+              "amountTo": null,
+              "ratePct": "2",
+              "minAmount": "0"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "1000.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "19.00",
+            "baseHt": "1000.00",
+            "tva": "190.00"
+          }
+        ],
+        "subtotalHt": "1000.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "1000.00",
+        "totalTva": "190.00",
+        "stampDuty": "11.90",
+        "totalTtc": "1201.90"
+      }
+    },
+    {
+      "name": "no stamp unless asked",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "50000",
+            "discountPct": "0",
+            "taxRatePct": "0"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "none"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "50000.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "0.00",
+            "baseHt": "50000.00",
+            "tva": "0.00"
+          }
+        ],
+        "subtotalHt": "50000.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "50000.00",
+        "totalTva": "0.00",
+        "stampDuty": "0.00",
+        "totalTtc": "50000.00"
+      }
+    },
+    {
+      "name": "fixed stamp typed from a supplier bill",
+      "input": {
+        "lines": [
+          {
+            "quantity": "1",
+            "unitPriceHt": "1000",
+            "discountPct": "0",
+            "taxRatePct": "19"
+          }
+        ],
+        "globalDiscountPct": null,
+        "customerTvaExempt": false,
+        "customerIfu": false,
+        "companyIfu": false,
+        "stampDuty": {
+          "kind": "fixed",
+          "amount": "25.50"
+        }
+      },
+      "expected": {
+        "lineTotalsHt": [
+          "1000.00"
+        ],
+        "taxes": [
+          {
+            "ratePct": "19.00",
+            "baseHt": "1000.00",
+            "tva": "190.00"
+          }
+        ],
+        "subtotalHt": "1000.00",
+        "globalDiscountAmount": "0.00",
+        "totalHt": "1000.00",
+        "totalTva": "190.00",
+        "stampDuty": "25.50",
+        "totalTtc": "1215.50"
+      }
+    }
+  ]
+}

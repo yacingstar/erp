@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
 import type { Me } from '../api/auth'
 import { ME_KEY } from '../auth/session'
@@ -38,6 +38,37 @@ export async function renderScreen(ui: ReactElement, options: { permissions?: st
       <QueryClientProvider client={queryClient}>
         <LocaleProvider>
           <MemoryRouter>{ui}</MemoryRouter>
+        </LocaleProvider>
+      </QueryClientProvider>,
+    ),
+  }
+}
+
+/**
+ * Like renderScreen, but with a DATA router (createMemoryRouter): needed by pages that block leaving with unsaved
+ * changes (useBlocker), and to check navigations. `routes`: path → element; the app starts at `url`.
+ * Returns also `router` (router.state.location.pathname = where the page went).
+ */
+export async function renderRoutes(
+  routes: Record<string, ReactElement>,
+  url: string,
+  options: { permissions?: string[]; language?: Language } = {},
+) {
+  const language = options.language ?? 'fr'
+  await changeLanguage(language)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  queryClient.setQueryData(ME_KEY, makeMe(options.permissions ?? EDITOR, language))
+  const router = createMemoryRouter(
+    Object.entries(routes).map(([path, element]) => ({ path, element })),
+    { initialEntries: [url] },
+  )
+  return {
+    queryClient,
+    router,
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <LocaleProvider>
+          <RouterProvider router={router} />
         </LocaleProvider>
       </QueryClientProvider>,
     ),

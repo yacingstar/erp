@@ -22,6 +22,7 @@ import dz.erp.backend.shared.persistence.Specs;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
+import dz.erp.backend.shared.security.DepotAccess;
 import dz.erp.backend.shared.time.AlgeriaTime;
 import dz.erp.backend.shared.web.ApiException;
 import dz.erp.backend.shared.web.Errors;
@@ -98,6 +99,12 @@ public class InventoryCountService {
 	@Transactional(readOnly = true)
 	public PageResponse<InventoryCountDto.ListItem> list(Filter filter, Pageable pageable) {
 		Specification<InventoryCount> spec = Specs.inCompany(CompanyScope.current().companyId());
+		// only the counts of the user's depots (owner: all)
+		var allowed = DepotAccess.restriction();
+		if (allowed.isPresent()) {
+			Set<Long> ids = allowed.get();
+			spec = spec.and((root, query, cb) -> ids.isEmpty() ? cb.disjunction() : root.get("depotId").in(ids));
+		}
 		if (filter.kind() != null) {
 			spec = spec.and((root, query, cb) -> cb.equal(root.get("kind"), filter.kind()));
 		}
@@ -158,6 +165,7 @@ public class InventoryCountService {
 			requireCostPermission();
 		}
 		companies.requireActiveDepot(request.depotId(), "depotId");
+		DepotAccess.requireUsable(request.depotId(), "depotId");
 		count.change(request.kind(), request.docDate() == null ? AlgeriaTime.today() : request.docDate(),
 				request.depotId(), request.notes());
 	}
@@ -192,6 +200,7 @@ public class InventoryCountService {
 	public InventoryCountDto.Detail validate(long id) {
 		InventoryCount count = counts.findForUpdateByIdAndCompanyId(id, CompanyScope.current().companyId())
 			.orElseThrow(Errors::notFound);
+		DepotAccess.requireReadable(count.getDepotId());
 		requireDraft(count);
 		List<InventoryCountLine> countLines = lines.findByCompanyIdAndCountIdOrderByLineNoAsc(count.getCompanyId(),
 				count.getId());
@@ -240,8 +249,12 @@ public class InventoryCountService {
 
 	// ---------- helpers ----------
 
+	/** The count, if it is this company's and in a depot the user may use; otherwise 404 NOT_FOUND. */
 	private InventoryCount find(long id) {
-		return counts.findByIdAndCompanyId(id, CompanyScope.current().companyId()).orElseThrow(Errors::notFound);
+		InventoryCount count = counts.findByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound);
+		DepotAccess.requireReadable(count.getDepotId());
+		return count;
 	}
 
 	private static void requireDraft(InventoryCount count) {

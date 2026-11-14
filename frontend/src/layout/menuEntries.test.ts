@@ -27,6 +27,17 @@ describe('menu sub-entries', () => {
     expect(entries('settings', ['masterdata.view'])).toEqual([])
   })
 
+  it('Achats: the four document lists with purchases.view', () => {
+    expect(entries('purchases', ['purchases.view'])).toEqual(['orders', 'receipts', 'invoices', 'credit-notes'])
+    expect(entries('purchases', ['purchases.create'])).toEqual([])
+  })
+
+  it('Stock: Valorisation needs masterdata.cost.view too', () => {
+    expect(entries('stock', ['stock.view'])).toEqual(['levels', 'card', 'transfers', 'counts'])
+    expect(entries('stock', ['stock.view', 'masterdata.cost.view'])).toEqual(['levels', 'card', 'valuation', 'transfers', 'counts'])
+    expect(entries('stock', ['masterdata.cost.view'])).toEqual([])
+  })
+
   it('an area without sub-entries has none, whatever the permissions', () => {
     expect(entries('sales', ['sales.view', 'masterdata.view', 'platform.settings.edit'])).toEqual([])
   })
@@ -44,7 +55,7 @@ describe('menu sub-entries', () => {
 
   it('every sub-entry lives under the URL of its area and has its own path', () => {
     const paths = MENU_AREAS.flatMap((a) => (a.children ?? []).map((entry) => ({ area: a.path, path: entry.path })))
-    expect(paths.length).toBe(8)
+    expect(paths.length).toBe(17) // 5 master data + 3 settings + 4 purchases + 5 stock
     for (const { area: areaPath, path } of paths) expect(path.startsWith(areaPath + '/')).toBe(true)
     expect(new Set(paths.map((p) => p.path)).size).toBe(paths.length)
   })
