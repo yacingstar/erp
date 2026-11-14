@@ -16,14 +16,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * Credit limit check, at validation of a DELIVERY or an INVOICE (after the totals are computed):
+ * Credit limit check, at validation of a DELIVERY or a DIRECT invoice (after the totals are computed) - the
+ * documents that let goods leave. An invoice made FROM deliveries is not checked: its goods are already out (they
+ * were checked with their deliveries), refusing the invoice would not lower the risk.
  * <pre>
  * balance       = opening balance + validated invoices - validated credit notes - validated, not bounced payments IN
  * exposure      = balance + validated deliveries not on a validated invoice yet (their TTC) + this document's TTC
  * refused when  credit_limit is not null AND exposure > credit_limit   (409 CREDIT_LIMIT_EXCEEDED)
  * </pre>
- * Allowed anyway with sales.credit_override; the COMPTOIR customer is never limited. For an invoice FROM deliveries,
- * its deliveries are left out of the open deliveries (its own TTC replaces theirs).
+ * Allowed anyway with sales.credit_override; the COMPTOIR customer is never limited.
  * <p>
  * Where the numbers come from (module boundaries): opening balance and payments from the payments module through
  * {@link CustomerPaymentParts}; invoices, credit notes and open deliveries from this module ({@link SalesReceivables}).
@@ -50,8 +51,9 @@ class SalesCreditCheck {
 		this.locks = locks;
 	}
 
+	/** A delivery, or a direct invoice (it moves stock); never a proforma, an invoice from deliveries, a credit note. */
 	static boolean applies(SalesDocument doc) {
-		return doc.is(SalesDocument.DELIVERY) || doc.is(SalesDocument.INVOICE);
+		return doc.is(SalesDocument.DELIVERY) || (doc.is(SalesDocument.INVOICE) && doc.isMovesStock());
 	}
 
 	void check(SalesDocument doc) {
@@ -64,8 +66,8 @@ class SalesCreditCheck {
 			return;
 		}
 		locks.lock("sales_credit_" + customer.id(), doc.getCompanyId());
-		SalesReceivables.Parts sales = receivables.customerParts(customer.id(),
-				doc.is(SalesDocument.INVOICE) ? doc.getId() : null);
+		// a direct invoice has no deliveries of its own: nothing is left out of the open deliveries
+		SalesReceivables.Parts sales = receivables.customerParts(customer.id(), null);
 		CustomerPaymentParts.Parts paid = payments.of(customer.id());
 		BigDecimal balance = paid.openingBalance().add(sales.invoicedNet()).subtract(paid.paymentsIn());
 		BigDecimal exposure = balance.add(sales.openDeliveries()).add(doc.getTotalTtc());

@@ -10,5 +10,21 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
 
+  # PDF printing: HTML -> PDF with headless Chromium (BLUEPRINT "PDF"). Only the backend talks to it.
+  # EXACT tag, never "latest": the backend tests start the same image (dz.erp.backend.GotenbergTestContainer checks it).
+  # "-chromium" = the Chromium-only variant (no LibreOffice: we only convert HTML).
+  gotenberg:
+    image: gotenberg/gotenberg:8.40.0-chromium
+    command:
+      - "gotenberg"
+      # no JavaScript in the printed pages (our templates have none)
+      - "--chromium-disable-javascript=true"
+      # Chromium may only read the files of the request itself (no internet, no other local file)
+      - "--chromium-allow-list=^file:///tmp/.*"
+    ports:
+      # Bound to 127.0.0.1 only: reachable from the backend running on this machine (dev), never from the network.
+      # In production the backend runs in the same Docker network and this "ports" entry is removed.
+      - "127.0.0.1:3000:3000"
+
 volumes:
   pgdata:

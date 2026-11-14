@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<!--
+  Shared layout of the printed documents: fragments used by document.html (A4) and ticket.html (80 mm).
+  Model (see printing.DocumentPrinter): v = the document (printing.internal.PrintView, already formatted),
+  t = the labels (printing.internal.PrintLabels: t.fr('key') / t.ar('key')).
+  mentions = the fixed legal texts (printing.LegalMentions: mentions.draft(), .paymentMethod(), .stampDuty()).
+  Legal texts come from printing.LegalMentions, never typed here.
+  Records are read with their accessor methods: v.number(), v.lang().ar() ...
+-->
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- A label in the document language(s): FR, AR, or both (bilingual: Arabic under French). -->
+<th:block th:fragment="lbl(key)"><span class="fr" th:if="${v.lang().fr()}" th:text="${t.fr(key)}">Libellé</span><span
+    class="ar" lang="ar" th:if="${v.lang().ar()}" th:text="${t.ar(key)}">تسمية</span></th:block>
+
+<!-- A LegalMentions.Text in the document language(s). -->
+<th:block th:fragment="txt(text)"><span class="fr" th:if="${v.lang().fr()}" th:text="${text.fr()}">Texte</span><span
+    class="ar" lang="ar" th:if="${v.lang().ar()}" th:text="${text.ar()}">نص</span></th:block>
+
+<!-- Big diagonal "BROUILLON / مسودة" on every page of a draft. -->
+<div th:fragment="watermark" class="watermark" th:if="${v.draft()}"><th:block
+    th:replace="~{print/layout :: txt(${mentions.draft()})}"></th:block></div>
+
+<!-- Our company: logo, legal name, trade name, address, phone, e-mail, RC, NIF, NIS, AI, RIB / bank. -->
+<div th:fragment="company" class="company" th:with="c=${v.company()}">
+  <img class="logo" th:if="${c.logoFile() != null}" th:src="${c.logoFile()}" alt="">
+  <div>
+    <div class="company-name"><span dir="auto" th:text="${c.legalName()}">Société SARL</span><th:block
+        th:if="${c.legalForm() != null}"> <span th:text="${c.legalForm()}">SARL</span></th:block></div>
+    <div class="company-trade" th:if="${c.tradeName() != null}"><span dir="auto" th:text="${c.tradeName()}">Nom
+      commercial</span></div>
+    <div th:if="${c.address() != null}"><span dir="auto" th:text="${c.address()}">Adresse</span></div>
+    <div th:if="${c.phone() != null or c.email() != null}">
+      <th:block th:if="${c.phone() != null}"><th:block th:replace="~{print/layout :: lbl('phone')}"></th:block> :
+        <span class="num" th:text="${c.phone()}">0550</span></th:block>
+      <th:block th:if="${c.email() != null}"> · <span class="num" th:text="${c.email()}">a@b.dz</span></th:block>
+    </div>
+    <div class="ids">
+      <span class="item" th:if="${c.rc() != null}"><th:block th:replace="~{print/layout :: lbl('rc')}"></th:block> :
+        <span class="num" th:text="${c.rc()}">RC</span></span>
+      <span class="item" th:if="${c.nif() != null}"><th:block th:replace="~{print/layout :: lbl('nif')}"></th:block> :
+        <span class="num" th:text="${c.nif()}">NIF</span></span>
+      <span class="item" th:if="${c.nis() != null}"><th:block th:replace="~{print/layout :: lbl('nis')}"></th:block> :
+        <span class="num" th:text="${c.nis()}">NIS</span></span>
+      <span class="item" th:if="${c.ai() != null}"><th:block th:replace="~{print/layout :: lbl('ai')}"></th:block> :
+        <span class="num" th:text="${c.ai()}">AI</span></span>
+    </div>
+    <div class="ids" th:if="${c.rib() != null or c.bank() != null}">
+      <span class="item" th:if="${c.rib() != null}"><th:block th:replace="~{print/layout :: lbl('rib')}"></th:block> :
+        <span class="num" th:text="${c.rib()}">RIB</span></span>
+      <span class="item" th:if="${c.bank() != null}"><th:block th:replace="~{print/layout :: lbl('bank')}"></th:block> :
+        <span dir="auto" th:text="${c.bank()}">Banque</span></span>
+    </div>
+  </div>
+</div>
+
+<!-- The document: title, number (none on a draft), date, due date, depot, references. -->
+<div th:fragment="doc" class="doc">
+  <div class="doc-title"><th:block th:replace="~{print/layout :: lbl(${v.titleKey()})}"></th:block></div>
+  <div class="doc-number" th:if="${v.number() != null}"><th:block th:replace="~{print/layout :: lbl('number')}"></th:block>
+    <span class="num" th:text="${v.number()}">FA-2026-000001</span></div>
+  <div class="draft-tag" th:if="${v.draft()}"><th:block th:replace="~{print/layout :: txt(${mentions.draft()})}"></th:block></div>
+  <table>
+    <tr><td class="k"><th:block th:replace="~{print/layout :: lbl('date')}"></th:block></td>
+      <td><span class="num" th:text="${v.date()}">01/01/2026</span></td></tr>
+    <tr th:if="${v.dueDate() != null}"><td class="k"><th:block th:replace="~{print/layout :: lbl('dueDate')}"></th:block></td>
+      <td><span class="num" th:text="${v.dueDate()}">31/01/2026</span></td></tr>
+    <tr th:if="${v.depot() != null}"><td class="k"><th:block th:replace="~{print/layout :: lbl('depot')}"></th:block></td>
+      <td><span dir="auto" th:text="${v.depot()}">Dépôt</span></td></tr>
+    <tr th:each="r : ${v.references()}"><td class="k"><th:block th:replace="~{print/layout :: lbl('references')}"></th:block></td>
+      <td><th:block th:replace="~{print/layout :: lbl(${r.kindKey()})}"></th:block>
+        <span class="num" th:text="${r.number()}">PF-2026-000001</span></td></tr>
+  </table>
+</div>
+
+<!-- The customer / supplier, from the document's SNAPSHOT columns. -->
+<div th:fragment="party" class="party" th:with="p=${v.party()}">
+  <div class="party-label"><th:block th:replace="~{print/layout :: lbl(${p.labelKey()})}"></th:block></div>
+  <div class="party-name"><span dir="auto" th:text="${p.name()}">Client</span></div>
+  <div th:if="${p.address() != null}"><span dir="auto" th:text="${p.address()}">Adresse</span></div>
+  <div class="ids">
+    <span class="item" th:if="${p.rc() != null}"><th:block th:replace="~{print/layout :: lbl('rc')}"></th:block> :
+      <span class="num" th:text="${p.rc()}">RC</span></span>
+    <span class="item" th:if="${p.nif() != null}"><th:block th:replace="~{print/layout :: lbl('nif')}"></th:block> :
+      <span class="num" th:text="${p.nif()}">NIF</span></span>
+    <span class="item" th:if="${p.nis() != null}"><th:block th:replace="~{print/layout :: lbl('nis')}"></th:block> :
+      <span class="num" th:text="${p.nis()}">NIS</span></span>
+    <span class="item" th:if="${p.ai() != null}"><th:block th:replace="~{print/layout :: lbl('ai')}"></th:block> :
+      <span class="num" th:text="${p.ai()}">AI</span></span>
+  </div>
+</div>
+
+<!-- The lines. Without prices (delivery note for the driver): no price, discount, TVA or amount column. -->
+<table th:fragment="lines" class="lines">
+  <thead>
+  <tr>
+    <th class="c"><th:block th:replace="~{print/layout :: lbl('lineNo')}"></th:block></th>
+    <th><th:block th:replace="~{print/layout :: lbl('code')}"></th:block></th>
+    <th><th:block th:replace="~{print/layout :: lbl('designation')}"></th:block></th>
+    <th class="n"><th:block th:replace="~{print/layout :: lbl('quantity')}"></th:block></th>
+    <th><th:block th:replace="~{print/layout :: lbl('unit')}"></th:block></th>
+    <th:block th:if="${v.showPrices()}">
+      <th class="n"><th:block th:replace="~{print/layout :: lbl('unitPrice')}"></th:block></th>
+      <th class="n" th:if="${v.showDiscount()}"><th:block th:replace="~{print/layout :: lbl('discount')}"></th:block> %</th>
+      <th class="n" th:if="${v.showTva()}"><th:block th:replace="~{print/layout :: lbl('tva')}"></th:block> %</th>
+      <th class="n"><th:block th:replace="~{print/layout :: lbl('amountHt')}"></th:block></th>
+    </th:block>
+  </tr>
+  </thead>
+  <tbody>
+  <tr th:each="l : ${v.lines()}">
+    <td class="c"><span class="num" th:text="${l.no()}">1</span></td>
+    <td><span class="num" th:text="${l.code()}">A</span></td>
+    <td><span dir="auto" th:text="${l.description()}">Produit</span><div class="lot" th:if="${l.lot() != null}"><th:block
+        th:replace="~{print/layout :: lbl('lot')}"></th:block> <span class="num" th:text="${l.lot()}">L1</span><th:block
+        th:if="${l.expiry() != null}"> · <th:block th:replace="~{print/layout :: lbl('expiry')}"></th:block>
+        <span class="num" th:text="${l.expiry()}">31/12/2027</span></th:block></div></td>
+    <td class="n"><span class="num" th:text="${l.quantity()}">1</span></td>
+    <td><span dir="auto" th:text="${l.unit()}">PCS</span></td>
+    <th:block th:if="${v.showPrices()}">
+      <td class="n"><span class="num" th:text="${l.unitPrice()}">0,00</span></td>
+      <td class="n" th:if="${v.showDiscount()}"><span class="num" th:text="${l.discount()}">0</span></td>
+      <td class="n" th:if="${v.showTva()}"><span class="num" th:text="${l.tva()}">19</span></td>
+      <td class="n"><span class="num" th:text="${l.total()}">0,00</span></td>
+    </th:block>
+  </tr>
+  </tbody>
+</table>
+
+<!-- TVA per rate (left) and totals (right). The stamp duty line only when it is above 0. -->
+<div th:fragment="summary" class="summary" th:if="${v.showPrices()}" th:with="s=${v.totals()}">
+  <div class="taxes">
+    <th:block th:if="${!s.taxes().isEmpty()}">
+      <div class="caption"><th:block th:replace="~{print/layout :: lbl('tvaBreakdown')}"></th:block></div>
+      <table>
+        <tr><th><th:block th:replace="~{print/layout :: lbl('rate')}"></th:block></th>
+          <th><th:block th:replace="~{print/layout :: lbl('baseHt')}"></th:block></th>
+          <th><th:block th:replace="~{print/layout :: lbl('tvaAmount')}"></th:block></th></tr>
+        <tr th:each="x : ${s.taxes()}"><td><span class="num" th:text="${x.rate()} + ' %'">19 %</span></td>
+          <td><span class="num" th:text="${x.base()}">0,00</span></td>
+          <td><span class="num" th:text="${x.tva()}">0,00</span></td></tr>
+      </table>
+    </th:block>
+  </div>
+  <table class="totals">
+    <tr th:if="${s.hasDiscount()}"><td><th:block th:replace="~{print/layout :: lbl('subtotalHt')}"></th:block></td>
+      <td class="v"><span class="num" th:text="${s.subtotalHt()}">0,00</span></td></tr>
+    <tr th:if="${s.hasDiscount()}"><td><th:block th:replace="~{print/layout :: lbl('globalDiscount')}"></th:block>
+      <span class="num" th:text="'(' + ${s.discountPct()} + ' %)'">(5 %)</span></td>
+      <td class="v"><span class="num" th:text="'- ' + ${s.discountAmount()}">- 0,00</span></td></tr>
+    <tr><td><th:block th:replace="~{print/layout :: lbl('totalHt')}"></th:block></td>
+      <td class="v"><span class="num" th:text="${s.totalHt()}">0,00</span></td></tr>
+    <tr><td><th:block th:replace="~{print/layout :: lbl('totalTva')}"></th:block></td>
+      <td class="v"><span class="num" th:text="${s.totalTva()}">0,00</span></td></tr>
+    <tr th:if="${s.hasStampDuty()}"><td><th:block th:replace="~{print/layout :: txt(${mentions.stampDuty()})}"></th:block></td>
+      <td class="v"><span class="num" th:text="${s.stampDuty()}">0,00</span></td></tr>
+    <tr class="grand"><td><th:block th:replace="~{print/layout :: lbl('totalTtc')}"></th:block></td>
+      <td class="v"><span class="num" th:text="${s.totalTtc()} + ' ' + ${s.currency()}">0,00 DZD</span></td></tr>
+  </table>
+</div>
+
+<!-- Payment method, amount in words, legal mentions, notes. -->
+<div th:fragment="bottom" class="bottom">
+  <div class="row text" th:if="${v.paymentMethod() != null}"><span class="k"><th:block
+      th:replace="~{print/layout :: txt(${mentions.paymentMethod()})}"></th:block> :</span>
+    <strong><th:block th:replace="~{print/layout :: txt(${v.paymentMethod()})}"></th:block></strong></div>
+  <div class="row words text" th:if="${v.wordsIntro() != null}">
+    <div th:if="${v.lang().fr()}" class="fr"><span th:text="${v.wordsIntro().fr()}">Arrêtée…</span>
+      <span class="amount" th:text="${v.wordsFr()}">mille dinars</span></div>
+    <div th:if="${v.lang().ar()}" class="ar" lang="ar" dir="rtl"><span th:text="${v.wordsIntro().ar()}">أوقفت…</span>
+      <span class="amount" th:text="${v.wordsAr()}">ألف دينار</span></div>
+  </div>
+  <div class="row mention text" th:each="m : ${v.mentions()}"><th:block
+      th:replace="~{print/layout :: txt(${m})}"></th:block></div>
+  <div class="row notes" th:if="${v.notes() != null}"><span class="k"><th:block
+      th:replace="~{print/layout :: lbl('notes')}"></th:block> :</span> <span dir="auto" th:text="${v.notes()}">…</span></div>
+</div>
+
+</body>
+</html>

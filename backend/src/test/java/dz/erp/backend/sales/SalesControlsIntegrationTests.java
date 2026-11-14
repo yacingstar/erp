@@ -184,14 +184,20 @@ class SalesControlsIntegrationTests extends SalesTestBase {
 		// sales.credit_override (owner): allowed
 		assertThat(validateSale(owner, bl2.id()).status()).isEqualTo(200);
 
-		// once BL1 is invoiced, it counts as an invoice (not twice): invoice of BL1 → 200 + 1071 (BL2) + 892.50 = 2163.50
+		// an invoice FROM deliveries is not credit-checked (the goods are already out): the Vendeur validates the
+		// invoice of BL1 although the customer is over the limit (200 + 1071 + 892.50 = 2163.50 > 2000)
 		Res inv = createSale(owner, salesDoc("INVOICE", s, c2, List.of(), "deliveryIds", List.of(bl1.at("/id").asLong()),
 				"paymentMethod", "TERM"));
-		Res invRefused = validateSale(vendeur, inv.id());
-		assertThat(invRefused.code()).isEqualTo("CREDIT_LIMIT_EXCEEDED");
-		assertThat(dec(invRefused.at("/details/openDeliveries"))).as("BL1 is this invoice's: left out")
-			.isEqualByComparingTo("1071.00");
-		assertThat(dec(invRefused.at("/details/exposure"))).isEqualByComparingTo("2163.50");
+		Res invValidated = validateSale(vendeur, inv.id());
+		assertThat(invValidated.status()).as("%s", invValidated.body()).isEqualTo(200);
+		// a DIRECT invoice is checked: balance 300 + 892.50 (invoice of BL1) - 100 = 1092.50; open BL2 1071.00;
+		// 1 x 150 + 19 % = 178.50 → 2342.00 > 2000
+		Res direct = createSale(vendeur, salesDoc("INVOICE", s, c2, List.of(sale(a, "1")), "paymentMethod", "TERM"));
+		Res directRefused = validateSale(vendeur, direct.id());
+		assertThat(directRefused.code()).isEqualTo("CREDIT_LIMIT_EXCEEDED");
+		assertThat(dec(directRefused.at("/details/balance"))).isEqualByComparingTo("1092.50");
+		assertThat(dec(directRefused.at("/details/openDeliveries"))).isEqualByComparingTo("1071.00");
+		assertThat(dec(directRefused.at("/details/exposure"))).isEqualByComparingTo("2342.00");
 
 		// COMPTOIR is never limited, even with a limit set
 		long comptoir = comptoir(s);

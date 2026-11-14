@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!--
+  Counter ticket (80 mm) of a counter-sale invoice. Same model and fragments as document.html (layout.html),
+  look in resources/print/ticket.css.
+-->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${v.lang().htmlLang()}" th:dir="${v.lang().dir()}"
+      th:classappend="${v.lang().bilingual()} ? 'bi'">
+<head>
+  <meta charset="utf-8">
+  <title th:text="${v.footerLeft()}">Ticket</title>
+  <link rel="stylesheet" href="ticket.css">
+</head>
+<body th:with="c=${v.company()}, s=${v.totals()}">
+
+<div class="center">
+  <img class="logo" th:if="${c.logoFile() != null}" th:src="${c.logoFile()}" alt="">
+  <div class="name"><span dir="auto" th:text="${c.tradeName() != null ? c.tradeName() : c.legalName()}">Société</span></div>
+  <div th:if="${c.tradeName() != null}"><span dir="auto" th:text="${c.legalName()}">Société SARL</span></div>
+  <div class="small" th:if="${c.address() != null}"><span dir="auto" th:text="${c.address()}">Adresse</span></div>
+  <div class="small" th:if="${c.phone() != null}"><th:block th:replace="~{print/layout :: lbl('phone')}"></th:block> :
+    <span class="num" th:text="${c.phone()}">0550</span></div>
+  <div class="small">
+    <th:block th:if="${c.rc() != null}"><th:block th:replace="~{print/layout :: lbl('rc')}"></th:block> :
+      <span class="num" th:text="${c.rc()}">RC</span></th:block>
+    <th:block th:if="${c.nif() != null}"> · <th:block th:replace="~{print/layout :: lbl('nif')}"></th:block> :
+      <span class="num" th:text="${c.nif()}">NIF</span></th:block>
+  </div>
+  <div class="small">
+    <th:block th:if="${c.nis() != null}"><th:block th:replace="~{print/layout :: lbl('nis')}"></th:block> :
+      <span class="num" th:text="${c.nis()}">NIS</span></th:block>
+    <th:block th:if="${c.ai() != null}"> · <th:block th:replace="~{print/layout :: lbl('ai')}"></th:block> :
+      <span class="num" th:text="${c.ai()}">AI</span></th:block>
+  </div>
+</div>
+
+<div class="sep"></div>
+<div class="center title"><th:block th:replace="~{print/layout :: lbl('ticket')}"></th:block></div>
+<div class="draft" th:if="${v.draft()}"><th:block th:replace="~{print/layout :: txt(${mentions.draft()})}"></th:block></div>
+<table>
+  <tr th:if="${v.number() != null}"><td><th:block th:replace="~{print/layout :: lbl('SALES_INVOICE')}"></th:block>
+    <th:block th:replace="~{print/layout :: lbl('number')}"></th:block></td>
+    <td class="n"><span class="num" th:text="${v.number()}">FA-2026-000001</span></td></tr>
+  <tr><td><th:block th:replace="~{print/layout :: lbl('date')}"></th:block></td>
+    <td class="n"><span class="num" th:text="${v.time() != null ? v.date() + ' ' + v.time() : v.date()}">01/01/2026</span></td></tr>
+  <tr><td><th:block th:replace="~{print/layout :: lbl('customer')}"></th:block></td>
+    <td class="n"><span dir="auto" th:text="${v.party().name()}">Client comptoir</span></td></tr>
+  <tr th:if="${v.party().nif() != null}"><td><th:block th:replace="~{print/layout :: lbl('nif')}"></th:block></td>
+    <td class="n"><span class="num" th:text="${v.party().nif()}">NIF</span></td></tr>
+</table>
+
+<div class="sep"></div>
+<table>
+  <th:block th:each="l : ${v.lines()}">
+    <tr class="item"><td colspan="2"><span dir="auto" th:text="${l.description()}">Produit</span></td></tr>
+    <tr class="detail">
+      <td><span class="num" th:text="${l.quantity()} + ' ' + ${l.unit()} + ' × ' + ${l.unitPrice()}">1 × 0,00</span><th:block
+          th:if="${v.showDiscount() and l.discount() != '0'}"> <span class="num" th:text="'(-' + ${l.discount()} + ' %)'">(-5 %)</span></th:block></td>
+      <td class="n"><span class="num" th:text="${l.total()}">0,00</span></td>
+    </tr>
+  </th:block>
+</table>
+
+<div class="sep"></div>
+<table>
+  <tr th:if="${s.hasDiscount()}"><td><th:block th:replace="~{print/layout :: lbl('globalDiscount')}"></th:block>
+    <span class="num" th:text="'(' + ${s.discountPct()} + ' %)'">(5 %)</span></td>
+    <td class="n"><span class="num" th:text="'- ' + ${s.discountAmount()}">- 0,00</span></td></tr>
+  <tr><td><th:block th:replace="~{print/layout :: lbl('totalHt')}"></th:block></td>
+    <td class="n"><span class="num" th:text="${s.totalHt()}">0,00</span></td></tr>
+  <tr th:each="x : ${s.taxes()}"><td><th:block th:replace="~{print/layout :: lbl('tva')}"></th:block>
+    <span class="num" th:text="${x.rate()} + ' %'">19 %</span></td>
+    <td class="n"><span class="num" th:text="${x.tva()}">0,00</span></td></tr>
+  <tr th:if="${s.hasStampDuty()}"><td><th:block th:replace="~{print/layout :: txt(${mentions.stampDuty()})}"></th:block></td>
+    <td class="n"><span class="num" th:text="${s.stampDuty()}">0,00</span></td></tr>
+  <tr class="grand"><td><th:block th:replace="~{print/layout :: lbl('totalTtc')}"></th:block></td>
+    <td class="n"><span class="num" th:text="${s.totalTtc()} + ' ' + ${s.currency()}">0,00 DZD</span></td></tr>
+</table>
+
+<div class="sep"></div>
+<div th:replace="~{print/layout :: bottom}"></div>
+<div class="sep"></div>
+<div class="center"><th:block th:replace="~{print/layout :: lbl('thanks')}"></th:block></div>
+</body>
+</html>

@@ -40,8 +40,10 @@ import org.springframework.transaction.annotation.Transactional;
  *       with their lot and cost, no stock), or direct (like a delivery, moves stock); payment method (CASH = stamp
  *       duty);</li>
  *   <li>CREDIT_NOTE: corrects one validated invoice ({@code sourceDocumentId}); {@code returnsGoods} = lines of that
- *       invoice coming back (stock in, at most invoiced - already returned), otherwise financial only (no stock).</li>
+ *       invoice coming back (stock in, at most invoiced - already returned), otherwise financial only (no stock,
+ *       TTC at most the invoice TTC - its validated credit notes). No depot given = the invoice's depot.</li>
  * </ul>
+ * A proforma gives at most one delivery / direct invoice ({@link SalesConversions}).
  * Unit price HT left empty = the customer's price level price (lookup rules of report 13), or the source line's.
  */
 @Service
@@ -58,6 +60,8 @@ public class SalesDraftService {
 
 	private final SalesPricing pricing;
 
+	private final SalesConversions conversions;
+
 	private final SalesReadService read;
 
 	private final CustomerDirectory customers;
@@ -72,13 +76,14 @@ public class SalesDraftService {
 
 	SalesDraftService(SalesDocumentRepository documents, SalesDocumentLineRepository lines,
 			SalesInvoiceDeliveryRepository links, SalesQuantities quantities, SalesPricing pricing,
-			SalesReadService read, CustomerDirectory customers, ProductCatalog catalog, CompanyDirectory companies,
-			StockLots lots, StampDutyRules stampDuty) {
+			SalesConversions conversions, SalesReadService read, CustomerDirectory customers, ProductCatalog catalog,
+			CompanyDirectory companies, StockLots lots, StampDutyRules stampDuty) {
 		this.documents = documents;
 		this.lines = lines;
 		this.links = links;
 		this.quantities = quantities;
 		this.pricing = pricing;
+		this.conversions = conversions;
 		this.read = read;
 		this.customers = customers;
 		this.catalog = catalog;
@@ -101,7 +106,7 @@ public class SalesDraftService {
 		SalesDocument source = applyHeader(doc, request);
 		documents.saveAndFlush(doc);
 		saveLines(scope, doc, source, request);
-		recompute(doc);
+		recompute(doc, source);
 		return doc;
 	}
 
@@ -115,7 +120,7 @@ public class SalesDraftService {
 		lines.deleteLines(doc.getCompanyId(), doc.getId());
 		links.deleteAllOf(doc.getCompanyId(), doc.getId());
 		saveLines(CompanyScope.current(), doc, source, request);
-		recompute(doc);
+		recompute(doc, source);
 		return read.detail(doc);
 	}
 
@@ -130,7 +135,8 @@ public class SalesDraftService {
 	/**
 	 * A validated proforma → a new DELIVERY or direct INVOICE draft: same customer, global discount and lines
 	 * (quantity, price, discount; {@code sourceLineId} = the proforma line), linked by {@code sourceDocumentId}.
-	 * The price control applies (prices must still be the level prices for a user without sales.price_override).
+	 * Only once (PROFORMA_ALREADY_CONVERTED, unless every document made from it is cancelled). The proforma's line
+	 * prices and discounts are honoured even for a user without sales.price_override ({@link SalesPricing}).
 	 */
 	public SalesDto.Detail convert(long proformaId, SalesDto.ConvertRequest request) {
 		SalesDocument proforma = read.find(proformaId);
@@ -159,8 +165,6 @@ public class SalesDraftService {
 	private SalesDocument applyHeader(SalesDocument doc, SalesDto.Request r) {
 		String type = doc.getDocType();
 		CustomerInfo customer = customers.requireActiveCustomer(r.customerId(), "customerId");
-		companies.requireActiveDepot(r.depotId(), "depotId");
-		DepotAccess.requireUsable(r.depotId(), "depotId");
 		boolean fromDeliveries = type.equals(SalesDocument.INVOICE) && !r.deliveryIds().isEmpty();
 		if (!type.equals(SalesDocument.INVOICE) && !r.deliveryIds().isEmpty()) {
 			throw Errors.validation("deliveryIds", "seulement sur une facture");
@@ -178,6 +182,7 @@ public class SalesDraftService {
 					}
 					source = requireSource(r.sourceDocumentId(), SalesDocument.PROFORMA, customer.id(),
 							"sourceDocumentId");
+					conversions.requireNotConverted(source, doc.getId(), false);
 				}
 			}
 			case SalesDocument.CREDIT_NOTE -> {
@@ -192,6 +197,16 @@ public class SalesDraftService {
 				}
 			}
 		}
+		// no depot given: a credit note takes the invoice's depot (goods come back where they left); else required
+		Long depotId = r.depotId();
+		if (depotId == null) {
+			if (source == null || !type.equals(SalesDocument.CREDIT_NOTE)) {
+				throw Errors.validation("depotId", "obligatoire");
+			}
+			depotId = source.getDepotId();
+		}
+		companies.requireActiveDepot(depotId, "depotId");
+		DepotAccess.requireUsable(depotId, "depotId");
 		boolean movesStock = switch (type) {
 			case SalesDocument.DELIVERY -> true;
 			case SalesDocument.INVOICE -> !fromDeliveries;
@@ -207,7 +222,7 @@ public class SalesDraftService {
 			global = source != null && type.equals(SalesDocument.CREDIT_NOTE) ? source.getGlobalDiscountPct()
 					: BigDecimal.ZERO;
 		}
-		doc.change(docDate, dueDate, r.depotId(), r.paymentMethod(), global, source == null ? null : source.getId(),
+		doc.change(docDate, dueDate, depotId, r.paymentMethod(), global, source == null ? null : source.getId(),
 				movesStock, r.notes());
 		doc.snapshot(customer);
 		return source;
@@ -347,7 +362,8 @@ public class SalesDraftService {
 		BigDecimal discount = r.discountPct() != null ? r.discountPct()
 				: from == null ? BigDecimal.ZERO : from.getDiscountPct();
 		if (controlled) {
-			pricing.checkLine(field, product, packagingId, doc.getPriceLevelId(), levelPrice, unitPrice, discount);
+			// from != null here = a line of the validated proforma (its price and discount may be kept)
+			pricing.checkLine(field, product, packagingId, doc.getPriceLevelId(), levelPrice, unitPrice, discount, from);
 		}
 		else if (returning && !SalesAccess.canOverridePrice()
 				&& (unitPrice.compareTo(from.getUnitPriceHt()) != 0 || discount.compareTo(from.getDiscountPct()) != 0)) {
@@ -386,12 +402,15 @@ public class SalesDraftService {
 
 	// ---------- helpers ----------
 
-	/** Totals from the stored lines. */
-	private void recompute(SalesDocument doc) {
+	/** Totals from the stored lines; a financial credit note must stay within what is left of its invoice. */
+	private void recompute(SalesDocument doc, SalesDocument source) {
 		List<SalesDocumentLine> docLines = lines.findByCompanyIdAndDocumentIdOrderByLineNoAsc(doc.getCompanyId(),
 				doc.getId());
 		SalesCalculations.apply(doc, docLines, "IFU".equals(companies.currentTaxRegime()),
 				doc.isCashInvoice() ? stampDuty.bracketsFor(doc.getDocDate()) : List.of());
+		if (doc.is(SalesDocument.CREDIT_NOTE)) {
+			quantities.checkCreditAmount(doc, source);
+		}
 		documents.flush();
 	}
 

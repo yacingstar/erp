@@ -42,6 +42,34 @@ public class CompanyDirectory {
 	}
 
 	/**
+	 * What a printed document shows about OUR company (header, bank, regime) + its print settings.
+	 *
+	 * @param taxRegime        the CURRENT regime (a validated document prints its own snapshot instead)
+	 * @param documentLanguage default print language: FR, AR, BILINGUAL
+	 * @param logo             PNG / JPEG bytes, or null; {@code logoContentType} = image/png or image/jpeg
+	 */
+	public record PrintHeader(String legalName, String tradeName, String legalForm, String address, String wilaya,
+			String commune, String phone, String email, String rc, String nif, String nis, String ai, String rib,
+			String bankName, String taxRegime, String documentLanguage, byte[] logo, String logoContentType) {
+	}
+
+	/** The current company's header for printed documents (with the logo bytes). */
+	public PrintHeader currentPrintHeader() {
+		return jdbc.sql("""
+				SELECT legal_name, trade_name, legal_form, address, wilaya, commune, phone, email::text AS email, rc,
+				       nif, nis, ai, rib, bank_name, tax_regime, document_language, logo, logo_content_type
+				  FROM company WHERE id = ?""")
+			.param(CompanyScope.current().companyId())
+			.query((rs, i) -> new PrintHeader(rs.getString("legal_name"), rs.getString("trade_name"),
+					rs.getString("legal_form"), rs.getString("address"), rs.getString("wilaya"), rs.getString("commune"),
+					rs.getString("phone"), rs.getString("email"), rs.getString("rc"), rs.getString("nif"),
+					rs.getString("nis"), rs.getString("ai"), rs.getString("rib"), rs.getString("bank_name"),
+					rs.getString("tax_regime"), rs.getString("document_language"), rs.getBytes("logo"),
+					rs.getString("logo_content_type")))
+			.single();
+	}
+
+	/**
 	 * The highest discount % (line or global) a user without sales.price_override may give on a sales document
 	 * (company.max_discount_pct, 0 = no discount without that permission).
 	 */

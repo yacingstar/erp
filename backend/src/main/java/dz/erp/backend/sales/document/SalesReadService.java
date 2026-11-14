@@ -216,11 +216,9 @@ public class SalesReadService {
 					l.getSourceLineId(), invoice ? returned.getOrDefault(l.getId(), BigDecimal.ZERO) : null);
 		}).toList();
 
-		// TVA per rate, from the stored lines. A draft follows the current rules; a validated document was computed
-		// once: it has no TVA at all exactly when its stored total TVA is 0 (exempt / IFU customer or IFU company then).
-		boolean noTva = d.isDraft() ? d.customerPaysNoTva() || "IFU".equals(companies.currentTaxRegime())
-				: d.getTotalTva().signum() == 0;
-		List<SalesDto.TaxLine> taxes = SalesCalculations.taxes(d, docLines, noTva).stream()
+		// TVA per rate, from the stored lines: no TVA for an exempt / IFU customer or an IFU company. A draft follows
+		// the company's current regime; a validated document the regime copied at its validation.
+		List<SalesDto.TaxLine> taxes = SalesCalculations.taxes(d, docLines, noTva(d)).stream()
 			.map(t -> new SalesDto.TaxLine(t.ratePct(), t.baseHt(), t.tva()))
 			.toList();
 
@@ -267,6 +265,16 @@ public class SalesReadService {
 				source == null ? null : source.getNumber(), deliveries, invoicedBy, derived, d.getNotes(),
 				d.getValidatedAt(), d.getValidatedBy(), d.getCancelledAt(), d.getCancelledBy(), d.getCancelReason(),
 				d.getCreatedAt(), d.getUpdatedAt());
+	}
+
+	/** Our company's regime for this document: the snapshot once validated, the current one for a draft. */
+	String companyTaxRegime(SalesDocument d) {
+		return d.getCompanyTaxRegime() != null ? d.getCompanyTaxRegime() : companies.currentTaxRegime();
+	}
+
+	/** The document charges no TVA: exempt / IFU customer, or IFU company (snapshot, see above). */
+	boolean noTva(SalesDocument d) {
+		return d.customerPaysNoTva() || "IFU".equals(companyTaxRegime(d));
 	}
 
 	static SalesDto.DocumentRef ref(SalesDocument d) {

@@ -9,8 +9,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.modulith.Modulithic;
 
 /**
- * Modular monolith: every direct sub-package (platform, masterdata, sales, purchases, stock, payments, shared)
- * is a Spring Modulith application module. "shared" is the shared kernel, always loaded in module tests.
+ * Modular monolith: every direct sub-package (platform, masterdata, sales, purchases, stock, payments, printing,
+ * shared) is a Spring Modulith application module. "shared" is the shared kernel, always loaded in module tests.
  * <p>
  * {@code java -jar backend.jar} starts the web application;
  * {@code java -jar backend.jar onboard-tenant ...} runs the onboarding command-line tool instead (no Spring
