@@ -66,7 +66,7 @@ Confirmed project reference. Change it only by explicit decision.
 | UI library | Ant Design (RTL + fr_FR / ar locales) |
 | Frontend data | TanStack Query |
 | i18n | react-i18next |
-| PDF | Thymeleaf HTML templates → Gotenberg (headless Chromium) |
+| PDF | Thymeleaf HTML templates → Gotenberg (headless Chromium), module `printing`. Image `gotenberg/gotenberg:8.40.0-chromium` (exact tag, same in compose.yaml and the tests), reachable only by the backend. A4 documents + 80 mm counter ticket, FR / AR (right to left) / bilingual, Latin digits, Noto Sans + Noto Naskh Arabic embedded (OFL). Legal texts in `printing.LegalMentions` only |
 | Tests | JUnit + Testcontainers |
 | Deployment | Docker Compose (Nginx, Spring Boot, PostgreSQL, Gotenberg), GitHub Actions CI/CD |
 | Hosting | EU VPS (Hetzner/OVH) for dev/test/demo; Algerian host for production before first paying client. Start size 4 vCPU / 8 GB |
@@ -88,6 +88,7 @@ Confirmed project reference. Change it only by explicit decision.
 | Topic | Decision |
 |---|---|
 | Hierarchy | Tenant (pays) → Company (legal entity, RC/NIF/NIS/AI, tax regime NORMAL/IFU) → Depot (store or warehouse, holds stock) |
+| Company print settings | `company.logo` (BYTEA, PNG / JPEG ≤ 500 KB, own endpoints) and `company.document_language` (FR / AR / BILINGUAL, default FR) (V14) |
 | Tables | `tenant`, `company`, `depot`, `app_user`, `role`, `role_permission`, `user_access`, `document_sequence`, `audit_log` |
 | Login | Phone OR email (unique system-wide) + password |
 | Roles | Ready-made roles per new tenant + owner can create custom roles; permission codes fixed in Java |
@@ -118,7 +119,7 @@ Confirmed project reference. Change it only by explicit decision.
 | Two sales paths | (1) BL → invoice: one invoice groups several BLs of the same customer (`sales_invoice_delivery`, a BL can be invoiced only once). (2) Direct invoice. Stock leaves exactly once: with the BL, or with the direct invoice (`moves_stock = true`); an invoice created from BLs has `moves_stock = false`. A proforma never moves stock |
 | Discounts | Line discount % + one global discount % on the document |
 | Counter sale | A direct invoice, paid immediately (`is_counter_sale = true`), for a default customer "Client comptoir" |
-| Snapshot | At validation the customer data (name, address, wilaya, RC/NIF/NIS/AI, tax regime, TVA exemption) is copied onto the document; lines keep description, unit price HT and TVA rate. Later changes to the customer or product never alter a validated document |
+| Snapshot | At validation the customer data (name, address, wilaya, RC/NIF/NIS/AI, tax regime, TVA exemption) and our company's tax regime (`company_tax_regime`, V14) are copied onto the document; lines keep description, unit price HT and TVA rate. Later changes to the customer, the company or the product never alter a validated document. Printed documents use these snapshot columns, never the live master data |
 | Life cycle | `DRAFT` → `VALIDATED` → `CANCELLED`. Only proforma and BL can be cancelled (reason required); an invoice is never cancelled, it is corrected by a credit note (`source_document_id` required) |
 | Numbering | The legal number is assigned at validation, from `document_sequence`, inside the validating transaction; drafts have no number |
 | Stamp duty | Brackets in `stamp_duty_bracket`, entered by the company from the current Loi de Finances (never hard-coded); applied only on an `INVOICE` paid in `CASH` |
@@ -154,12 +155,15 @@ purchases: no TVA exemption (the supplier's TVA is on its bill); stamp duty = th
 |---|---|
 | Default price | A line without unit price takes the customer's price level price (lookup rules: packaging price, else base price x qty per package, else none → `PRICE_NOT_DEFINED`), or the source line's price (proforma → BL / invoice, invoice → credit note) |
 | Price control | Without `sales.price_override`: unit price = level price (`PRICE_CHANGE_NOT_ALLOWED`), each line discount and the global discount <= `company.max_discount_pct` (`DISCOUNT_EXCEEDS_MAX`). With it: free. Checked at save (saving user) and again at validation (validating user). Credit notes are not price-controlled; returned lines keep the invoiced price unless the user has `sales.price_override` |
+| Proforma prices honoured | A line of a BL / direct invoice whose source is a line of a VALIDATED proforma may keep that line's unit price AND discount (both unchanged) for a user without `sales.price_override`, even if the level price changed or the discount is above the maximum (the customer was promised them). Changing either one = the normal price control. The document's global discount is NOT covered (normal rule) |
+| Proforma converted once | A validated proforma gives at most one BL / direct invoice (`PROFORMA_ALREADY_CONVERTED`, with the documents made from it), unless every document made from it is cancelled (a draft blocks until it is deleted). Checked at save and again at validation under the proforma's lock |
 | Below cost | At validation of a BL or direct invoice, per line: net HT per base unit (line total - its share of the global discount, / qty_base) < current CMUP. With `masterdata.cost.view`: `BELOW_COST_CONFIRMATION_REQUIRED` (lines, price, cost, margin) unless `acceptBelowCost`; without: `BELOW_COST_NOT_ALLOWED` (products only, never the cost). CMUP 0 (never received) = not checked |
-| Credit limit | At validation of a BL or an invoice: exposure = customer balance (Group 6 formula) + validated BLs not on a validated invoice (TTC) + this document's TTC; refused (`CREDIT_LIMIT_EXCEEDED`) when the customer has a limit and exposure > limit, unless `sales.credit_override`. An invoice's own BLs are not counted twice. COMPTOIR is never limited |
-| Lots | A BL / direct invoice line of a tracked product without lot gets its lots FEFO at validation (expired lots never), split into one line per lot if needed; not enough non-expired stock → `INSUFFICIENT_STOCK` |
+| Credit limit | At validation of a BL or a DIRECT invoice (the documents that let goods leave): exposure = customer balance (Group 6 formula) + validated BLs not on a validated invoice (TTC) + this document's TTC; refused (`CREDIT_LIMIT_EXCEEDED`) when the customer has a limit and exposure > limit, unless `sales.credit_override`. An invoice made from BLs is NOT checked (its goods are already out and were checked with the BLs; refusing it would not lower the risk). Proformas and credit notes are never checked. COMPTOIR is never limited |
+| Lots | A BL / direct invoice line of a tracked product without lot gets its lots FEFO at validation (expired lots never), split into one line per lot if needed; not enough non-expired stock → `INSUFFICIENT_STOCK`. No goods leave from an expired lot (expiry before today, Algiers), typed by the user or not: `EXPIRED_LOT` (lot + expiry) at validation |
 | Invoice from BLs | Lines copied with their lot and cost; global discount = the BLs' one (if they differ, the user must give it) |
 | Stamp duty brackets | The active brackets with the latest `valid_from` on or before the document date; none → duty 0 and the document says `stampDutyNoBracket` |
-| Credit note return | Goods come back with `SALE_RETURN_IN` at the unit cost of the original sale line (to be confirmed by the accountant) |
+| Credit note return | Goods come back with `SALE_RETURN_IN` at the unit cost of the original sale line (to be confirmed by the accountant). No depot given = the invoice's depot |
+| Credit note amount | A FINANCIAL credit note (no goods back): TTC <= invoice TTC − the TTC of the invoice's validated credit notes (both kinds), else `CREDIT_EXCEEDS_INVOICE`; checked at save and at validation under the invoice's lock |
 | Counter sale | One request creates AND validates a direct invoice (`sales.counter` only): COMPTOIR and CASH by default, same price / below-cost / stock rules |
 
 ### Group 4 — Purchases (`backend/src/main/resources/db/migration/V6__purchases.sql`)
@@ -335,6 +339,14 @@ Tick a line when the accountant has answered, and change the rule above if neede
   en stock à son coût de sortie d'origine (le CMUP du jour de la vente) ? »
 - [ ] **Invoice numbering per depot** (Group 1): « La numérotation des factures peut-elle avoir une série par dépôt
   (préfixe), ou doit-elle être unique pour toute la société ? »
+- [ ] **Check the legal mentions printed on invoices** (printing, texts in `printing.LegalMentions`): « Les mentions
+  suivantes sont-elles exactes et suffisantes sur nos factures, en français et en arabe ? » — société à l'IFU :
+  « Non assujetti à la TVA – régime de l'impôt forfaitaire unique (IFU) » ; client exonéré : « Client exonéré de TVA :
+  vente en exonération de la TVA » ; client à l'IFU : « Client soumis au régime de l'IFU : TVA non facturée » ;
+  « Mode de règlement » ; ligne « Droit de timbre » seulement si le timbre est > 0 ; avoir : « Avoir sur la facture
+  N° … » ; montant en lettres : « Arrêtée la présente facture à la somme de : … dinars et … centimes » (et l'arabe
+  « أوقفت هذه الفاتورة على مبلغ: … ») ; en-tête : raison sociale, forme juridique, adresse, téléphone, RC, NIF, NIS, AI,
+  RIB / banque. « Faut-il aussi le capital social et d'autres mentions ? »
 
 ## 5. Non-code tasks
 

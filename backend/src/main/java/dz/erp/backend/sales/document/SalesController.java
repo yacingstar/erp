@@ -8,6 +8,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+import dz.erp.backend.printing.PdfResponse;
+import dz.erp.backend.printing.PrintLanguage;
 import dz.erp.backend.shared.web.FieldLimits;
 import dz.erp.backend.shared.web.Inputs;
 import dz.erp.backend.shared.web.PageRequests;
@@ -15,6 +17,7 @@ import dz.erp.backend.shared.web.PageResponse;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,12 +42,16 @@ import org.springframework.web.bind.annotation.RestController;
  * POST   /api/sales/documents/{id}/cancel    {reason}                 sales.cancel (PROFORMA, DELIVERY)
  * POST   /api/sales/documents/{id}/convert   {targetType, depotId?, docDate?} → 201   sales.create (validated PROFORMA)
  * GET    /api/sales/documents/{id}/margin                             sales.view + masterdata.cost.view
+ * GET    /api/sales/documents/{id}/pdf?lang=fr|ar|bilingual&prices=true|false   application/pdf   sales.view
+ * GET    /api/sales/documents/{id}/ticket?lang=   80 mm, counter-sale invoices only   application/pdf   sales.view
  * GET    /api/sales/deliveries/not-invoiced?customerId=               sales.view
  * POST   /api/sales/counter                  counter sale → 201       sales.counter
  * </pre>
  * Inside the requests: sales.price_override (prices / discounts), sales.credit_override (credit limit),
  * masterdata.cost.view (below-cost confirmation). Sort: docDate (default, newest first), number, totalTtc,
  * createdAt, customerName.
+ * PDF: lang left out = the company's default (document_language); prices=false only changes a delivery note (the
+ * other documents always print their prices); a draft prints with a "BROUILLON" watermark and no number.
  */
 @RestController
 @RequestMapping("/api/sales")
@@ -58,12 +65,15 @@ class SalesController {
 
 	private final SalesCounterService counter;
 
+	private final SalesPrintService print;
+
 	SalesController(SalesReadService read, SalesDraftService drafts, SalesValidationService validation,
-			SalesCounterService counter) {
+			SalesCounterService counter, SalesPrintService print) {
 		this.read = read;
 		this.drafts = drafts;
 		this.validation = validation;
 		this.counter = counter;
+		this.print = print;
 	}
 
 	@GetMapping("/documents")
@@ -132,6 +142,21 @@ class SalesController {
 	@PreAuthorize(SalesAccess.MARGIN)
 	SalesDto.Margin margin(@PathVariable long id) {
 		return read.margin(id);
+	}
+
+	@GetMapping("/documents/{id}/pdf")
+	@PreAuthorize(SalesAccess.VIEW)
+	ResponseEntity<byte[]> pdf(@PathVariable long id, @RequestParam(required = false) String lang,
+			@RequestParam(required = false, defaultValue = "true") boolean prices) {
+		SalesPrintService.Pdf pdf = print.pdf(id, PrintLanguage.fromParam(lang), prices);
+		return PdfResponse.inline(pdf.content(), pdf.fileName());
+	}
+
+	@GetMapping("/documents/{id}/ticket")
+	@PreAuthorize(SalesAccess.VIEW)
+	ResponseEntity<byte[]> ticket(@PathVariable long id, @RequestParam(required = false) String lang) {
+		SalesPrintService.Pdf pdf = print.ticket(id, PrintLanguage.fromParam(lang));
+		return PdfResponse.inline(pdf.content(), pdf.fileName());
 	}
 
 	@GetMapping("/deliveries/not-invoiced")

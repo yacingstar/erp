@@ -1,9 +1,11 @@
 package dz.erp.backend.sales.document;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import dz.erp.backend.masterdata.ProductCatalog;
@@ -23,7 +25,11 @@ import org.springframework.stereotype.Component;
  *       (DISCOUNT_EXCEEDS_MAX, details: the maximum).</li>
  * </ul>
  * With the permission, prices and discounts are free. Checked when a draft is saved (by the user saving it) and again
- * at validation (by the user validating it: the check that counts). Proformas, deliveries and direct invoices are
+ * at validation (by the user validating it: the check that counts).
+ * <p>
+ * Proforma prices are honoured: a line of a delivery / direct invoice whose source is a line of a VALIDATED proforma
+ * may keep that line's unit price AND discount (both unchanged), even if they differ from today's level price or
+ * exceed the maximum discount — the customer was promised them. Changing either one = the normal rules again. Proformas, deliveries and direct invoices are
  * checked line by line; an invoice from deliveries only for its global discount (its lines were checked on the
  * deliveries); credit notes are not price-controlled (sales.credit_note is the permission that matters there).
  */
@@ -34,9 +40,12 @@ class SalesPricing {
 
 	private final CompanyDirectory companies;
 
-	SalesPricing(ProductCatalog catalog, CompanyDirectory companies) {
+	private final SalesDocumentLineRepository lines;
+
+	SalesPricing(ProductCatalog catalog, CompanyDirectory companies, SalesDocumentLineRepository lines) {
 		this.catalog = catalog;
 		this.companies = companies;
+		this.lines = lines;
 	}
 
 	/** Documents whose lines are sold at the price level (not a credit note, not an invoice from deliveries). */
@@ -58,10 +67,14 @@ class SalesPricing {
 		requireDiscountAllowed("globalDiscountPct", doc.getGlobalDiscountPct(), companies.currentMaxDiscountPct());
 	}
 
-	/** One line typed on a controlled document; {@code levelPrice} may be null (no price for the level). */
+	/**
+	 * One line typed on a controlled document; {@code levelPrice} may be null (no price for the level).
+	 *
+	 * @param proformaLine the line of the validated proforma this line comes from, or null
+	 */
 	void checkLine(String field, ProductInfo product, Long packagingId, long priceLevelId, BigDecimal levelPrice,
-			BigDecimal unitPriceHt, BigDecimal discountPct) {
-		if (SalesAccess.canOverridePrice()) {
+			BigDecimal unitPriceHt, BigDecimal discountPct, SalesDocumentLine proformaLine) {
+		if (SalesAccess.canOverridePrice() || keepsProformaPrice(proformaLine, unitPriceHt, discountPct)) {
 			return;
 		}
 		if (levelPrice == null) {
@@ -74,7 +87,7 @@ class SalesPricing {
 	}
 
 	/** At validation, with the validating user's permissions: the whole document again. */
-	void checkDocument(SalesDocument doc, List<SalesDocumentLine> lines) {
+	void checkDocument(SalesDocument doc, List<SalesDocumentLine> docLines) {
 		if (doc.is(SalesDocument.CREDIT_NOTE) || SalesAccess.canOverridePrice()) {
 			return;
 		}
@@ -82,14 +95,41 @@ class SalesPricing {
 		if (!linesControlled(doc)) {
 			return;
 		}
-		Map<Long, ProductInfo> products = catalog.products(lines.stream().map(SalesDocumentLine::getProductId).toList());
-		for (int i = 0; i < lines.size(); i++) {
-			SalesDocumentLine line = lines.get(i);
+		Map<Long, ProductInfo> products = catalog.products(docLines.stream().map(SalesDocumentLine::getProductId).toList());
+		Map<Long, SalesDocumentLine> proformaLines = proformaLines(doc, docLines);
+		for (int i = 0; i < docLines.size(); i++) {
+			SalesDocumentLine line = docLines.get(i);
 			ProductInfo product = products.get(line.getProductId());
 			checkLine("lines[" + i + "].", product, line.getPackagingId(), doc.getPriceLevelId(),
 					levelPrice(doc, line.getProductId(), line.getPackagingId()).orElse(null), line.getUnitPriceHt(),
-					line.getDiscountPct());
+					line.getDiscountPct(), line.getSourceLineId() == null ? null : proformaLines.get(line.getSourceLineId()));
 		}
+	}
+
+	/**
+	 * The source lines of a delivery / direct invoice made from a proforma, by id (only lines of that proforma; the
+	 * caller has checked that the proforma is still validated).
+	 */
+	private Map<Long, SalesDocumentLine> proformaLines(SalesDocument doc, List<SalesDocumentLine> docLines) {
+		List<Long> ids = docLines.stream().map(SalesDocumentLine::getSourceLineId).filter(Objects::nonNull)
+			.distinct().toList();
+		if (doc.getSourceDocumentId() == null || ids.isEmpty()) {
+			return Map.of();
+		}
+		Map<Long, SalesDocumentLine> result = new HashMap<>();
+		for (SalesDocumentLine l : lines.findByCompanyIdAndIdIn(doc.getCompanyId(), ids)) {
+			if (l.getDocumentId() == doc.getSourceDocumentId()) {
+				result.put(l.getId(), l);
+			}
+		}
+		return result;
+	}
+
+	/** The line keeps the proforma line's unit price AND discount, both unchanged. */
+	private static boolean keepsProformaPrice(SalesDocumentLine proformaLine, BigDecimal unitPriceHt,
+			BigDecimal discountPct) {
+		return proformaLine != null && unitPriceHt.compareTo(proformaLine.getUnitPriceHt()) == 0
+				&& discountPct.compareTo(proformaLine.getDiscountPct()) == 0;
 	}
 
 	private static void requireDiscountAllowed(String field, BigDecimal discountPct, BigDecimal max) {

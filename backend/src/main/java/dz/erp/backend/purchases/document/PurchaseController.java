@@ -8,6 +8,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+import dz.erp.backend.printing.PdfResponse;
+import dz.erp.backend.printing.PrintDocument;
+import dz.erp.backend.printing.PrintLanguage;
 import dz.erp.backend.shared.web.FieldLimits;
 import dz.erp.backend.shared.web.Inputs;
 import dz.erp.backend.shared.web.PageRequests;
@@ -15,6 +18,7 @@ import dz.erp.backend.shared.web.PageResponse;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,6 +46,8 @@ import org.springframework.web.bind.annotation.RestController;
  * DELETE /api/purchases/documents/{id}/landed-costs/{costId}         purchases.create
  * GET    /api/purchases/receipts/not-invoiced?supplierId=            purchases.view
  * GET    /api/purchases/last-price?productId=&packagingId=&supplierId=  purchases.view
+ * GET    /api/purchases/documents/{id}/pdf?lang=fr|ar|bilingual&prices=true|false   ORDER only, application/pdf
+ *                                                                                 purchases.view
  * </pre>
  * Sort: docDate (default, newest first), number, totalTtc, createdAt. unitCost only with masterdata.cost.view.
  */
@@ -57,9 +63,12 @@ class PurchaseController {
 
 	private final PurchaseLastPrices lastPrices;
 
+	private final PurchasePrintService print;
+
 	PurchaseController(PurchaseReadService read, PurchaseDraftService drafts, PurchaseValidationService validation,
-			PurchaseLastPrices lastPrices) {
+			PurchaseLastPrices lastPrices, PurchasePrintService print) {
 		this.lastPrices = lastPrices;
+		this.print = print;
 		this.read = read;
 		this.drafts = drafts;
 		this.validation = validation;
@@ -116,6 +125,16 @@ class PurchaseController {
 	@PreAuthorize(PurchaseAccess.CANCEL)
 	PurchaseDto.Detail cancel(@PathVariable long id, @Valid @RequestBody PurchaseDto.CancelRequest body) {
 		return validation.cancel(id, body.reason());
+	}
+
+	/** The purchase order as a PDF (to send to the supplier); a draft prints with a "BROUILLON" watermark. */
+	@GetMapping("/documents/{id}/pdf")
+	@PreAuthorize(PurchaseAccess.VIEW)
+	ResponseEntity<byte[]> pdf(@PathVariable long id, @RequestParam(required = false) String lang,
+			@RequestParam(required = false, defaultValue = "true") boolean prices) {
+		PrintLanguage language = PrintLanguage.fromParam(lang);
+		PrintDocument doc = print.document(id, prices);
+		return PdfResponse.inline(print.pdf(doc, language), PdfResponse.fileName(doc, id));
 	}
 
 	// ---------- landed costs ----------

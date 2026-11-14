@@ -35,8 +35,9 @@ import org.springframework.transaction.annotation.Transactional;
  * committed together, or (at the first error) nothing at all - not even the number, which stays free for the next
  * document (gapless numbering).
  * <p>
- * Order of a validation: source documents still validated (locked) → payment method → customer snapshot → price
- * control (validating user) → FEFO lots → totals (+ stamp duty) → below cost → credit limit → number → stock moves.
+ * Order of a validation: source documents still validated (locked; a proforma not converted yet) → payment method →
+ * customer + company tax regime snapshot → price control (validating user) → FEFO lots → no expired lot → totals
+ * (+ stamp duty) → below cost → credit limit → credit note amount → number → stock moves.
  * <p>
  * Locks, so two users can't break a rule at the same moment: the document itself and its sources (proforma,
  * deliveries of an invoice, invoice of a credit note) are read with SELECT ... FOR UPDATE; the credit check takes a
@@ -66,6 +67,8 @@ public class SalesValidationService {
 
 	private final SalesCreditCheck credit;
 
+	private final SalesConversions conversions;
+
 	private final SalesReadService read;
 
 	private final CustomerDirectory customers;
@@ -82,9 +85,9 @@ public class SalesValidationService {
 
 	SalesValidationService(SalesDocumentRepository documents, SalesDocumentLineRepository lines,
 			SalesInvoiceDeliveryRepository links, SalesQuantities quantities, SalesPricing pricing,
-			SalesLotAssignment lotAssignment, SalesBelowCost belowCost, SalesCreditCheck credit, SalesReadService read,
-			CustomerDirectory customers, ProductCatalog catalog, CompanyDirectory companies, StampDutyRules stampDuty,
-			DocumentNumbering numbering, StockLedger ledger) {
+			SalesLotAssignment lotAssignment, SalesBelowCost belowCost, SalesCreditCheck credit,
+			SalesConversions conversions, SalesReadService read, CustomerDirectory customers, ProductCatalog catalog,
+			CompanyDirectory companies, StampDutyRules stampDuty, DocumentNumbering numbering, StockLedger ledger) {
 		this.documents = documents;
 		this.lines = lines;
 		this.links = links;
@@ -93,6 +96,7 @@ public class SalesValidationService {
 		this.lotAssignment = lotAssignment;
 		this.belowCost = belowCost;
 		this.credit = credit;
+		this.conversions = conversions;
 		this.read = read;
 		this.customers = customers;
 		this.catalog = catalog;
@@ -124,8 +128,13 @@ public class SalesValidationService {
 			.orElseThrow(() -> Errors.invalidReference("customerId", doc.getCustomerId()));
 
 		// ---------- source documents: still validated, locked; quantities still available ----------
+		SalesDocument source = null;
 		if (doc.getSourceDocumentId() != null) {
-			requireStillValidated(lockSource(doc.getSourceDocumentId()));
+			source = lockSource(doc.getSourceDocumentId());
+			requireStillValidated(source);
+			if (source.is(SalesDocument.PROFORMA)) {
+				conversions.requireNotConverted(source, doc.getId(), true);
+			}
 		}
 		if (doc.is(SalesDocument.INVOICE)) {
 			for (SalesInvoiceDelivery link : links.findByCompanyIdAndInvoiceIdOrderByDeliveryIdAsc(companyId,
@@ -138,18 +147,23 @@ public class SalesValidationService {
 		}
 		quantities.checkReturns(doc, docLines);
 
-		// ---------- snapshot, price control (by the validating user), lots, totals ----------
+		// ---------- snapshots, price control (by the validating user), lots, totals ----------
 		doc.snapshot(customer);
+		doc.companyTaxRegime(companies.currentTaxRegime());
 		pricing.checkDocument(doc, docLines);
 		if (doc.isMovesStock() && !doc.is(SalesDocument.CREDIT_NOTE)) {
 			docLines = lotAssignment.assign(doc, docLines);
+			lotAssignment.requireNotExpired(docLines);
 		}
-		SalesCalculations.apply(doc, docLines, "IFU".equals(companies.currentTaxRegime()),
+		SalesCalculations.apply(doc, docLines, "IFU".equals(doc.getCompanyTaxRegime()),
 				doc.isCashInvoice() ? stampDuty.bracketsFor(doc.getDocDate()) : List.of());
 
 		// ---------- business checks on the final amounts ----------
 		belowCost.check(doc, docLines, acceptBelowCost);
 		credit.check(doc);
+		if (doc.is(SalesDocument.CREDIT_NOTE)) {
+			quantities.checkCreditAmount(doc, source);
+		}
 
 		// ---------- number, then stock ----------
 		String number = numbering.nextNumber(NUMBERING.get(doc.getDocType()), doc.getDepotId(), doc.getDocDate());

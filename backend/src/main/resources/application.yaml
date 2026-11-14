@@ -45,3 +45,11 @@ server:
         # Session cookie "SESSION": not readable by JavaScript, not sent by cross-site POSTs.
         http-only: true
         same-site: lax
+erp:
+  gotenberg:
+    # PDF printing service (compose.yaml service "gotenberg": HTML -> PDF with headless Chromium).
+    # Dev default = the local container (bound to 127.0.0.1:3000). Production: ERP_GOTENBERG_URL, e.g.
+    # http://gotenberg:3000 inside the Docker network (Gotenberg is never published on the internet).
+    url: ${ERP_GOTENBERG_URL:http://localhost:3000}
+    # Longest wait for one PDF; above it the request is answered 503 PRINT_UNAVAILABLE.
+    timeout: 30s

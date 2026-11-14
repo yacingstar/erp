@@ -33,6 +33,7 @@ public final class SalesDto {
 	 * Create / update a DRAFT (PUT = the whole draft, lines included).
 	 *
 	 * @param docType          PROFORMA, DELIVERY, INVOICE, CREDIT_NOTE (can't change after creation)
+	 * @param depotId          required, except on a CREDIT_NOTE (null = the depot of the invoice it corrects)
 	 * @param docDate          null = today (Algiers)
 	 * @param dueDate          null = docDate + the customer's payment terms
 	 * @param paymentMethod    INVOICE: required to validate; CASH = stamp duty
@@ -43,7 +44,7 @@ public final class SalesDto {
 	 * @param lines            not allowed for an invoice from deliveries (copied from them)
 	 */
 	public record Request(@NotNull @Pattern(regexp = "PROFORMA|DELIVERY|INVOICE|CREDIT_NOTE") String docType,
-			@NotNull @Positive Long customerId, @NotNull @Positive Long depotId, LocalDate docDate,
+			@NotNull @Positive Long customerId, @Positive Long depotId, LocalDate docDate,
 			LocalDate dueDate,
 			@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal globalDiscountPct,
 			@Pattern(regexp = PAYMENT_METHODS) String paymentMethod, @Positive Long sourceDocumentId,

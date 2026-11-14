@@ -2,6 +2,7 @@ package dz.erp.backend.sales.document;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -14,11 +15,14 @@ import dz.erp.backend.masterdata.ProductCatalog.PackagingInfo;
 import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.shared.security.CompanyScope;
+import dz.erp.backend.shared.time.AlgeriaTime;
 import dz.erp.backend.shared.web.ApiException;
 import dz.erp.backend.stock.StockAvailability;
 import dz.erp.backend.stock.StockAvailability.FefoPlan;
 import dz.erp.backend.stock.StockAvailability.LotStock;
 import dz.erp.backend.stock.StockAvailability.LotTake;
+import dz.erp.backend.stock.StockLots;
+import dz.erp.backend.stock.StockLots.LotInfo;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -38,6 +42,9 @@ import org.springframework.stereotype.Component;
  *       was asked and what is available.</li>
  * </ul>
  * Lines are renumbered when a split happens (the draft's lines are replaced: they have no stock moves yet).
+ * <p>
+ * Then {@link #requireNotExpired}: no line may take goods out of an EXPIRED lot, whether the lot was typed by the
+ * user or chosen here (409 EXPIRED_LOT).
  */
 @Component
 class SalesLotAssignment {
@@ -50,12 +57,43 @@ class SalesLotAssignment {
 
 	private final SalesDocumentLineRepository lines;
 
+	private final StockLots lots;
+
 	SalesLotAssignment(ProductCatalog catalog, StockAvailability availability, CompanyDirectory companies,
-			SalesDocumentLineRepository lines) {
+			SalesDocumentLineRepository lines, StockLots lots) {
 		this.catalog = catalog;
 		this.availability = availability;
 		this.companies = companies;
 		this.lines = lines;
+		this.lots = lots;
+	}
+
+	/**
+	 * Goods never leave from an expired lot (expiry date before today, Algiers): 409 EXPIRED_LOT, details
+	 * {@code {field, lineNo, productId, productCode, lotId, lotNumber, expiryDate}} for the first such line.
+	 */
+	void requireNotExpired(List<SalesDocumentLine> docLines) {
+		Map<Long, LotInfo> lotInfos = lots.lots(docLines.stream().map(SalesDocumentLine::getLotId).toList());
+		LocalDate today = AlgeriaTime.today();
+		for (int i = 0; i < docLines.size(); i++) {
+			SalesDocumentLine line = docLines.get(i);
+			LotInfo lot = line.getLotId() == null ? null : lotInfos.get(line.getLotId());
+			if (lot == null || lot.expiryDate() == null || !lot.expiryDate().isBefore(today)) {
+				continue;
+			}
+			ProductInfo product = catalog.product(line.getProductId()).orElseThrow();
+			Map<String, Object> details = new LinkedHashMap<>();
+			details.put("field", "lines[" + i + "].lotId");
+			details.put("lineNo", line.getLineNo());
+			details.put("productId", product.id());
+			details.put("productCode", product.code());
+			details.put("lotId", lot.id());
+			details.put("lotNumber", lot.lotNumber());
+			details.put("expiryDate", lot.expiryDate().toString());
+			throw new ApiException(HttpStatus.CONFLICT, "EXPIRED_LOT",
+					"Le lot " + lot.lotNumber() + " de " + product.code() + " est périmé (" + lot.expiryDate()
+							+ ") : il ne peut pas sortir.", details);
+		}
 	}
 
 	/** A part of a line: the lot and the base quantity taken from it. */

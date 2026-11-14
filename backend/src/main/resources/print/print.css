@@ -1,0 +1,126 @@
+/* Printed documents, A4 (templates/print/document.html). Sent to Gotenberg next to index.html with the fonts.
+   Languages: html[lang=fr] (left to right), html[lang=ar][dir=rtl] (right to left), html.bi = bilingual
+   (French label, Arabic label under it). Numbers and fiscal ids are wrapped in .num: always left to right. */
+
+@font-face { font-family: "Noto Sans"; src: url("NotoSans-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Noto Sans"; src: url("NotoSans-Bold.ttf"); font-weight: 700; }
+@font-face { font-family: "Noto Naskh Arabic"; src: url("NotoNaskhArabic-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Noto Naskh Arabic"; src: url("NotoNaskhArabic-Bold.ttf"); font-weight: 700; }
+
+:root {
+  --ink: #1a1a1a;
+  --muted: #555;
+  --line: #9a9a9a;
+  --head: #e9edf2;
+  --accent: #1f3a5f;
+}
+
+@page {
+  size: A4;
+  margin: 12mm 12mm 16mm 12mm;
+}
+
+* { box-sizing: border-box; }
+
+html {
+  font-family: "Noto Sans", "Noto Naskh Arabic", sans-serif;
+  font-size: 9pt;
+  color: var(--ink);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+html[lang=ar] { font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif; font-size: 9.5pt; }
+
+body { margin: 0; line-height: 1.3; }
+
+.ar { font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif; }
+
+/* bilingual: in a line of text "Tél. / الهاتف : ..." ; in titles, column heads and totals the Arabic label goes
+   under the French one, in the same alignment */
+.bi .fr + .ar { unicode-bidi: isolate; }
+.bi .fr + .ar::before { content: " / "; }
+.bi th .fr + .ar, .bi .doc-title .fr + .ar, .bi .doc td.k .fr + .ar, .bi .totals .fr + .ar, .bi .caption .fr + .ar,
+.bi .party-label .fr + .ar, .bi .sign .fr + .ar, .bi .watermark .fr + .ar {
+  display: block; font-size: 0.92em; unicode-bidi: plaintext; color: var(--muted); }
+.bi th .fr + .ar::before, .bi .doc-title .fr + .ar::before, .bi .doc td.k .fr + .ar::before,
+.bi .totals .fr + .ar::before, .bi .caption .fr + .ar::before, .bi .party-label .fr + .ar::before,
+.bi .sign .fr + .ar::before, .bi .watermark .fr + .ar::before { content: none; }
+.bi .mention .fr + .ar, .bi .words .fr + .ar { display: block; margin-top: 0.5mm; }
+.bi .mention .fr + .ar::before, .bi .words .fr + .ar::before { content: none; }
+
+.num { direction: ltr; unicode-bidi: isolate; }
+
+/* ---------- header: company + document ---------- */
+.header { display: flex; justify-content: space-between; gap: 6mm; border-bottom: 1.5pt solid var(--accent);
+  padding-bottom: 3mm; }
+.company { display: flex; gap: 4mm; flex: 1 1 auto; }
+.logo { max-width: 32mm; max-height: 24mm; object-fit: contain; }
+.company-name { font-size: 13pt; font-weight: 700; color: var(--accent); }
+.company-trade { font-weight: 700; }
+.company .ids { margin-top: 1mm; color: var(--muted); font-size: 8pt; }
+.company .ids span.item { margin-inline-end: 3mm; white-space: nowrap; }
+
+.doc { flex: 0 0 62mm; text-align: end; }
+.doc-title { font-size: 15pt; font-weight: 700; color: var(--accent); text-transform: uppercase; }
+.bi .doc-title .ar { text-transform: none; }
+.doc-number { font-size: 11pt; font-weight: 700; margin-top: 1mm; }
+.doc table { margin-inline-start: auto; margin-top: 1.5mm; border-collapse: collapse; }
+.doc td { padding: 0.3mm 0 0.3mm 2mm; vertical-align: top; }
+.doc td.k { color: var(--muted); }
+.draft-tag { display: inline-block; margin-top: 1mm; padding: 0.5mm 2mm; border: 1pt solid #b00; color: #b00;
+  font-weight: 700; }
+
+/* ---------- partner ---------- */
+.parties { display: flex; justify-content: flex-end; margin: 4mm 0; }
+.party { width: 92mm; border: 0.8pt solid var(--line); border-radius: 1.5mm; padding: 2mm 3mm; }
+.party-label { color: var(--muted); font-size: 8pt; text-transform: uppercase; }
+.bi .party-label .ar { text-transform: none; }
+.party-name { font-size: 11pt; font-weight: 700; margin: 0.5mm 0; }
+.party .ids { margin-top: 1mm; font-size: 8pt; }
+.party .ids span.item { margin-inline-end: 3mm; white-space: nowrap; }
+
+.meta-line { margin-bottom: 2mm; }
+.meta-line .k { color: var(--muted); }
+
+/* ---------- lines ---------- */
+table.lines { width: 100%; border-collapse: collapse; }
+table.lines thead { display: table-header-group; }
+table.lines th { background: var(--head); border: 0.6pt solid var(--line); padding: 1.2mm 1.2mm; font-size: 8pt;
+  text-align: start; vertical-align: bottom; }
+table.lines td { border: 0.6pt solid var(--line); padding: 1mm 1.2mm; vertical-align: top; }
+table.lines tr { break-inside: avoid; }
+table.lines .n { text-align: end; white-space: nowrap; }
+table.lines .c { text-align: center; white-space: nowrap; }
+table.lines .lot { font-size: 7.5pt; color: var(--muted); }
+
+/* ---------- totals ---------- */
+.summary { display: flex; justify-content: space-between; gap: 6mm; margin-top: 4mm; break-inside: avoid; }
+.taxes { flex: 1 1 auto; }
+.taxes table { border-collapse: collapse; min-width: 80mm; }
+.taxes th { background: var(--head); border: 0.6pt solid var(--line); padding: 1mm 1.5mm; font-size: 8pt;
+  text-align: start; }
+.taxes td { border: 0.6pt solid var(--line); padding: 1mm 1.5mm; text-align: end; }
+.caption { font-weight: 700; margin-bottom: 1mm; }
+.totals { flex: 0 0 78mm; border-collapse: collapse; }
+.totals td { padding: 1mm 2mm; border-bottom: 0.6pt solid #ddd; }
+.totals td.v { text-align: end; white-space: nowrap; }
+.totals tr.grand td { font-size: 11pt; font-weight: 700; background: var(--head); border-bottom: 1.2pt solid var(--accent); }
+
+/* ---------- bottom ---------- */
+.bottom { margin-top: 4mm; break-inside: avoid; }
+.bottom .row { margin-bottom: 2mm; }
+.words { border: 0.8pt solid var(--line); border-radius: 1.5mm; padding: 2mm 3mm; }
+.words .amount { font-weight: 700; }
+.mention { font-weight: 700; }
+.notes { white-space: pre-line; }
+.sign { display: flex; justify-content: space-between; gap: 10mm; margin-top: 6mm; break-inside: avoid; }
+.sign div { flex: 0 0 70mm; height: 20mm; border-top: 0.8pt solid var(--line); padding-top: 1mm; color: var(--muted);
+  font-size: 8pt; }
+.sign div.end { margin-inline-start: auto; }
+
+/* ---------- draft watermark: repeated on every page (position fixed) ---------- */
+.watermark { position: fixed; top: 38%; left: 0; right: 0; text-align: center; transform: rotate(-28deg);
+  font-size: 78pt; font-weight: 700; color: rgba(190, 0, 0, 0.13); z-index: 100; pointer-events: none;
+  line-height: 1.1; }
+.watermark .ar { display: block; font-size: 0.9em; }

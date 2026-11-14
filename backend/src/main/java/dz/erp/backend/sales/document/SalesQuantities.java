@@ -17,9 +17,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Quantities that are COMPUTED, never stored: what was brought back of an invoice line by validated credit notes
- * (goods returned). Checked when a credit note is saved (early) and again at validation, under the lock of the
- * invoice (two credit notes can't both use the same remaining quantity).
+ * Quantities and amounts that are COMPUTED, never stored: what was brought back of an invoice line by validated
+ * credit notes (goods returned), and what is left to credit on an invoice (financial credit notes). Checked when a
+ * credit note is saved (early) and again at validation, under the lock of the invoice (two credit notes can't both
+ * use the same remaining quantity / amount).
  */
 @Component
 @Transactional(readOnly = true)
@@ -53,6 +54,37 @@ class SalesQuantities {
 				result.put(rs.getLong("source_line_id"), rs.getBigDecimal("qty"));
 			});
 		return result;
+	}
+
+	/**
+	 * FINANCIAL credit note (no goods back): its TTC &lt;= invoice TTC - the TTC of the invoice's other validated credit
+	 * notes (both kinds). Otherwise 409 CREDIT_EXCEEDS_INVOICE, details {@code {invoiceId, invoiceTtc, creditedTtc,
+	 * remainingTtc, documentTtc}}. Call it after the totals are computed.
+	 */
+	void checkCreditAmount(SalesDocument doc, SalesDocument invoice) {
+		if (!doc.is(SalesDocument.CREDIT_NOTE) || doc.isMovesStock()) {
+			return;
+		}
+		BigDecimal credited = jdbc.sql("""
+				SELECT COALESCE(SUM(total_ttc), 0) FROM sales_document
+				 WHERE company_id = :company AND source_document_id = :invoice AND doc_type = 'CREDIT_NOTE'
+				   AND status = 'VALIDATED' AND id <> :own""")
+			.param("company", doc.getCompanyId())
+			.param("invoice", invoice.getId())
+			.param("own", doc.getId())
+			.query(BigDecimal.class)
+			.single();
+		BigDecimal remaining = invoice.getTotalTtc().subtract(credited).max(BigDecimal.ZERO);
+		if (doc.getTotalTtc().compareTo(remaining) > 0) {
+			Map<String, Object> details = new LinkedHashMap<>();
+			details.put("invoiceId", invoice.getId());
+			details.put("invoiceTtc", invoice.getTotalTtc());
+			details.put("creditedTtc", credited);
+			details.put("remainingTtc", remaining);
+			details.put("documentTtc", doc.getTotalTtc());
+			throw Errors.conflict("CREDIT_EXCEEDS_INVOICE",
+					"Le montant de l'avoir dépasse le reste de la facture (TTC moins les avoirs déjà validés).", details);
+		}
 	}
 
 	/** CREDIT_NOTE returning goods: returned (validated) + this one &lt;= invoiced, per invoice line (base unit). */

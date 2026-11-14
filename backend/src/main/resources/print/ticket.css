@@ -1,0 +1,34 @@
+/* Counter ticket, 80 mm wide (templates/print/ticket.html). One single page as long as the content (Gotenberg
+   "singlePage"). Same fonts and language rules as print.css. */
+
+@font-face { font-family: "Noto Sans"; src: url("NotoSans-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Noto Sans"; src: url("NotoSans-Bold.ttf"); font-weight: 700; }
+@font-face { font-family: "Noto Naskh Arabic"; src: url("NotoNaskhArabic-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Noto Naskh Arabic"; src: url("NotoNaskhArabic-Bold.ttf"); font-weight: 700; }
+
+@page { margin: 3mm 4mm; }
+
+* { box-sizing: border-box; }
+
+html { font-family: "Noto Sans", "Noto Naskh Arabic", sans-serif; font-size: 8pt; color: #000; }
+html[lang=ar] { font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif; font-size: 8.5pt; }
+body { margin: 0; line-height: 1.25; }
+
+.ar { font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif; }
+.bi .fr + .ar { display: block; unicode-bidi: plaintext; font-size: 0.92em; }
+.num { direction: ltr; unicode-bidi: isolate; }
+
+.center { text-align: center; }
+.name { font-size: 11pt; font-weight: 700; }
+.logo { max-width: 40mm; max-height: 18mm; object-fit: contain; display: block; margin: 0 auto 1mm; }
+.small { font-size: 7pt; }
+.sep { border-top: 0.8pt dashed #000; margin: 2mm 0; }
+.title { font-weight: 700; font-size: 9.5pt; }
+
+table { width: 100%; border-collapse: collapse; }
+td { padding: 0.4mm 0; vertical-align: top; }
+td.n { text-align: end; white-space: nowrap; }
+.item td { padding-top: 1mm; }
+.detail td { color: #333; }
+.grand td { font-size: 11pt; font-weight: 700; border-top: 0.8pt solid #000; padding-top: 1mm; }
+.draft { border: 1pt solid #000; text-align: center; font-weight: 700; padding: 1mm; margin: 1mm 0; }

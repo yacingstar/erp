@@ -100,6 +100,10 @@ public class SalesDocument extends CompanyScopedEntity {
 	@Column(name = "customer_tva_exempt", nullable = false)
 	private boolean customerTvaExempt;
 
+	/** OUR company's regime (NORMAL / IFU), copied at validation; null on a draft (it follows the current one). */
+	@Column(name = "company_tax_regime")
+	private String companyTaxRegime;
+
 	@Column(name = "moves_stock", nullable = false)
 	private boolean movesStock;
 
@@ -186,6 +190,11 @@ public class SalesDocument extends CompanyScopedEntity {
 		this.customerAi = customer.ai();
 		this.customerTaxRegime = customer.taxRegime();
 		this.customerTvaExempt = customer.tvaExempt();
+	}
+
+	/** Copies our company's current tax regime (at validation, before the totals). */
+	void companyTaxRegime(String regime) {
+		this.companyTaxRegime = regime;
 	}
 
 	void totals(DocumentTotals.Result result) {
@@ -307,6 +316,10 @@ public class SalesDocument extends CompanyScopedEntity {
 
 	boolean isCustomerTvaExempt() {
 		return customerTvaExempt;
+	}
+
+	String getCompanyTaxRegime() {
+		return companyTaxRegime;
 	}
 
 	boolean isMovesStock() {

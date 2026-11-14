@@ -16,8 +16,9 @@ import dz.erp.backend.shared.web.FieldLimits;
 import dz.erp.backend.shared.web.Inputs;
 
 /**
- * JSON shapes of /api/settings/company. The logo comes later. PUT = the whole object: {@code allowNegativeStock}
- * left out (or null) means false and {@code maxDiscountPct} left out means 0, like every other field left out.
+ * JSON shapes of /api/settings/company. PUT = the whole object: {@code allowNegativeStock} left out (or null) means
+ * false, {@code maxDiscountPct} left out means 0 and {@code documentLanguage} left out means FR, like every other
+ * field left out. The logo has its own endpoints (/api/settings/company/logo); the answer only says {@code hasLogo}.
  */
 public final class CompanySettingsDto {
 
@@ -33,7 +34,8 @@ public final class CompanySettingsDto {
 			@Size(max = FieldLimits.CODE) String ai, @Size(max = FieldLimits.CODE) String rib,
 			@Size(max = FieldLimits.NAME) String bankName, @NotNull @Pattern(regexp = "NORMAL|IFU") String taxRegime,
 			Boolean allowNegativeStock,
-			@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal maxDiscountPct) {
+			@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal maxDiscountPct,
+			@Pattern(regexp = "FR|AR|BILINGUAL") String documentLanguage) {
 
 		public Request {
 			legalName = Inputs.clean(legalName);
@@ -57,12 +59,14 @@ public final class CompanySettingsDto {
 	/**
 	 * @param allowNegativeStock false (default) = a stock move that would leave a level below 0 is refused
 	 * @param maxDiscountPct     highest line / global discount % without sales.price_override (0 = none)
+	 * @param documentLanguage   default language of the printed documents: FR, AR, BILINGUAL
+	 * @param hasLogo            read-only: a logo was uploaded (POST /api/settings/company/logo)
 	 * @param currency           read-only (DZD in v1)
 	 */
 	public record Response(long id, String legalName, String tradeName, String legalForm, String address,
 			String wilaya, String commune, String phone, String email, String rc, String nif, String nis, String ai,
 			String rib, String bankName, String taxRegime, boolean allowNegativeStock, BigDecimal maxDiscountPct,
-			String currency, Instant updatedAt) {
+			String documentLanguage, boolean hasLogo, String currency, Instant updatedAt) {
 	}
 
 }
