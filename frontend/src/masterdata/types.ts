@@ -256,6 +256,8 @@ export interface CompanySettings {
   rib: string | null
   bankName: string | null
   taxRegime: TaxRegime
+  /** stock may go below 0 (BLUEPRINT Group 5); PUT = the whole object, so it is ALWAYS sent */
+  allowNegativeStock: boolean
   /** read-only (DZD in v1) */
   currency: string
   updatedAt: string

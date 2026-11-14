@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Alert, App, AutoComplete, Button, Col, Flex, Form, Input, Row, Select, Skeleton, Typography } from 'antd'
+import { Alert, App, AutoComplete, Button, Col, Flex, Form, Input, Row, Select, Skeleton, Switch, Typography } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ME_KEY } from '../auth/session'
@@ -53,7 +53,8 @@ function CompanyForm({ company }: { company: CompanySettings }) {
       scrollToFirstError
       onFinish={(values) => {
         setAlertText(null)
-        save.mutate(values, {
+        // PUT = the whole object: a field left out is reset by the server, so allowNegativeStock is ALWAYS sent
+        save.mutate({ ...values, allowNegativeStock: values.allowNegativeStock === true }, {
           onSuccess: () => {
             void message.success(t('drawer.saved'))
             // the header shows the company name: refresh "me"
@@ -169,6 +170,16 @@ function CompanyForm({ company }: { company: CompanySettings }) {
           </Form.Item>
         </Col>
       </Row>
+
+      <Typography.Title level={5}>{t('company.stock')}</Typography.Title>
+      <Form.Item
+        name="allowNegativeStock"
+        label={t('company.allowNegativeStock')}
+        valuePropName="checked"
+        extra={t('company.allowNegativeStockHelp')}
+      >
+        <Switch />
+      </Form.Item>
 
       <Button type="primary" htmlType="submit" loading={save.isPending}>
         {t('common.save')}

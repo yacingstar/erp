@@ -72,6 +72,11 @@ public abstract class IntegrationTestBase {
 
 	/** A user of {@code tenant} with {@code role} in {@code companyId} (all depots). Returns the phone. */
 	protected String createUser(Onboarded tenant, long companyId, SystemRole role) {
+		return createUser(tenant, companyId, role, null);
+	}
+
+	/** Same, limited to ONE depot ({@code depotId}; null = all depots). Returns the phone. */
+	protected String createUser(Onboarded tenant, long companyId, SystemRole role, Long depotId) {
 		String phone = "+213" + nextPhone().substring(1);
 		long roleId = db.sql("SELECT id FROM role WHERE tenant_id = ? AND name = ?")
 			.params(tenant.tenantId(), role.displayName()).query(Long.class).single();
@@ -80,8 +85,8 @@ public abstract class IntegrationTestBase {
 				VALUES (?, ?, ?, ?) RETURNING id""")
 			.params(tenant.tenantId(), role.displayName() + " " + phone, phone, ENCODER.encode(PASSWORD))
 			.query(Long.class).single();
-		db.sql("INSERT INTO user_access (tenant_id, user_id, company_id, depot_id, role_id) VALUES (?, ?, ?, NULL, ?)")
-			.params(tenant.tenantId(), userId, companyId, roleId).update();
+		db.sql("INSERT INTO user_access (tenant_id, user_id, company_id, depot_id, role_id) VALUES (?, ?, ?, ?, ?)")
+			.params(tenant.tenantId(), userId, companyId, depotId, roleId).update();
 		return phone;
 	}
 

@@ -16,7 +16,8 @@
     "active": "Actif",
     "archived": "Archivé",
     "archivedShort": "archivé",
-    "status": "Statut"
+    "status": "Statut",
+    "continue": "Continuer"
   },
   "language": {
     "label": "Langue",
@@ -120,7 +121,26 @@
     "MISSING_COLUMN": "Colonne(s) obligatoire(s) absente(s) du fichier : {{columns}}.",
     "DUPLICATE_COLUMN": "Colonne en double dans le fichier : {{column}}.",
     "UNKNOWN_PRICE_LEVEL": "Colonne(s) de prix pour un niveau de prix inconnu ou archivé : {{columns}}.",
-    "DATA_CONFLICT": "Conflit avec des données existantes. Rechargez la page puis réessayez."
+    "DATA_CONFLICT": "Conflit avec des données existantes. Rechargez la page puis réessayez.",
+    "NOT_DRAFT": "Seul un brouillon peut être modifié, supprimé ou validé.",
+    "NOT_VALIDATED": "Seul un document validé peut être annulé.",
+    "EMPTY_DOCUMENT": "Le document n'a aucune ligne.",
+    "QUANTITY_EXCEEDS_REMAINING": "La quantité dépasse le reste à recevoir de la commande : reste {{remainingQtyBase}}, demandé {{requestedQtyBase}} (unité de base).",
+    "RETURN_EXCEEDS_INVOICED": "La quantité retournée dépasse ce qui reste de la facture : reste {{remainingQtyBase}}, demandé {{requestedQtyBase}} (unité de base).",
+    "INSUFFICIENT_STOCK": "Stock insuffisant : {{productCode}} au dépôt {{depotCode}}{{lotText}} — disponible {{availableQuantity}}, demandé {{requestedQuantity}}.",
+    "DEPOT_NOT_ACCESSIBLE": "Vous n'avez pas accès à ce dépôt.",
+    "DUPLICATE_SUPPLIER_INVOICE": "Ce numéro de facture du fournisseur est déjà saisi pour ce fournisseur.",
+    "RECEIPT_ALREADY_INVOICED": "Cette réception est déjà sur une autre facture.",
+    "RECEIPT_INVOICED": "Cette réception est sur une facture : elle ne peut pas être annulée.",
+    "ORDER_HAS_RECEIPTS": "Cette commande a déjà des réceptions validées : elle ne peut plus être annulée.",
+    "NOT_CANCELLABLE": "Une facture ou un avoir ne s’annule pas : faites un avoir.",
+    "SOURCE_NOT_VALIDATED": "Le document d'origine doit être validé (et non annulé).",
+    "LANDED_COSTS_NOT_ALLOWED": "Les frais d'approche ne sont possibles que sur une réception ou une facture directe.",
+    "LOT_REQUIRED": "Le numéro de lot est obligatoire pour ce produit.",
+    "EXPIRY_REQUIRED": "La date de péremption est obligatoire pour ce produit.",
+    "LOT_NOT_TRACKED": "Ce produit n'est pas suivi par lot.",
+    "LOT_EXPIRY_MISMATCH": "Ce lot existe déjà avec une autre date de péremption ({{expiryDate}}).",
+    "DUPLICATE_LINE": "Ce produit (et ce lot) est déjà sur une autre ligne."
   },
   "list": {
     "search": "Rechercher…",
@@ -197,7 +217,16 @@
     "referenceData": "Référentiels",
     "company": "Société",
     "depots": "Dépôts",
-    "stampDuty": "Droit de timbre"
+    "stampDuty": "Droit de timbre",
+    "orders": "Commandes",
+    "receipts": "Réceptions",
+    "purchaseInvoices": "Factures fournisseurs",
+    "purchaseCreditNotes": "Avoirs fournisseurs",
+    "stockLevels": "Niveaux",
+    "stockCard": "Fiche article",
+    "valuation": "Valorisation",
+    "transfers": "Transferts",
+    "counts": "Inventaires"
   },
   "reference": {
     "title": "Référentiels",
@@ -315,7 +344,10 @@
     "rib": "RIB",
     "bankName": "Banque",
     "currency": "Devise",
-    "currencyHelp": "La devise de la société ne peut pas être modifiée."
+    "currencyHelp": "La devise de la société ne peut pas être modifiée.",
+    "stock": "Stock",
+    "allowNegativeStock": "Autoriser le stock négatif",
+    "allowNegativeStockHelp": "Désactivé : une sortie qui ferait passer le stock sous zéro est refusée."
   },
   "depots": {
     "title": "Dépôts",
@@ -387,6 +419,270 @@
       "PACKAGING_INCOMPLETE": "Conditionnement incomplet : indiquez son nom et sa quantité.",
       "PERMISSION_REQUIRED": "Vous n'avez pas la permission de modifier les prix.",
       "UNKNOWN": "Erreur « {{code}} »."
+    }
+  },
+  "documents": {
+    "lotSuffix": " (lot {{lot}})",
+    "noNumber": "(sans numéro)",
+    "newDraft": "— nouveau brouillon",
+    "backToList": "Retour à la liste",
+    "cancelledBecause": "Annulé : {{reason}}",
+    "validatedAt": "Validé le {{date}}",
+    "status": {
+      "DRAFT": "Brouillon",
+      "VALIDATED": "Validé",
+      "CANCELLED": "Annulé"
+    },
+    "totals": {
+      "title": "Totaux",
+      "preview": "Aperçu",
+      "subtotalHt": "Total HT brut",
+      "globalDiscount": "Remise globale ({{pct}} %)",
+      "totalHt": "Total HT",
+      "tvaRate": "TVA {{rate}} % sur {{base}}",
+      "totalTva": "Total TVA",
+      "stampDuty": "Droit de timbre",
+      "totalTtc": "Total TTC"
+    },
+    "scan": {
+      "label": "Scanner / code",
+      "placeholder": "Scanner / code, code-barres ou nom puis Entrée",
+      "add": "Ajouter",
+      "notFound": "Aucun produit trouvé pour « {{q}} ».",
+      "choose": "Plusieurs produits trouvés",
+      "pick": "Choisir"
+    },
+    "lines": {
+      "title": "Lignes",
+      "product": "Produit",
+      "packaging": "Conditionnement",
+      "baseUnit": "{{unit}} (unité)",
+      "lot": "Lot / péremption",
+      "lotNumber": "N° de lot",
+      "expiry": "Péremption",
+      "chooseLot": "Choisir un lot",
+      "quantity": "Quantité",
+      "unitPriceHt": "Prix unitaire HT",
+      "discountPct": "Remise %",
+      "tva": "TVA",
+      "lineTotalHt": "Total HT",
+      "removeLine": "Supprimer la ligne {{line}}",
+      "empty": "Aucune ligne : scannez ou tapez un code ci-dessus.",
+      "inputLabel": "{{field}} ligne {{line}}"
+    },
+    "lineField": {
+      "productId": "Produit",
+      "packagingId": "Conditionnement",
+      "lotNumber": "Lot",
+      "lotId": "Lot",
+      "expiryDate": "Péremption",
+      "quantity": "Quantité",
+      "countedQty": "Quantité comptée",
+      "unitPriceHt": "Prix unitaire HT",
+      "discountPct": "Remise",
+      "unitCost": "Coût unitaire",
+      "sourceLineId": "Ligne d'origine"
+    },
+    "actions": {
+      "saved": "Brouillon enregistré",
+      "saveDraft": "Enregistrer le brouillon",
+      "validate": "Valider",
+      "deleteDraft": "Supprimer le brouillon",
+      "cancel": "Annuler le document",
+      "validateTitle": "Valider ce document ?",
+      "validateText": "Après validation, le document reçoit son numéro légal et ne peut plus être modifié.",
+      "validatedTitle": "Document validé",
+      "validatedText": "Numéro attribué : {{number}}",
+      "deleteTitle": "Supprimer ce brouillon ?",
+      "deleteText": "Le brouillon et ses lignes seront supprimés.",
+      "delete": "Supprimer",
+      "cancelTitle": "Annuler ce document",
+      "cancelConfirm": "Confirmer l'annulation",
+      "cancelReason": "Motif de l'annulation"
+    },
+    "list": {
+      "search": "Rechercher un numéro",
+      "searchNumber": "Rechercher un numéro",
+      "allStatuses": "Tous",
+      "dates": "Période"
+    },
+    "fields": {
+      "number": "Numéro",
+      "docDate": "Date",
+      "dueDate": "Date d'échéance",
+      "supplier": "Fournisseur",
+      "depot": "Dépôt",
+      "globalDiscountPct": "Remise globale",
+      "chooseSupplier": "Choisir un fournisseur"
+    }
+  },
+  "purchases": {
+    "searchPlaceholder": "N° ou n° de facture fournisseur",
+    "typeFilter": "Type de document",
+    "allSuppliers": "Tous les fournisseurs",
+    "titles": {
+      "ORDER": "Commandes fournisseurs",
+      "RECEIPT": "Réceptions",
+      "INVOICE": "Factures fournisseurs",
+      "CREDIT_NOTE": "Avoirs fournisseurs"
+    },
+    "short": {
+      "ORDER": "Commandes",
+      "RECEIPT": "Réceptions",
+      "INVOICE": "Factures",
+      "CREDIT_NOTE": "Avoirs"
+    },
+    "new": {
+      "ORDER": "Nouvelle commande",
+      "RECEIPT": "Nouvelle réception",
+      "INVOICE": "Nouvelle facture",
+      "CREDIT_NOTE": "Nouvel avoir"
+    },
+    "one": {
+      "ORDER": "Commande",
+      "RECEIPT": "Réception",
+      "INVOICE": "Facture fournisseur",
+      "CREDIT_NOTE": "Avoir fournisseur"
+    },
+    "invoiceMode": {
+      "label": "Facture",
+      "direct": "Directe",
+      "fromReceipts": "Depuis réceptions",
+      "switchTitle": "Changer le type de facture ?",
+      "switchText": "Les lignes saisies et les réceptions choisies seront retirées."
+    },
+    "creditKind": {
+      "returnsGoods": "Retour marchandise",
+      "financial": "Avoir financier",
+      "chooseTitle": "Type d'avoir"
+    },
+    "receptionStatus": {
+      "NOT_RECEIVED": "Non reçue",
+      "PARTIALLY_RECEIVED": "Partielle",
+      "FULLY_RECEIVED": "Reçue"
+    },
+    "fields": {
+      "supplierInvoiceNumber": "N° facture fournisseur",
+      "supplierCreditNumber": "N° avoir fournisseur",
+      "supplierInvoiceDate": "Date du document fournisseur",
+      "paymentMethod": "Mode de paiement",
+      "stampDuty": "Droit de timbre (facture)",
+      "fromOrder": "Commande",
+      "invoicedBy": "Facturée par",
+      "creditedInvoice": "Facture corrigée",
+      "creditKind": "Type d'avoir",
+      "receipts": "Réceptions facturées"
+    },
+    "paymentMethods": {
+      "CASH": "Espèces",
+      "CHEQUE": "Chèque",
+      "TRANSFER": "Virement",
+      "CARD": "Carte",
+      "TERM": "À terme"
+    },
+    "dueDateHelp": "Vide = date + délai de paiement du fournisseur.",
+    "requiredToValidate": "Obligatoire pour valider.",
+    "stampDutyHelp": "Le montant imprimé sur la facture du fournisseur.",
+    "chooseSupplierFirst": "Choisissez d'abord le fournisseur",
+    "chooseReceipts": "Réceptions validées non facturées",
+    "receiptsHelp": "Leurs lignes sont reprises à l'enregistrement.",
+    "receiptLinesAfterSave": "Choisissez les réceptions puis enregistrez : leurs lignes apparaîtront ici.",
+    "nothingLeft": "Plus rien à reprendre.",
+    "receive": "Réceptionner",
+    "createCreditNote": "Créer un avoir",
+    "lines": {
+      "ordered": "Commandé",
+      "received": "Reçu",
+      "remaining": "Reste",
+      "unitCost": "Coût unitaire"
+    },
+    "landed": {
+      "title": "Frais d'approche",
+      "help": "Transport, déchargement, douane… répartis sur les lignes (par valeur ou par quantité) pour le coût de revient.",
+      "empty": "Aucun frais d'approche",
+      "description": "Description",
+      "amountHt": "Montant HT",
+      "carrier": "Transporteur",
+      "noCarrier": "Aucun",
+      "method": "Répartition",
+      "methods": {
+        "VALUE": "Par valeur",
+        "QUANTITY": "Par quantité"
+      },
+      "edit": "Modifier",
+      "add": "Ajouter",
+      "deleteTitle": "Supprimer « {{name}} » ?",
+      "saveFirst": "Enregistrez d'abord le brouillon pour ajouter des frais.",
+      "saveChangesFirst": "Enregistrez d'abord vos modifications.",
+      "total": "dont frais d'approche : {{amount}}"
+    }
+  },
+  "stock": {
+    "allDepots": "Tous les dépôts",
+    "levels": {
+      "title": "Niveaux de stock",
+      "quantity": "Quantité",
+      "belowMin": "Sous le minimum",
+      "belowMinTag": "sous le min.",
+      "openCard": "Fiche",
+      "expired": "périmé"
+    },
+    "card": {
+      "title": "Fiche article",
+      "chooseProduct": "Scannez ou tapez un produit pour voir ses mouvements.",
+      "date": "Date",
+      "moveType": "Mouvement",
+      "reversal": "extourne",
+      "document": "Document",
+      "in": "Entrée",
+      "out": "Sortie",
+      "balance": "Solde",
+      "unitCost": "Coût unitaire",
+      "opening": "Solde initial",
+      "closing": "Solde final"
+    },
+    "moveTypes": {
+      "PURCHASE_IN": "Entrée achat",
+      "SALE_RETURN_IN": "Retour client",
+      "INITIAL_IN": "Stock initial",
+      "ADJUSTMENT_IN": "Ajustement +",
+      "TRANSFER_IN": "Transfert entrant",
+      "PURCHASE_RETURN_OUT": "Retour fournisseur",
+      "SALE_OUT": "Sortie vente",
+      "TRANSFER_OUT": "Transfert sortant",
+      "ADJUSTMENT_OUT": "Ajustement −"
+    },
+    "valuation": {
+      "title": "Valorisation du stock",
+      "cmup": "CMUP",
+      "value": "Valeur",
+      "total": "Valeur totale du stock",
+      "help": "Quantité × coût moyen pondéré (CMUP) actuel, par produit."
+    },
+    "transfers": {
+      "title": "Transferts",
+      "one": "Transfert",
+      "new": "Nouveau transfert",
+      "from": "Dépôt de départ",
+      "to": "Dépôt d'arrivée",
+      "sameDepot": "Choisissez un autre dépôt que le dépôt de départ."
+    },
+    "counts": {
+      "title": "Inventaires",
+      "new": "Nouvel inventaire",
+      "kind": "Type",
+      "kinds": {
+        "INITIAL": "Stock initial",
+        "COUNT": "Inventaire"
+      },
+      "counted": "Quantité comptée",
+      "unitCost": "Coût unitaire",
+      "expected": "Attendu",
+      "difference": "Écart",
+      "reason": "Motif",
+      "initialNeedsCost": "Un stock initial contient des coûts : il faut la permission de voir les coûts.",
+      "initialHelp": "Stock d'ouverture : quantité (unité de base) et coût unitaire par ligne ; ce coût devient le CMUP.",
+      "countHelp": "Quantités comptées en unité de base. À la validation, l'écart avec le stock du système est ajusté."
     }
   }
 }

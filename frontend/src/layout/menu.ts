@@ -28,13 +28,44 @@ export interface MenuEntry {
   labelKey: string
   /** exact permission code, e.g. 'masterdata.view' */
   permission: string
+  /** more permissions needed too (Valorisation: stock.view AND masterdata.cost.view) */
+  alsoRequires?: readonly string[]
 }
 
 export const MENU_AREAS: readonly MenuArea[] = [
   { key: 'dashboard', path: '/app', labelKey: 'menu.dashboard', permissionPrefixes: [] },
   { key: 'sales', path: '/app/sales', labelKey: 'menu.sales', permissionPrefixes: ['sales.'] },
-  { key: 'purchases', path: '/app/purchases', labelKey: 'menu.purchases', permissionPrefixes: ['purchases.'] },
-  { key: 'stock', path: '/app/stock', labelKey: 'menu.stock', permissionPrefixes: ['stock.'] },
+  {
+    key: 'purchases',
+    path: '/app/purchases',
+    labelKey: 'menu.purchases',
+    permissionPrefixes: ['purchases.'],
+    children: [
+      { key: 'orders', path: '/app/purchases/orders', labelKey: 'menuEntries.orders', permission: 'purchases.view' },
+      { key: 'receipts', path: '/app/purchases/receipts', labelKey: 'menuEntries.receipts', permission: 'purchases.view' },
+      { key: 'invoices', path: '/app/purchases/invoices', labelKey: 'menuEntries.purchaseInvoices', permission: 'purchases.view' },
+      { key: 'credit-notes', path: '/app/purchases/credit-notes', labelKey: 'menuEntries.purchaseCreditNotes', permission: 'purchases.view' },
+    ],
+  },
+  {
+    key: 'stock',
+    path: '/app/stock',
+    labelKey: 'menu.stock',
+    permissionPrefixes: ['stock.'],
+    children: [
+      { key: 'levels', path: '/app/stock/levels', labelKey: 'menuEntries.stockLevels', permission: 'stock.view' },
+      { key: 'card', path: '/app/stock/card', labelKey: 'menuEntries.stockCard', permission: 'stock.view' },
+      {
+        key: 'valuation',
+        path: '/app/stock/valuation',
+        labelKey: 'menuEntries.valuation',
+        permission: 'stock.view',
+        alsoRequires: ['masterdata.cost.view'],
+      },
+      { key: 'transfers', path: '/app/stock/transfers', labelKey: 'menuEntries.transfers', permission: 'stock.view' },
+      { key: 'counts', path: '/app/stock/counts', labelKey: 'menuEntries.counts', permission: 'stock.view' },
+    ],
+  },
   {
     key: 'payments',
     path: '/app/payments',
@@ -85,7 +116,9 @@ export function areaOfPath(pathname: string): MenuArea | undefined {
 
 /** The sub-entries of an area this user may see (empty for an area without sub-entries or without permission). */
 export function visibleEntries(area: MenuArea, permissions: readonly string[]): MenuEntry[] {
-  return (area.children ?? []).filter((entry) => permissions.includes(entry.permission))
+  return (area.children ?? []).filter(
+    (entry) => permissions.includes(entry.permission) && (entry.alsoRequires ?? []).every((code) => permissions.includes(code)),
+  )
 }
 
 /** The sub-entry a URL belongs to ("/app/masterdata/products/12" -> products), for the selected menu item. */

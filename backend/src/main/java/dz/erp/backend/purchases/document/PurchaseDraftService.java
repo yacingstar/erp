@@ -2,6 +2,7 @@ package dz.erp.backend.purchases.document;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import dz.erp.backend.masterdata.SupplierDirectory;
 import dz.erp.backend.masterdata.SupplierDirectory.SupplierInfo;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.shared.security.CompanyScope;
+import dz.erp.backend.shared.security.DepotAccess;
 import dz.erp.backend.shared.time.AlgeriaTime;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.stock.StockLots;
@@ -128,6 +130,7 @@ public class PurchaseDraftService {
 		String type = doc.getDocType();
 		SupplierInfo supplier = suppliers.requireActiveSupplier(r.supplierId(), "supplierId");
 		companies.requireActiveDepot(r.depotId(), "depotId");
+		DepotAccess.requireUsable(r.depotId(), "depotId");
 		boolean billing = type.equals(PurchaseDocument.INVOICE) || type.equals(PurchaseDocument.CREDIT_NOTE);
 		if (!billing && (r.supplierInvoiceNumber() != null || r.supplierInvoiceDate() != null)) {
 			throw Errors.validation("supplierInvoiceNumber", "seulement sur une facture ou un avoir");
@@ -167,7 +170,10 @@ public class PurchaseDraftService {
 			case PurchaseDocument.CREDIT_NOTE -> Boolean.TRUE.equals(r.returnsGoods());
 			default -> false;
 		};
-		doc.change(r.docDate() == null ? AlgeriaTime.today() : r.docDate(), r.dueDate(), r.depotId(),
+		LocalDate docDate = r.docDate() == null ? AlgeriaTime.today() : r.docDate();
+		// no due date typed: the supplier's payment terms (0 days = due on the document date)
+		LocalDate dueDate = r.dueDate() != null ? r.dueDate() : docDate.plusDays(supplier.paymentTermsDays());
+		doc.change(docDate, dueDate, r.depotId(),
 				r.paymentMethod(), r.supplierInvoiceNumber(), r.supplierInvoiceDate(),
 				r.globalDiscountPct() == null ? BigDecimal.ZERO : r.globalDiscountPct(),
 				type.equals(PurchaseDocument.INVOICE) && r.stampDuty() != null ? r.stampDuty() : BigDecimal.ZERO,
@@ -176,10 +182,13 @@ public class PurchaseDraftService {
 		return source;
 	}
 
-	/** A validated document of the expected type and of the same supplier. */
+	/**
+	 * A validated document of the expected type, of the same supplier, in a depot the user may use (otherwise the
+	 * user can't even see it: INVALID_REFERENCE).
+	 */
 	private PurchaseDocument requireSource(long id, String type, long supplierId, String field) {
 		PurchaseDocument source = documents.findByIdAndCompanyId(id, CompanyScope.current().companyId())
-			.filter(d -> d.is(type) && d.getSupplierId() == supplierId)
+			.filter(d -> d.is(type) && d.getSupplierId() == supplierId && DepotAccess.canUse(d.getDepotId()))
 			.orElseThrow(() -> Errors.invalidReference(field, id));
 		if (!source.isValidated()) {
 			throw Errors.conflict("SOURCE_NOT_VALIDATED", "Le document d'origine doit être validé (et non annulé).",
@@ -377,8 +386,12 @@ public class PurchaseDraftService {
 		return read.detail(doc);
 	}
 
+	/** The document, if it is this company's and in a depot the user may use; otherwise 404 NOT_FOUND. */
 	private PurchaseDocument find(long id) {
-		return documents.findByIdAndCompanyId(id, CompanyScope.current().companyId()).orElseThrow(Errors::notFound);
+		PurchaseDocument doc = documents.findByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound);
+		DepotAccess.requireReadable(doc.getDepotId());
+		return doc;
 	}
 
 	private PurchaseDocument findDraft(long id) {

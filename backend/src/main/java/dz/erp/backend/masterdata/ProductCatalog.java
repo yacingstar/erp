@@ -51,8 +51,8 @@ public class ProductCatalog {
 	public record PackagingInfo(long id, long productId, String name, BigDecimal qtyPerPackage, boolean active) {
 	}
 
-	/** The few columns a stock list needs to filter and sort products: id, code, minimum stock. */
-	public record StockKey(long id, String code, BigDecimal minStock) {
+	/** The few columns a stock list needs to filter and sort products: id, code, minimum stock, active. */
+	public record StockKey(long id, String code, BigDecimal minStock, boolean active) {
 	}
 
 	private static final String PRODUCT_SELECT = """
@@ -120,7 +120,7 @@ public class ProductCatalog {
 	 * @param familyId null, or a family (its sub-families included)
 	 */
 	public List<StockKey> stockKeys(String q, Long familyId) {
-		StringBuilder sql = new StringBuilder("SELECT p.id, p.code, p.min_stock FROM product p WHERE p.company_id = :company");
+		StringBuilder sql = new StringBuilder("SELECT p.id, p.code, p.min_stock, p.active FROM product p WHERE p.company_id = :company");
 		Map<String, Object> params = new LinkedHashMap<>();
 		params.put("company", CompanyScope.current().companyId());
 		if (familyId != null) {
@@ -140,7 +140,8 @@ public class ProductCatalog {
 		sql.append(" ORDER BY p.code, p.id");
 		return jdbc.sql(sql.toString())
 			.params(params)
-			.query((rs, i) -> new StockKey(rs.getLong("id"), rs.getString("code"), rs.getBigDecimal("min_stock")))
+			.query((rs, i) -> new StockKey(rs.getLong("id"), rs.getString("code"), rs.getBigDecimal("min_stock"),
+					rs.getBoolean("active")))
 			.list();
 	}
 

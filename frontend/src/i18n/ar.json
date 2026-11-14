@@ -16,7 +16,8 @@
     "active": "نشط",
     "archived": "مؤرشف",
     "archivedShort": "مؤرشف",
-    "status": "الحالة"
+    "status": "الحالة",
+    "continue": "متابعة"
   },
   "language": {
     "label": "اللغة",
@@ -120,7 +121,26 @@
     "MISSING_COLUMN": "أعمدة إجبارية غير موجودة في الملف: {{columns}}.",
     "DUPLICATE_COLUMN": "عمود مكرر في الملف: {{column}}.",
     "UNKNOWN_PRICE_LEVEL": "أعمدة أسعار لمستوى سعر غير معروف أو مؤرشف: {{columns}}.",
-    "DATA_CONFLICT": "تعارض مع بيانات موجودة. أعد تحميل الصفحة ثم حاول مجددًا."
+    "DATA_CONFLICT": "تعارض مع بيانات موجودة. أعد تحميل الصفحة ثم حاول مجددًا.",
+    "NOT_DRAFT": "لا يمكن تعديل أو حذف أو تأكيد إلا المسودة.",
+    "NOT_VALIDATED": "لا يمكن إلغاء إلا وثيقة مؤكدة.",
+    "EMPTY_DOCUMENT": "الوثيقة لا تحتوي على أي سطر.",
+    "QUANTITY_EXCEEDS_REMAINING": "الكمية تتجاوز الباقي للاستلام من الطلبية: الباقي {{remainingQtyBase}}، المطلوب {{requestedQtyBase}} (الوحدة الأساسية).",
+    "RETURN_EXCEEDS_INVOICED": "الكمية المرجعة تتجاوز الباقي من الفاتورة: الباقي {{remainingQtyBase}}، المطلوب {{requestedQtyBase}} (الوحدة الأساسية).",
+    "INSUFFICIENT_STOCK": "مخزون غير كافٍ: {{productCode}} في المستودع {{depotCode}}{{lotText}} — المتوفر {{availableQuantity}}، المطلوب {{requestedQuantity}}.",
+    "DEPOT_NOT_ACCESSIBLE": "ليس لديك صلاحية على هذا المستودع.",
+    "DUPLICATE_SUPPLIER_INVOICE": "رقم فاتورة المورد هذا مُدخل مسبقاً لهذا المورد.",
+    "RECEIPT_ALREADY_INVOICED": "هذا الاستلام موجود في فاتورة أخرى.",
+    "RECEIPT_INVOICED": "هذا الاستلام في فاتورة: لا يمكن إلغاؤه.",
+    "ORDER_HAS_RECEIPTS": "لهذه الطلبية استلامات مؤكدة: لا يمكن إلغاؤها.",
+    "NOT_CANCELLABLE": "الفاتورة أو الأفوار لا تُلغى: أنشئ أفواراً.",
+    "SOURCE_NOT_VALIDATED": "يجب أن تكون الوثيقة الأصلية مؤكدة (وغير ملغاة).",
+    "LANDED_COSTS_NOT_ALLOWED": "مصاريف الشراء ممكنة فقط على استلام أو فاتورة مباشرة.",
+    "LOT_REQUIRED": "رقم الحصة إجباري لهذا المنتج.",
+    "EXPIRY_REQUIRED": "تاريخ انتهاء الصلاحية إجباري لهذا المنتج.",
+    "LOT_NOT_TRACKED": "هذا المنتج غير متابع بالحصص.",
+    "LOT_EXPIRY_MISMATCH": "هذه الحصة موجودة بتاريخ صلاحية آخر ({{expiryDate}}).",
+    "DUPLICATE_LINE": "هذا المنتج (وهذه الحصة) موجود في سطر آخر."
   },
   "list": {
     "search": "بحث…",
@@ -197,7 +217,16 @@
     "referenceData": "المراجع",
     "company": "الشركة",
     "depots": "المخازن",
-    "stampDuty": "حق الطابع"
+    "stampDuty": "حق الطابع",
+    "orders": "طلبيات الشراء",
+    "receipts": "الاستلامات",
+    "purchaseInvoices": "فواتير الموردين",
+    "purchaseCreditNotes": "أفاتير الموردين",
+    "stockLevels": "المستويات",
+    "stockCard": "بطاقة المادة",
+    "valuation": "تقييم المخزون",
+    "transfers": "التحويلات",
+    "counts": "الجرد"
   },
   "reference": {
     "title": "المراجع",
@@ -315,7 +344,10 @@
     "rib": "الهوية البنكية (RIB)",
     "bankName": "البنك",
     "currency": "العملة",
-    "currencyHelp": "لا يمكن تغيير عملة الشركة."
+    "currencyHelp": "لا يمكن تغيير عملة الشركة.",
+    "stock": "المخزون",
+    "allowNegativeStock": "السماح بالمخزون السالب",
+    "allowNegativeStockHelp": "معطل: يُرفض كل إخراج يجعل المخزون أقل من الصفر."
   },
   "depots": {
     "title": "المخازن",
@@ -387,6 +419,270 @@
       "PACKAGING_INCOMPLETE": "تعبئة ناقصة: أدخل اسمها وكميتها.",
       "PERMISSION_REQUIRED": "ليست لديك صلاحية تعديل الأسعار.",
       "UNKNOWN": "خطأ «{{code}}»."
+    }
+  },
+  "documents": {
+    "lotSuffix": " (الحصة {{lot}})",
+    "noNumber": "(بدون رقم)",
+    "newDraft": "— مسودة جديدة",
+    "backToList": "العودة إلى القائمة",
+    "cancelledBecause": "ملغاة: {{reason}}",
+    "validatedAt": "أُكدت في {{date}}",
+    "status": {
+      "DRAFT": "مسودة",
+      "VALIDATED": "مؤكدة",
+      "CANCELLED": "ملغاة"
+    },
+    "totals": {
+      "title": "المجاميع",
+      "preview": "معاينة",
+      "subtotalHt": "المجموع خارج الرسم الخام",
+      "globalDiscount": "التخفيض الإجمالي ({{pct}} %)",
+      "totalHt": "المجموع خارج الرسم",
+      "tvaRate": "رسم {{rate}} % على {{base}}",
+      "totalTva": "مجموع الرسم على القيمة المضافة",
+      "stampDuty": "حق الطابع",
+      "totalTtc": "المجموع بكل الرسوم"
+    },
+    "scan": {
+      "label": "الماسح / الرمز",
+      "placeholder": "امسح أو اكتب الرمز أو الباركود أو الاسم ثم Enter",
+      "add": "إضافة",
+      "notFound": "لا يوجد منتج لـ « {{q}} ».",
+      "choose": "عدة منتجات موجودة",
+      "pick": "اختيار"
+    },
+    "lines": {
+      "title": "الأسطر",
+      "product": "المنتج",
+      "packaging": "التعبئة",
+      "baseUnit": "{{unit}} (وحدة)",
+      "lot": "الحصة / الصلاحية",
+      "lotNumber": "رقم الحصة",
+      "expiry": "تاريخ الصلاحية",
+      "chooseLot": "اختر حصة",
+      "quantity": "الكمية",
+      "unitPriceHt": "سعر الوحدة خارج الرسم",
+      "discountPct": "تخفيض %",
+      "tva": "الرسم",
+      "lineTotalHt": "المجموع خارج الرسم",
+      "removeLine": "حذف السطر {{line}}",
+      "empty": "لا توجد أسطر: امسح أو اكتب رمزاً أعلاه.",
+      "inputLabel": "{{field}} السطر {{line}}"
+    },
+    "lineField": {
+      "productId": "المنتج",
+      "packagingId": "التعبئة",
+      "lotNumber": "الحصة",
+      "lotId": "الحصة",
+      "expiryDate": "الصلاحية",
+      "quantity": "الكمية",
+      "countedQty": "الكمية المعدودة",
+      "unitPriceHt": "سعر الوحدة",
+      "discountPct": "التخفيض",
+      "unitCost": "تكلفة الوحدة",
+      "sourceLineId": "السطر الأصلي"
+    },
+    "actions": {
+      "saved": "تم حفظ المسودة",
+      "saveDraft": "حفظ المسودة",
+      "validate": "تأكيد",
+      "deleteDraft": "حذف المسودة",
+      "cancel": "إلغاء الوثيقة",
+      "validateTitle": "تأكيد هذه الوثيقة؟",
+      "validateText": "بعد التأكيد تأخذ الوثيقة رقمها القانوني ولا يمكن تعديلها.",
+      "validatedTitle": "تم تأكيد الوثيقة",
+      "validatedText": "الرقم الممنوح: {{number}}",
+      "deleteTitle": "حذف هذه المسودة؟",
+      "deleteText": "سيتم حذف المسودة وأسطرها.",
+      "delete": "حذف",
+      "cancelTitle": "إلغاء هذه الوثيقة",
+      "cancelConfirm": "تأكيد الإلغاء",
+      "cancelReason": "سبب الإلغاء"
+    },
+    "list": {
+      "search": "البحث برقم",
+      "searchNumber": "البحث برقم",
+      "allStatuses": "الكل",
+      "dates": "الفترة"
+    },
+    "fields": {
+      "number": "الرقم",
+      "docDate": "التاريخ",
+      "dueDate": "تاريخ الاستحقاق",
+      "supplier": "المورد",
+      "depot": "المستودع",
+      "globalDiscountPct": "التخفيض الإجمالي",
+      "chooseSupplier": "اختر مورداً"
+    }
+  },
+  "purchases": {
+    "searchPlaceholder": "الرقم أو رقم فاتورة المورد",
+    "typeFilter": "نوع الوثيقة",
+    "allSuppliers": "كل الموردين",
+    "titles": {
+      "ORDER": "طلبيات الشراء",
+      "RECEIPT": "الاستلامات",
+      "INVOICE": "فواتير الموردين",
+      "CREDIT_NOTE": "أفاتير الموردين"
+    },
+    "short": {
+      "ORDER": "الطلبيات",
+      "RECEIPT": "الاستلامات",
+      "INVOICE": "الفواتير",
+      "CREDIT_NOTE": "الأفاتير"
+    },
+    "new": {
+      "ORDER": "طلبية جديدة",
+      "RECEIPT": "استلام جديد",
+      "INVOICE": "فاتورة جديدة",
+      "CREDIT_NOTE": "أفوار جديد"
+    },
+    "one": {
+      "ORDER": "طلبية",
+      "RECEIPT": "استلام",
+      "INVOICE": "فاتورة مورد",
+      "CREDIT_NOTE": "أفوار مورد"
+    },
+    "invoiceMode": {
+      "label": "الفاتورة",
+      "direct": "مباشرة",
+      "fromReceipts": "من الاستلامات",
+      "switchTitle": "تغيير نوع الفاتورة؟",
+      "switchText": "ستُحذف الأسطر المدخلة والاستلامات المختارة."
+    },
+    "creditKind": {
+      "returnsGoods": "إرجاع البضاعة",
+      "financial": "أفوار مالي",
+      "chooseTitle": "نوع الأفوار"
+    },
+    "receptionStatus": {
+      "NOT_RECEIVED": "غير مستلمة",
+      "PARTIALLY_RECEIVED": "جزئية",
+      "FULLY_RECEIVED": "مستلمة"
+    },
+    "fields": {
+      "supplierInvoiceNumber": "رقم فاتورة المورد",
+      "supplierCreditNumber": "رقم أفوار المورد",
+      "supplierInvoiceDate": "تاريخ وثيقة المورد",
+      "paymentMethod": "طريقة الدفع",
+      "stampDuty": "حق الطابع (الفاتورة)",
+      "fromOrder": "الطلبية",
+      "invoicedBy": "مفوترة في",
+      "creditedInvoice": "الفاتورة المصححة",
+      "creditKind": "نوع الأفوار",
+      "receipts": "الاستلامات المفوترة"
+    },
+    "paymentMethods": {
+      "CASH": "نقداً",
+      "CHEQUE": "صك",
+      "TRANSFER": "تحويل",
+      "CARD": "بطاقة",
+      "TERM": "لأجل"
+    },
+    "dueDateHelp": "فارغ = التاريخ + أجل الدفع للمورد.",
+    "requiredToValidate": "إجباري للتأكيد.",
+    "stampDutyHelp": "المبلغ المطبوع على فاتورة المورد.",
+    "chooseSupplierFirst": "اختر المورد أولاً",
+    "chooseReceipts": "الاستلامات المؤكدة غير المفوترة",
+    "receiptsHelp": "تُنسخ أسطرها عند الحفظ.",
+    "receiptLinesAfterSave": "اختر الاستلامات ثم احفظ: ستظهر أسطرها هنا.",
+    "nothingLeft": "لم يبق شيء للنقل.",
+    "receive": "استلام",
+    "createCreditNote": "إنشاء أفوار",
+    "lines": {
+      "ordered": "المطلوب",
+      "received": "المستلم",
+      "remaining": "الباقي",
+      "unitCost": "تكلفة الوحدة"
+    },
+    "landed": {
+      "title": "مصاريف الشراء",
+      "help": "النقل والتفريغ والجمارك… توزع على الأسطر (حسب القيمة أو الكمية) لحساب سعر التكلفة.",
+      "empty": "لا توجد مصاريف",
+      "description": "الوصف",
+      "amountHt": "المبلغ خارج الرسم",
+      "carrier": "الناقل",
+      "noCarrier": "لا يوجد",
+      "method": "التوزيع",
+      "methods": {
+        "VALUE": "حسب القيمة",
+        "QUANTITY": "حسب الكمية"
+      },
+      "edit": "تعديل",
+      "add": "إضافة",
+      "deleteTitle": "حذف « {{name}} »؟",
+      "saveFirst": "احفظ المسودة أولاً لإضافة المصاريف.",
+      "saveChangesFirst": "احفظ تعديلاتك أولاً.",
+      "total": "منها مصاريف الشراء: {{amount}}"
+    }
+  },
+  "stock": {
+    "allDepots": "كل المستودعات",
+    "levels": {
+      "title": "مستويات المخزون",
+      "quantity": "الكمية",
+      "belowMin": "تحت الحد الأدنى",
+      "belowMinTag": "تحت الحد",
+      "openCard": "البطاقة",
+      "expired": "منتهي الصلاحية"
+    },
+    "card": {
+      "title": "بطاقة المادة",
+      "chooseProduct": "امسح أو اكتب منتجاً لرؤية حركاته.",
+      "date": "التاريخ",
+      "moveType": "الحركة",
+      "reversal": "عكس",
+      "document": "الوثيقة",
+      "in": "دخول",
+      "out": "خروج",
+      "balance": "الرصيد",
+      "unitCost": "تكلفة الوحدة",
+      "opening": "الرصيد الافتتاحي",
+      "closing": "الرصيد الختامي"
+    },
+    "moveTypes": {
+      "PURCHASE_IN": "دخول شراء",
+      "SALE_RETURN_IN": "إرجاع زبون",
+      "INITIAL_IN": "مخزون أولي",
+      "ADJUSTMENT_IN": "تسوية +",
+      "TRANSFER_IN": "تحويل وارد",
+      "PURCHASE_RETURN_OUT": "إرجاع للمورد",
+      "SALE_OUT": "خروج بيع",
+      "TRANSFER_OUT": "تحويل صادر",
+      "ADJUSTMENT_OUT": "تسوية −"
+    },
+    "valuation": {
+      "title": "تقييم المخزون",
+      "cmup": "متوسط التكلفة المرجح",
+      "value": "القيمة",
+      "total": "القيمة الإجمالية للمخزون",
+      "help": "الكمية × متوسط التكلفة المرجح الحالي، لكل منتج."
+    },
+    "transfers": {
+      "title": "التحويلات",
+      "one": "تحويل",
+      "new": "تحويل جديد",
+      "from": "المستودع المرسل",
+      "to": "المستودع المستقبل",
+      "sameDepot": "اختر مستودعاً غير المستودع المرسل."
+    },
+    "counts": {
+      "title": "الجرد",
+      "new": "جرد جديد",
+      "kind": "النوع",
+      "kinds": {
+        "INITIAL": "مخزون أولي",
+        "COUNT": "جرد"
+      },
+      "counted": "الكمية المعدودة",
+      "unitCost": "تكلفة الوحدة",
+      "expected": "المتوقع",
+      "difference": "الفرق",
+      "reason": "السبب",
+      "initialNeedsCost": "المخزون الأولي يحتوي على تكاليف: تلزم صلاحية رؤية التكاليف.",
+      "initialHelp": "المخزون الافتتاحي: الكمية (الوحدة الأساسية) وتكلفة الوحدة لكل سطر؛ تصبح هذه التكلفة متوسط التكلفة.",
+      "countHelp": "الكميات المعدودة بالوحدة الأساسية. عند التأكيد يُسوّى الفرق مع مخزون النظام."
     }
   }
 }

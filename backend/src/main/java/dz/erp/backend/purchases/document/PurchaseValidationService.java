@@ -1,5 +1,6 @@
 package dz.erp.backend.purchases.document;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import dz.erp.backend.platform.DocumentType;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
+import dz.erp.backend.shared.security.DepotAccess;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.stock.MoveSource;
 import dz.erp.backend.stock.MoveType;
@@ -107,12 +109,12 @@ public class PurchaseValidationService {
 
 		// ---------- source documents: still validated, locked; quantities still available ----------
 		if (doc.getSourceDocumentId() != null) {
-			requireStillValidated(lock(doc.getSourceDocumentId()));
+			requireStillValidated(lockSource(doc.getSourceDocumentId()));
 		}
 		if (doc.is(PurchaseDocument.INVOICE)) {
 			for (PurchaseInvoiceReceipt link : invoiceReceipts.findByCompanyIdAndInvoiceIdOrderByReceiptIdAsc(companyId,
 					doc.getId())) {
-				requireStillValidated(lock(link.getReceiptId()));
+				requireStillValidated(lockSource(link.getReceiptId()));
 			}
 		}
 		rules.checkSourceQuantities(doc, docLines);
@@ -127,13 +129,16 @@ public class PurchaseValidationService {
 		if (doc.isMovesStock()) {
 			List<StockMoveRequest> moves = new ArrayList<>();
 			boolean returning = doc.is(PurchaseDocument.CREDIT_NOTE);
-			for (PurchaseDocumentLine line : docLines) {
+			List<BigDecimal> costs = returning ? List.of()
+					: PurchaseCalculations.unitCosts(docLines, doc.getGlobalDiscountAmount(), doc.getCompanyTaxRegime());
+			for (int i = 0; i < docLines.size(); i++) {
+				PurchaseDocumentLine line = docLines.get(i);
 				if (returning) {
 					moves.add(StockMoveRequest.atCmup(doc.getDepotId(), line.getProductId(), line.getLotId(),
 							MoveType.PURCHASE_RETURN_OUT, line.getQtyBase(), MoveSource.PURCHASE_LINE, line.getId()));
 				}
 				else {
-					line.unitCost(PurchaseCalculations.unitCost(line, doc.getCompanyTaxRegime()));
+					line.unitCost(costs.get(i));
 					moves.add(new StockMoveRequest(doc.getDepotId(), line.getProductId(), line.getLotId(),
 							MoveType.PURCHASE_IN, line.getQtyBase(), line.getUnitCost(), MoveSource.PURCHASE_LINE,
 							line.getId()));
@@ -192,7 +197,15 @@ public class PurchaseValidationService {
 		return read.detail(doc);
 	}
 
+	/** The document to validate / cancel, locked; 404 NOT_FOUND if it is in a depot the user may not use. */
 	private PurchaseDocument lock(long id) {
+		PurchaseDocument doc = lockSource(id);
+		DepotAccess.requireReadable(doc.getDepotId());
+		return doc;
+	}
+
+	/** A source document (order, receptions, invoice), locked. Its depot was checked when the draft was saved. */
+	private PurchaseDocument lockSource(long id) {
 		return documents.findForUpdateByIdAndCompanyId(id, CompanyScope.current().companyId())
 			.orElseThrow(Errors::notFound);
 	}
