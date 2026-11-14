@@ -60,6 +60,14 @@ public final class ApiClient {
 			.header(CSRF_HEADER, cookies.get("XSRF-TOKEN")));
 	}
 
+	/** DELETE with the CSRF header, like the SPA. */
+	public MvcResult delete(String url) {
+		if (!cookies.containsKey("XSRF-TOKEN")) {
+			get("/api/auth/csrf");
+		}
+		return perform(MockMvcRequestBuilders.delete(url).header(CSRF_HEADER, cookies.get("XSRF-TOKEN")));
+	}
+
 	/** PUT without any CSRF header. */
 	public MvcResult putWithoutCsrf(String url, String jsonBody) {
 		return perform(MockMvcRequestBuilders.put(url).contentType(MediaType.APPLICATION_JSON).content(jsonBody));

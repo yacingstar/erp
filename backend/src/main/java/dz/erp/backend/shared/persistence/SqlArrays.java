@@ -1,0 +1,39 @@
+package dz.erp.backend.shared.persistence;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.Collection;
+
+import org.springframework.jdbc.core.support.AbstractSqlTypeValue;
+
+/**
+ * A Java list as ONE PostgreSQL array parameter (for {@code = ANY(:ids)} or {@code unnest(:ids, :values)}), with
+ * JdbcClient / JdbcTemplate. Unlike {@code IN (:ids)}, the SQL text stays the same whatever the list size, and
+ * several arrays can be unnested side by side to join Java data (e.g. another module's product list) with a table.
+ */
+public final class SqlArrays {
+
+	private SqlArrays() {
+	}
+
+	public static AbstractSqlTypeValue bigint(Collection<Long> values) {
+		Long[] array = values.toArray(Long[]::new);
+		return array("bigint", array);
+	}
+
+	public static AbstractSqlTypeValue numeric(Collection<BigDecimal> values) {
+		BigDecimal[] array = values.toArray(BigDecimal[]::new);
+		return array("numeric", array);
+	}
+
+	private static AbstractSqlTypeValue array(String type, Object[] values) {
+		return new AbstractSqlTypeValue() {
+			@Override
+			protected Object createTypeValue(Connection connection, int sqlType, String typeName) throws SQLException {
+				return connection.createArrayOf(type, values);
+			}
+		};
+	}
+
+}

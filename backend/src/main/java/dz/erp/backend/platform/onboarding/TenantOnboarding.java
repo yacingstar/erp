@@ -6,6 +6,7 @@ import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
+import dz.erp.backend.platform.DocumentType;
 import dz.erp.backend.platform.Permission;
 import dz.erp.backend.platform.access.SystemRole;
 
@@ -33,20 +34,8 @@ class TenantOnboarding {
 
 	static final String MAIN_DEPOT_CODE = "PRIN";
 
-	/** Legal numbering series created for the current year: doc_type and prefix code. */
-	static final List<String[]> DOCUMENT_SEQUENCES = List.of(
-			new String[] { "SALES_PROFORMA", "PF" },
-			new String[] { "SALES_DELIVERY", "BL" },
-			new String[] { "SALES_INVOICE", "FA" },
-			new String[] { "SALES_CREDIT_NOTE", "AV" },
-			new String[] { "PURCHASE_ORDER", "BC" },
-			new String[] { "PURCHASE_RECEIPT", "BR" },
-			new String[] { "PURCHASE_INVOICE", "FF" },
-			new String[] { "PURCHASE_CREDIT_NOTE", "AF" },
-			new String[] { "STOCK_TRANSFER", "TR" },
-			new String[] { "INVENTORY_COUNT", "INV" },
-			new String[] { "PAYMENT_IN", "RC" },
-			new String[] { "PAYMENT_OUT", "DC" });
+	/** Legal numbering series created for the current year: all of them ({@link DocumentType}). */
+	static final List<DocumentType> DOCUMENT_SEQUENCES = List.of(DocumentType.values());
 
 	/** No 0/O, 1/l/I: the password is read on a screen and typed by hand. */
 	private static final String PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -147,12 +136,12 @@ class TenantOnboarding {
 			.update();
 
 		// ---------- legal numbering (company-wide series, current year) ----------
-		for (String[] sequence : DOCUMENT_SEQUENCES) {
+		for (DocumentType sequence : DOCUMENT_SEQUENCES) {
 			jdbc.sql("""
 					INSERT INTO document_sequence (tenant_id, company_id, depot_id, doc_type, year, prefix)
 					VALUES (?, ?, NULL, ?, ?, ?)
 					""")
-				.params(tenantId, companyId, sequence[0], year, sequence[1] + "-" + year + "-")
+				.params(tenantId, companyId, sequence.name(), year, sequence.defaultPrefix(year))
 				.update();
 		}
 

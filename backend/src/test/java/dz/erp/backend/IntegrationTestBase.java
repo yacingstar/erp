@@ -159,6 +159,10 @@ public abstract class IntegrationTestBase {
 			return res(client.put(url, json.writeValueAsString(body)));
 		}
 
+		public Res delete(String url) {
+			return res(client.delete(url));
+		}
+
 		public Res upload(String url, String fileName, byte[] content) {
 			return res(client.upload(url, fileName, content));
 		}

@@ -17,8 +17,9 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * Every master-data and settings endpoint is protected by {@code @PreAuthorize("hasAuthority('<code>')")}, and every
- * code used there really exists in {@link Permission} (a typo would lock everybody out, silently).
+ * Every master-data, settings, stock and purchases endpoint is protected by
+ * {@code @PreAuthorize("hasAuthority('<code>')")} (possibly several, joined by and / or), and every code used there
+ * really exists in {@link Permission} (a typo would lock everybody out, silently).
  */
 class EndpointPermissionTests extends IntegrationTestBase {
 
@@ -28,21 +29,28 @@ class EndpointPermissionTests extends IntegrationTestBase {
 	private RequestMappingHandlerMapping mappings;
 
 	@Test
-	void everyMasterDataAndSettingsEndpointNeedsARealPermission() {
+	void everyBusinessEndpointNeedsARealPermission() {
 		List<String> checked = new ArrayList<>();
 		mappings.getHandlerMethods().forEach((info, method) -> {
 			String paths = info.getPatternValues().toString();
-			if (!paths.contains("/api/masterdata") && !paths.contains("/api/settings")) {
+			if (!paths.contains("/api/masterdata") && !paths.contains("/api/settings") && !paths.contains("/api/stock")
+					&& !paths.contains("/api/purchases")) {
 				return;
 			}
 			PreAuthorize rule = preAuthorize(method);
 			assertThat(rule).as("no @PreAuthorize on %s", paths).isNotNull();
 			Matcher matcher = CODE.matcher(rule.value());
-			assertThat(matcher.find()).as("expression of %s: %s", paths, rule.value()).isTrue();
-			assertThat(Permission.fromCode(matcher.group(1))).as("unknown permission code in %s", paths).isPresent();
+			int codes = 0;
+			while (matcher.find()) {
+				assertThat(Permission.fromCode(matcher.group(1))).as("unknown permission code in %s", paths).isPresent();
+				codes++;
+			}
+			assertThat(codes).as("expression of %s: %s", paths, rule.value()).isPositive();
 			checked.add(paths);
 		});
-		assertThat(checked).as("endpoints checked").hasSizeGreaterThan(50);
+		assertThat(checked).as("endpoints checked").hasSizeGreaterThan(80);
+		assertThat(checked).anyMatch(p -> p.contains("/api/purchases/documents/{id}/validate"))
+			.anyMatch(p -> p.contains("/api/stock/transfers/{id}/cancel"));
 	}
 
 	private static PreAuthorize preAuthorize(HandlerMethod method) {
