@@ -63,4 +63,23 @@ public final class Errors {
 		return new ApiException(HttpStatus.BAD_REQUEST, code, message, details);
 	}
 
+	// ---------- documents (purchases, stock, later sales) ----------
+
+	/** 409 NOT_DRAFT: only a draft can be changed, deleted or validated. */
+	public static ApiException notDraft(String status) {
+		return new ApiException(HttpStatus.CONFLICT, "NOT_DRAFT",
+				"Seul un brouillon peut être modifié, supprimé ou validé.", Map.of("status", status));
+	}
+
+	/** 409 NOT_VALIDATED: only a validated document can be cancelled. */
+	public static ApiException notValidated(String status) {
+		return new ApiException(HttpStatus.CONFLICT, "NOT_VALIDATED", "Seul un document validé peut être annulé.",
+				Map.of("status", status));
+	}
+
+	/** 409 EMPTY_DOCUMENT: a document without lines can't be validated. */
+	public static ApiException emptyDocument() {
+		return new ApiException(HttpStatus.CONFLICT, "EMPTY_DOCUMENT", "Le document n'a aucune ligne.");
+	}
+
 }

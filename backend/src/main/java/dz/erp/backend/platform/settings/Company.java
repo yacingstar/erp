@@ -15,8 +15,8 @@ import dz.erp.backend.shared.audit.AuditedEntity;
  * The company (legal entity) as edited in the settings screen. It belongs to a tenant, not to a company, so it is
  * not a CompanyScopedEntity; RLS keeps it inside the tenant and the service only ever loads the CURRENT company.
  * <p>
- * Only the columns the settings edit are mapped (plus currency / active, read-only). allow_negative_stock and
- * logo_path are left out for now (Hibernate "validate" accepts unmapped columns).
+ * Only the columns the settings edit are mapped (plus currency / active, read-only). logo_path is left out for now
+ * (Hibernate "validate" accepts unmapped columns).
  */
 @Entity
 @Table(name = "company")
@@ -74,6 +74,10 @@ public class Company extends AuditedEntity {
 	@Column(name = "tax_regime", nullable = false)
 	private String taxRegime;
 
+	/** FALSE (default): the stock_move trigger refuses a move that leaves a stock level below 0. */
+	@Column(name = "allow_negative_stock", nullable = false)
+	private boolean allowNegativeStock;
+
 	/** CHAR(3): DZD in v1, not editable here. */
 	@JdbcTypeCode(SqlTypes.CHAR)
 	@Column(name = "currency", length = 3, insertable = false, updatable = false)
@@ -101,11 +105,12 @@ public class Company extends AuditedEntity {
 		this.rib = r.rib();
 		this.bankName = r.bankName();
 		this.taxRegime = r.taxRegime();
+		this.allowNegativeStock = Boolean.TRUE.equals(r.allowNegativeStock());
 	}
 
 	CompanySettingsDto.Response toResponse() {
 		return new CompanySettingsDto.Response(id, legalName, tradeName, legalForm, address, wilaya, commune, phone,
-				email, rc, nif, nis, ai, rib, bankName, taxRegime, currency, getUpdatedAt());
+				email, rc, nif, nis, ai, rib, bankName, taxRegime, allowNegativeStock, currency, getUpdatedAt());
 	}
 
 	public Long getId() {

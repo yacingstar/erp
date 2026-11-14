@@ -104,6 +104,12 @@ class ApiExceptionHandler {
 		if (constraint == null) {
 			code = "DATA_CONFLICT";
 		}
+		else if (constraint.contains("supplier_invoice")) {
+			code = "DUPLICATE_SUPPLIER_INVOICE";
+		}
+		else if (constraint.equals("purchase_invoice_receipt_receipt_uq")) {
+			code = "RECEIPT_ALREADY_INVOICED";
+		}
 		else if (constraint.contains("barcode")) {
 			code = "DUPLICATE_BARCODE";
 		}

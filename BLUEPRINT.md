@@ -134,6 +134,19 @@ stamp duty only on INVOICE paid CASH, from stamp_duty_bracket; total TTC = total
 (to be confirmed by the accountant)
 ```
 
+Precisions where the rule above is silent (implemented in `shared.totals.DocumentTotals`, shared by sales and purchases;
+to be confirmed by the accountant):
+
+```
+rounding: HALF_UP to 2 decimals, only at the points above (line total, global discount, TVA per rate)
+HT base of a rate after global discount = line totals of that rate - their share of the global discount;
+  shares in proportion to the line totals, to the cent ("largest remainder": cut down to the cent, the missing
+  cents go to the largest remainders), so the bases always add up to total HT
+stamp duty from brackets: base = total HT + TVA; the bracket with from <= base < to (no "to" = no upper limit);
+  duty = max(round(base x rate %, 2), bracket minimum); 0 if no bracket matches or the base is 0
+purchases: no TVA exemption (the supplier's TVA is on its bill); stamp duty = the amount typed from the bill
+```
+
 ### Group 4 — Purchases (`backend/src/main/resources/db/migration/V6__purchases.sql`)
 
 | Topic | Decision |
@@ -153,6 +166,19 @@ stamp duty only on INVOICE paid CASH, from stamp_duty_bracket; total TTC = total
 ```
 NORMAL regime: unit cost = (line total HT + landed cost amount) / qty_base          (TVA is recoverable, not a cost)
 IFU regime:    unit cost = (line total HT + line TVA + landed cost amount) / qty_base  (TVA is not recoverable, so it is a cost)
+line TVA = round(line total HT x rate, 2); unit cost rounded HALF_UP to 4 decimals
+landed costs: each one spread by its own method, VALUE (line totals HT; by quantity if they are all 0) or
+QUANTITY (qty_base), to the cent, the parts add up to the cost exactly
+```
+
+**Return cost rule** (goods sent back to the supplier with a `CREDIT_NOTE`, `moves_stock = true`; to be confirmed by
+the accountant):
+
+```
+the goods leave at the CMUP of that moment (PURCHASE_RETURN_OUT, unit_cost = current CMUP), the CMUP does not change;
+the credit note line keeps that cost in unit_cost. The credit note amount is the supplier's price; the difference
+between that amount and the CMUP value is a result effect (v2.0 accounting).
+returned quantity per invoice line <= invoiced quantity - earlier validated returns (base unit)
 ```
 
 ### Group 5 — Stock (`backend/src/main/resources/db/migration/V7__stock.sql`)
@@ -177,7 +203,23 @@ new CMUP = (stock before x old CMUP + qty in x unit cost) / (stock before + qty 
 stock before = quantity of the product in ALL depots of the company, before the move
 if stock before <= 0 then new CMUP = unit cost
 OUT moves carry the CMUP of that moment in stock_move.unit_cost
+TRANSFER_IN / TRANSFER_OUT and ADJUSTMENT_* moves carry the current CMUP; they never change it
+the product row is locked (SELECT ... FOR UPDATE) while "stock before" and the CMUP are read and written,
+so two receptions of the same product at the same moment are computed one after the other
 ```
+
+**CMUP when an IN move is cancelled** (reception cancelled: exact reversal row; to be confirmed by the accountant):
+
+```
+new CMUP = (stock x CMUP - qty x cost) / (stock - qty)     when stock - qty > 0
+otherwise (nothing left), or if the result would be negative: the current CMUP is kept
+stock = all depots of the company before the reversal; qty / cost = those of the cancelled IN move
+the reversal is refused with INSUFFICIENT_STOCK if the goods already left (e.g. sold)
+```
+
+Lots: a product with `track_lots` or `track_expiry` needs a lot on every stock line (the lot carries the expiry date,
+so expiry tracking needs a lot too); `track_expiry` also needs the expiry date. The same lot number of a product is one
+lot (typed again = found); another expiry for an existing lot is refused.
 
 ### Group 6 — Payments (`backend/src/main/resources/db/migration/V8__payments.sql`)
 
@@ -211,7 +253,8 @@ treasury balance = sum of the account's treasury movements
 - [x] No TRUNCATE for the app role on any table.
 - [x] Trigger: a reversal move must match its original (same depot, product, lot; opposite quantity).
 - [x] SECURITY DEFINER login lookup function (find app_user by phone/email before the tenant is known).
-- [ ] Java rule: insert a document's stock moves sorted by product_id, then lot_id (avoids deadlocks). Recorded in CLAUDE.md section 4; to apply when the stock Java code is written.
+- [x] Java rule: insert a document's stock moves sorted by product_id, then lot_id (avoids deadlocks). Done in
+   `stock.StockLedger` (record and reverse), the only writer of stock_move.
 - [x] Trigger: allocations of a payment must never exceed its amount. "Never exceed the invoice remaining" stays an application rule (checked by Java, not by the database).
 - [x] Platform admin path to create tenants/companies (V12): onboarding CLI (`onboard-tenant`) connects as the owner
    role and runs `SET LOCAL ROLE erp_admin` (NOLOGIN, no superuser, NOBYPASSRLS, SELECT + INSERT only on the tables
@@ -225,10 +268,12 @@ treasury balance = sum of the account's treasury movements
    opposite amounts, different accounts.
 - [ ] User management: when roles/access of a user change, invalidate that user's sessions (by principal_name).
 - [ ] Deployment: Secure cookies (prod profile, forward headers behind Nginx), Nginx rate limit on /api/auth/login.
-- [ ] Numbering: create next year's document_sequence rows on demand; public DocumentType enum in platform.
+- [x] Numbering: create next year's document_sequence rows on demand; public DocumentType enum in platform
+   (`platform.DocumentNumbering` + `platform.DocumentType`; prefix of the new year derived from the previous one).
 - [ ] Import performance: measure 20 000 products; if too slow, batch inserts (JdbcClient) or an async import job.
 - [ ] audit_log rows for price changes, imports and other important changes (who, when, old -> new).
 - [ ] A settings view permission (e.g. platform.settings.view) so a Gérant can read company info.
+- [ ] Optimistic locking (version column) on price grid and draft documents: today the last save wins.
 
 ## 5. Non-code tasks
 
