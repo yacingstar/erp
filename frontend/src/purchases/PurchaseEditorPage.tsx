@@ -43,6 +43,7 @@ import {
   emptyHeader,
   fromDetail,
   isFromReceipts,
+  lastPurchasePrice,
   PURCHASE_HEADER_FIELDS,
   receptionFromOrder,
   toRequest,
@@ -466,7 +467,11 @@ function PurchaseEditor({ docType, id }: { docType: PurchaseDocType; id: number 
           {canScan && (
             <ScanField
               ref={scan}
-              onProduct={(result) => editor.setLines((prev) => addScanned(prev, result, null).lines)}
+              onProduct={async (result) => {
+                // default price of a NEW line: the last purchase price (this supplier first); +1 keeps the line's price
+                const price = await lastPurchasePrice(result.productId, result.packaging?.id ?? null, header.supplierId)
+                editor.setLines((prev) => addScanned(prev, result, price).lines)
+              }}
             />
           )}
           {fromReceipts && editable && lines.length === 0 && (

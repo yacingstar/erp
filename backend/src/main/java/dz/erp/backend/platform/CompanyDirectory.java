@@ -1,5 +1,6 @@
 package dz.erp.backend.platform;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,17 @@ public class CompanyDirectory {
 		return jdbc.sql("SELECT tax_regime FROM company WHERE id = ?")
 			.param(CompanyScope.current().companyId())
 			.query(String.class)
+			.single();
+	}
+
+	/**
+	 * The highest discount % (line or global) a user without sales.price_override may give on a sales document
+	 * (company.max_discount_pct, 0 = no discount without that permission).
+	 */
+	public BigDecimal currentMaxDiscountPct() {
+		return jdbc.sql("SELECT max_discount_pct FROM company WHERE id = ?")
+			.param(CompanyScope.current().companyId())
+			.query(BigDecimal.class)
 			.single();
 	}
 

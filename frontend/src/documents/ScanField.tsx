@@ -10,8 +10,11 @@ export interface ScanFieldHandle {
 }
 
 export interface ScanFieldProps {
-  /** a product was found (one result, or the one the user picked among several) */
-  onProduct: (result: ProductLookupResult) => void
+  /**
+   * a product was found (one result, or the one the user picked among several). May be async (e.g. it fetches a
+   * default price first): the next queued code waits for it, so lines are added in the order they were scanned.
+   */
+  onProduct: (result: ProductLookupResult) => void | Promise<void>
   disabled?: boolean
   /** lets the editor put the focus back here (after the last cell of the last line) */
   ref?: Ref<ScanFieldHandle>
@@ -53,7 +56,7 @@ export function ScanField({ onProduct, disabled, ref }: ScanFieldProps) {
         setProblem(t('documents.scan.notFound', { q }))
       } else if (results.length === 1 || results[0].matchedBy !== 'NAME') {
         // one result, or exact matches first (a code / barcode is unique): take the first
-        onProduct(results[0])
+        await onProduct(results[0])
       } else {
         setChoices(results)
       }
@@ -67,7 +70,7 @@ export function ScanField({ onProduct, disabled, ref }: ScanFieldProps) {
 
   function pick(result: ProductLookupResult) {
     setChoices(null)
-    onProduct(result)
+    void onProduct(result)
     input.current?.focus()
   }
 

@@ -152,7 +152,8 @@ public class PriceGridService {
 	public record Priced(BigDecimal priceHt, String source) {
 	}
 
-	static BigDecimal baseTimesQty(BigDecimal base, BigDecimal qty) {
+	/** Price of a packaging without its own price: base price x qty per package, 4 decimals (like the column). */
+	public static BigDecimal baseTimesQty(BigDecimal base, BigDecimal qty) {
 		return base.multiply(qty).setScale(PRICE_SCALE, RoundingMode.HALF_UP);
 	}
 

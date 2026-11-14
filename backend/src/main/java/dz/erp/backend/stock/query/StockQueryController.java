@@ -2,6 +2,7 @@ package dz.erp.backend.stock.query;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import jakarta.validation.constraints.DecimalMin;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
  * GET /api/stock/products/{productId}/card?depotId=&from=&to=&page=&size=  stock.view (unitCost: + masterdata.cost.view)
  * GET /api/stock/valuation?depotId=&page=&size=                            stock.view + masterdata.cost.view
  * GET /api/stock/fefo?productId=&depotId=&quantity=                        stock.view
+ * GET /api/stock/products/{productId}/lots?depotId=                        stock.view (lots with stock, FEFO order)
  * </pre>
  * Dates are yyyy-MM-dd (Algiers days, both included).
  */
@@ -82,6 +84,12 @@ class StockQueryController {
 	StockQueryDto.Fefo fefo(@RequestParam @Positive long productId, @RequestParam @Positive long depotId,
 			@RequestParam @DecimalMin(value = "0", inclusive = false) @Digits(integer = 15, fraction = 3) BigDecimal quantity) {
 		return queries.fefo(productId, depotId, quantity);
+	}
+
+	@GetMapping("/products/{productId}/lots")
+	@PreAuthorize(StockAccess.VIEW)
+	List<StockQueryDto.LotInDepot> lots(@PathVariable long productId, @RequestParam @Positive long depotId) {
+		return queries.lotsInDepot(productId, depotId);
 	}
 
 	private static Pageable paging(Integer page, Integer size) {

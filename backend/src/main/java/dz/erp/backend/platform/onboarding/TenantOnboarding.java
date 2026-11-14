@@ -86,8 +86,9 @@ class TenantOnboarding {
 		List<String> roles = new ArrayList<>();
 		long ownerRoleId = 0;
 		for (SystemRole role : SystemRole.values()) {
-			long roleId = insertReturningId("INSERT INTO role (tenant_id, name, is_system) VALUES (?, ?, TRUE) RETURNING id",
-					tenantId, role.displayName());
+			long roleId = insertReturningId("""
+					INSERT INTO role (tenant_id, name, is_system, system_code) VALUES (?, ?, TRUE, ?) RETURNING id
+					""", tenantId, role.displayName(), role.systemCode());
 			for (String code : role.permissions().stream().map(Permission::code).sorted().toList()) {
 				jdbc.sql("INSERT INTO role_permission (tenant_id, role_id, permission) VALUES (?, ?, ?)")
 					.params(tenantId, roleId, code)

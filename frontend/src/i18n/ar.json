@@ -133,7 +133,7 @@
     "RECEIPT_ALREADY_INVOICED": "هذا الاستلام موجود في فاتورة أخرى.",
     "RECEIPT_INVOICED": "هذا الاستلام في فاتورة: لا يمكن إلغاؤه.",
     "ORDER_HAS_RECEIPTS": "لهذه الطلبية استلامات مؤكدة: لا يمكن إلغاؤها.",
-    "NOT_CANCELLABLE": "الفاتورة أو الأفوار لا تُلغى: أنشئ أفواراً.",
+    "NOT_CANCELLABLE": "الفاتورة أو الإشعار الدائن لا يُلغى: أنشئ إشعاراً دائناً.",
     "SOURCE_NOT_VALIDATED": "يجب أن تكون الوثيقة الأصلية مؤكدة (وغير ملغاة).",
     "LANDED_COSTS_NOT_ALLOWED": "مصاريف الشراء ممكنة فقط على استلام أو فاتورة مباشرة.",
     "LOT_REQUIRED": "رقم الحصة إجباري لهذا المنتج.",
@@ -221,7 +221,7 @@
     "orders": "طلبيات الشراء",
     "receipts": "الاستلامات",
     "purchaseInvoices": "فواتير الموردين",
-    "purchaseCreditNotes": "أفاتير الموردين",
+    "purchaseCreditNotes": "الإشعارات الدائنة للموردين",
     "stockLevels": "المستويات",
     "stockCard": "بطاقة المادة",
     "valuation": "تقييم المخزون",
@@ -524,25 +524,25 @@
       "ORDER": "طلبيات الشراء",
       "RECEIPT": "الاستلامات",
       "INVOICE": "فواتير الموردين",
-      "CREDIT_NOTE": "أفاتير الموردين"
+      "CREDIT_NOTE": "الإشعارات الدائنة للموردين"
     },
     "short": {
       "ORDER": "الطلبيات",
       "RECEIPT": "الاستلامات",
       "INVOICE": "الفواتير",
-      "CREDIT_NOTE": "الأفاتير"
+      "CREDIT_NOTE": "الإشعارات الدائنة"
     },
     "new": {
       "ORDER": "طلبية جديدة",
       "RECEIPT": "استلام جديد",
       "INVOICE": "فاتورة جديدة",
-      "CREDIT_NOTE": "أفوار جديد"
+      "CREDIT_NOTE": "إشعار دائن جديد"
     },
     "one": {
       "ORDER": "طلبية",
       "RECEIPT": "استلام",
       "INVOICE": "فاتورة مورد",
-      "CREDIT_NOTE": "أفوار مورد"
+      "CREDIT_NOTE": "إشعار دائن للمورد"
     },
     "invoiceMode": {
       "label": "الفاتورة",
@@ -553,8 +553,8 @@
     },
     "creditKind": {
       "returnsGoods": "إرجاع البضاعة",
-      "financial": "أفوار مالي",
-      "chooseTitle": "نوع الأفوار"
+      "financial": "إشعار دائن مالي",
+      "chooseTitle": "نوع الإشعار الدائن"
     },
     "receptionStatus": {
       "NOT_RECEIVED": "غير مستلمة",
@@ -563,14 +563,14 @@
     },
     "fields": {
       "supplierInvoiceNumber": "رقم فاتورة المورد",
-      "supplierCreditNumber": "رقم أفوار المورد",
+      "supplierCreditNumber": "رقم الإشعار الدائن للمورد",
       "supplierInvoiceDate": "تاريخ وثيقة المورد",
       "paymentMethod": "طريقة الدفع",
       "stampDuty": "حق الطابع (الفاتورة)",
       "fromOrder": "الطلبية",
       "invoicedBy": "مفوترة في",
       "creditedInvoice": "الفاتورة المصححة",
-      "creditKind": "نوع الأفوار",
+      "creditKind": "نوع الإشعار الدائن",
       "receipts": "الاستلامات المفوترة"
     },
     "paymentMethods": {
@@ -589,7 +589,7 @@
     "receiptLinesAfterSave": "اختر الاستلامات ثم احفظ: ستظهر أسطرها هنا.",
     "nothingLeft": "لم يبق شيء للنقل.",
     "receive": "استلام",
-    "createCreditNote": "إنشاء أفوار",
+    "createCreditNote": "إنشاء إشعار دائن",
     "lines": {
       "ordered": "المطلوب",
       "received": "المستلم",

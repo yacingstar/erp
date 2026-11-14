@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import dz.erp.backend.masterdata.product.PriceGridService;
 import dz.erp.backend.masterdata.reference.ProductFamilyService;
 import dz.erp.backend.shared.persistence.Specs;
 import dz.erp.backend.shared.security.CompanyScope;
@@ -111,6 +112,42 @@ public class ProductCatalog {
 	public PackagingInfo requireActivePackaging(long productId, long packagingId, String field) {
 		return packaging(productId, packagingId).filter(PackagingInfo::active)
 			.orElseThrow(() -> Errors.invalidReference(field, packagingId));
+	}
+
+	/**
+	 * The sales price HT of a product for a price level, with the rules of the product lookup (report 13):
+	 * per packaging: the packaging's own price, else base price x qty per package (4 decimals); per base unit
+	 * ({@code packagingId} null): the base price. Empty when there is no price.
+	 */
+	public Optional<BigDecimal> levelPrice(long productId, Long packagingId, long priceLevelId) {
+		long companyId = CompanyScope.current().companyId();
+		Map<Long, BigDecimal> byPackaging = new java.util.HashMap<>();
+		BigDecimal[] base = new BigDecimal[1];
+		jdbc.sql("""
+				SELECT packaging_id, price_ht FROM product_price
+				 WHERE company_id = ? AND product_id = ? AND price_level_id = ?""")
+			.params(companyId, productId, priceLevelId)
+			.query(rs -> {
+				Long packaging = rs.getObject("packaging_id", Long.class);
+				if (packaging == null) {
+					base[0] = rs.getBigDecimal("price_ht");
+				}
+				else {
+					byPackaging.put(packaging, rs.getBigDecimal("price_ht"));
+				}
+			});
+		if (packagingId == null) {
+			return Optional.ofNullable(base[0]);
+		}
+		if (byPackaging.containsKey(packagingId)) {
+			return Optional.of(byPackaging.get(packagingId));
+		}
+		if (base[0] == null) {
+			return Optional.empty();
+		}
+		BigDecimal baseOne = base[0];
+		return packaging(productId, packagingId)
+			.map(p -> PriceGridService.baseTimesQty(baseOne, p.qtyPerPackage()));
 	}
 
 	/**

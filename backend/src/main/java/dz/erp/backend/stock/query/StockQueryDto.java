@@ -67,6 +67,13 @@ public final class StockQueryDto {
 			BigDecimal totalValue) {
 	}
 
+	// ---------- lots of a product in a depot ----------
+
+	/** @param expired expiry date before today (Algiers): FEFO never suggests it */
+	public record LotInDepot(long lotId, String lotNumber, LocalDate expiryDate, BigDecimal quantity,
+			boolean expired) {
+	}
+
 	// ---------- FEFO ----------
 
 	/** @param quantity what to take from this lot */

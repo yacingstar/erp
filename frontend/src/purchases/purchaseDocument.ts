@@ -4,6 +4,7 @@
  */
 import { newLineKey, validNumber } from '../documents/editorLines'
 import type { EditorLine } from '../documents/types'
+import { purchasesApi } from './api'
 import type { PaymentMethod, PurchaseDetail, PurchaseDocType, PurchaseLine, PurchaseLineRequest, PurchaseRequest } from './types'
 
 /** What the header form of a purchase document holds (names = the request's field names). */
@@ -103,6 +104,23 @@ export function isFromReceipts(docType: PurchaseDocType, header: Pick<PurchaseHe
 }
 
 /** The request of the draft (PUT = the whole draft). Empty texts are sent as null. */
+/**
+ * Default unit price of a new purchase line: the last purchase price of the product in that packaging (the
+ * supplier's own, else any supplier's), or none (null) when it was never bought or the call failed.
+ */
+export async function lastPurchasePrice(
+  productId: number,
+  packagingId: number | null,
+  supplierId: number | undefined,
+): Promise<number | null> {
+  try {
+    const last = await purchasesApi.lastPrice(productId, packagingId, supplierId)
+    return last.found && last.unitPriceHt !== undefined ? last.unitPriceHt : null
+  } catch {
+    return null
+  }
+}
+
 export function toRequest(docType: PurchaseDocType, header: PurchaseHeader, lines: readonly EditorLine[]): PurchaseRequest {
   const text = (value: string | null | undefined) => (value === undefined || value === null || value.trim() === '' ? null : value.trim())
   return {

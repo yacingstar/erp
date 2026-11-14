@@ -1,7 +1,11 @@
 package dz.erp.backend.platform.settings;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -13,7 +17,7 @@ import dz.erp.backend.shared.web.Inputs;
 
 /**
  * JSON shapes of /api/settings/company. The logo comes later. PUT = the whole object: {@code allowNegativeStock}
- * left out (or null) means false, like every other field left out.
+ * left out (or null) means false and {@code maxDiscountPct} left out means 0, like every other field left out.
  */
 public final class CompanySettingsDto {
 
@@ -28,7 +32,8 @@ public final class CompanySettingsDto {
 			@Size(max = FieldLimits.CODE) String nif, @Size(max = FieldLimits.CODE) String nis,
 			@Size(max = FieldLimits.CODE) String ai, @Size(max = FieldLimits.CODE) String rib,
 			@Size(max = FieldLimits.NAME) String bankName, @NotNull @Pattern(regexp = "NORMAL|IFU") String taxRegime,
-			Boolean allowNegativeStock) {
+			Boolean allowNegativeStock,
+			@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal maxDiscountPct) {
 
 		public Request {
 			legalName = Inputs.clean(legalName);
@@ -51,12 +56,13 @@ public final class CompanySettingsDto {
 
 	/**
 	 * @param allowNegativeStock false (default) = a stock move that would leave a level below 0 is refused
+	 * @param maxDiscountPct     highest line / global discount % without sales.price_override (0 = none)
 	 * @param currency           read-only (DZD in v1)
 	 */
 	public record Response(long id, String legalName, String tradeName, String legalForm, String address,
 			String wilaya, String commune, String phone, String email, String rc, String nif, String nis, String ai,
-			String rib, String bankName, String taxRegime, boolean allowNegativeStock, String currency,
-			Instant updatedAt) {
+			String rib, String bankName, String taxRegime, boolean allowNegativeStock, BigDecimal maxDiscountPct,
+			String currency, Instant updatedAt) {
 	}
 
 }

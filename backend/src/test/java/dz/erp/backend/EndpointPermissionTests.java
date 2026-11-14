@@ -17,7 +17,7 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * Every master-data, settings, stock and purchases endpoint is protected by
+ * Every master-data, settings, stock, purchases and sales endpoint is protected by
  * {@code @PreAuthorize("hasAuthority('<code>')")} (possibly several, joined by and / or), and every code used there
  * really exists in {@link Permission} (a typo would lock everybody out, silently).
  */
@@ -34,7 +34,7 @@ class EndpointPermissionTests extends IntegrationTestBase {
 		mappings.getHandlerMethods().forEach((info, method) -> {
 			String paths = info.getPatternValues().toString();
 			if (!paths.contains("/api/masterdata") && !paths.contains("/api/settings") && !paths.contains("/api/stock")
-					&& !paths.contains("/api/purchases")) {
+					&& !paths.contains("/api/purchases") && !paths.contains("/api/sales")) {
 				return;
 			}
 			PreAuthorize rule = preAuthorize(method);
@@ -50,7 +50,9 @@ class EndpointPermissionTests extends IntegrationTestBase {
 		});
 		assertThat(checked).as("endpoints checked").hasSizeGreaterThan(80);
 		assertThat(checked).anyMatch(p -> p.contains("/api/purchases/documents/{id}/validate"))
-			.anyMatch(p -> p.contains("/api/stock/transfers/{id}/cancel"));
+			.anyMatch(p -> p.contains("/api/stock/transfers/{id}/cancel"))
+			.anyMatch(p -> p.contains("/api/sales/documents/{id}/validate"))
+			.anyMatch(p -> p.contains("/api/sales/counter"));
 	}
 
 	private static PreAuthorize preAuthorize(HandlerMethod method) {

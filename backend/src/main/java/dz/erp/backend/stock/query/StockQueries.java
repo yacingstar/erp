@@ -33,9 +33,12 @@ import dz.erp.backend.stock.StockMoveSourceResolver.SourceDocument;
 import dz.erp.backend.stock.common.StockAccess;
 import dz.erp.backend.stock.query.StockQueryDto.CardMove;
 import dz.erp.backend.stock.query.StockQueryDto.DepotQuantity;
+import dz.erp.backend.stock.StockAvailability;
+import dz.erp.backend.stock.StockAvailability.FefoPlan;
 import dz.erp.backend.stock.query.StockQueryDto.Fefo;
 import dz.erp.backend.stock.query.StockQueryDto.FefoLot;
 import dz.erp.backend.stock.query.StockQueryDto.LevelItem;
+import dz.erp.backend.stock.query.StockQueryDto.LotInDepot;
 import dz.erp.backend.stock.query.StockQueryDto.LotQuantity;
 import dz.erp.backend.stock.query.StockQueryDto.Source;
 import dz.erp.backend.stock.query.StockQueryDto.StockCard;
@@ -68,8 +71,11 @@ public class StockQueries {
 
 	private final Map<MoveSource, StockMoveSourceResolver> resolvers;
 
+	private final StockAvailability availability;
+
 	StockQueries(JdbcClient jdbc, ProductCatalog catalog, CompanyDirectory companies, StockLots lots,
-			List<StockMoveSourceResolver> resolvers) {
+			List<StockMoveSourceResolver> resolvers, StockAvailability availability) {
+		this.availability = availability;
 		this.jdbc = jdbc;
 		this.catalog = catalog;
 		this.companies = companies;
@@ -362,36 +368,25 @@ public class StockQueries {
 			throw Errors.badRequest("LOT_NOT_TRACKED", "Ce produit n'est pas suivi par lot.",
 					Map.of("field", "productId", "productId", productId, "productCode", product.code()));
 		}
-		record LotStock(long lotId, String lotNumber, LocalDate expiry, BigDecimal quantity) {
-		}
-		List<LotStock> available = jdbc.sql("""
-				SELECT sl.lot_id, l.lot_number, l.expiry_date, sl.quantity
-				  FROM stock_level sl
-				  JOIN stock_lot l ON l.company_id = sl.company_id AND l.id = sl.lot_id
-				 WHERE sl.company_id = ? AND sl.depot_id = ? AND sl.product_id = ? AND sl.quantity > 0
-				 ORDER BY l.expiry_date NULLS LAST, l.lot_number, l.id""")
-			.params(CompanyScope.current().companyId(), depotId, productId)
-			.query((rs, i) -> new LotStock(rs.getLong("lot_id"), rs.getString("lot_number"),
-					rs.getObject("expiry_date", LocalDate.class), rs.getBigDecimal("quantity")))
-			.list();
-		LocalDate today = AlgeriaTime.today();
-		BigDecimal remaining = quantity;
-		BigDecimal expired = BigDecimal.ZERO;
-		List<FefoLot> suggestions = new ArrayList<>();
-		for (LotStock lot : available) {
-			if (lot.expiry() != null && lot.expiry().isBefore(today)) {
-				expired = expired.add(lot.quantity());
-				continue;
-			}
-			if (remaining.signum() <= 0) {
-				continue;
-			}
-			BigDecimal take = lot.quantity().min(remaining);
-			suggestions.add(new FefoLot(lot.lotId(), lot.lotNumber(), lot.expiry(), lot.quantity(), take));
-			remaining = remaining.subtract(take);
-		}
-		BigDecimal covered = quantity.subtract(remaining);
-		return new Fefo(productId, depotId, quantity, suggestions, covered, remaining, expired);
+		FefoPlan plan = availability.fefo(productId, depotId, quantity);
+		List<FefoLot> suggestions = plan.takes().stream()
+			.map(t -> new FefoLot(t.lotId(), t.lotNumber(), t.expiryDate(), t.available(), t.quantity()))
+			.toList();
+		return new Fefo(productId, depotId, quantity, suggestions, plan.covered(), plan.shortfall(),
+				plan.expiredQuantity());
+	}
+
+	/**
+	 * The lots of a product with stock (&gt; 0) in a depot, FEFO order (earliest expiry first, no expiry last),
+	 * expired ones included and flagged. Used by the lot choice of a transfer line. Like every stock view, it shows
+	 * any depot of the company (BLUEPRINT: stock views are not limited to the user's depots, documents are).
+	 */
+	public List<LotInDepot> lotsInDepot(long productId, long depotId) {
+		ProductInfo product = catalog.product(productId).orElseThrow(() -> Errors.invalidReference("productId", productId));
+		requireDepot(depotId, "depotId");
+		return availability.lotsInStock(product.id(), depotId).stream()
+			.map(l -> new LotInDepot(l.lotId(), l.lotNumber(), l.expiryDate(), l.quantity(), l.expired()))
+			.toList();
 	}
 
 	// ---------- helpers ----------
