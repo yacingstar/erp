@@ -116,6 +116,13 @@ describe('server errors → header field / line row / alert', () => {
     }
     await changeLanguage('fr')
   })
+
+  it('Arabic: a credit note (avoir) is "إشعار دائن" everywhere, never the transliteration أفوار', () => {
+    const arabic = JSON.stringify(i18n.getResourceBundle('ar', 'translation'))
+    expect(arabic).not.toMatch(/أفوار|أفاتير|أفواراً/)
+    expect(i18n.getFixedT('ar')('purchases.one.CREDIT_NOTE')).toBe('إشعار دائن للمورد')
+    expect(i18n.getFixedT('ar')('purchases.createCreditNote')).toBe('إنشاء إشعار دائن')
+  })
 })
 
 describe('documents made from another one', () => {

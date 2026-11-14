@@ -8,6 +8,16 @@ export interface LotQuantity {
   quantity: number
 }
 
+/** GET /stock/products/{id}/lots?depotId=: a lot with stock (> 0) in the depot, FEFO order. */
+export interface LotInDepot {
+  lotId: number
+  lotNumber: string
+  expiryDate: string | null
+  quantity: number
+  /** expiry date before today: FEFO never suggests it */
+  expired: boolean
+}
+
 export interface LevelItem {
   depotId: number
   depotCode: string

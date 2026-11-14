@@ -92,6 +92,7 @@ Confirmed project reference. Change it only by explicit decision.
 | Login | Phone OR email (unique system-wide) + password |
 | Roles | Ready-made roles per new tenant + owner can create custom roles; permission codes fixed in Java |
 | Access | `user_access` = user + company + depot (NULL = all depots) + role; `is_owner` sees everything |
+| System roles | `role.system_code` (V13) = stable code of the ready-made roles: `OWNER`, `MANAGER`, `CASHIER`, `STOREKEEPER`, `SALES` (NULL for custom roles, unique per tenant). A migration that grants a new permission to system roles selects them by this code, never by the role name |
 | Numbering | Gapless, per company + doc type + year; optional per-depot series with prefix (confirm with accountant) |
 | Isolation | RLS on every table via `SET LOCAL app.tenant_id`; app connects with a non-superuser role; login lookup via SECURITY DEFINER function |
 
@@ -146,6 +147,20 @@ stamp duty from brackets: base = total HT + TVA; the bracket with from <= base <
   duty = max(round(base x rate %, 2), bracket minimum); 0 if no bracket matches or the base is 0
 purchases: no TVA exemption (the supplier's TVA is on its bill); stamp duty = the amount typed from the bill
 ```
+
+**Sales rules** (decided with the sales step, prompt 17; implemented in `sales.document`):
+
+| Topic | Rule |
+|---|---|
+| Default price | A line without unit price takes the customer's price level price (lookup rules: packaging price, else base price x qty per package, else none → `PRICE_NOT_DEFINED`), or the source line's price (proforma → BL / invoice, invoice → credit note) |
+| Price control | Without `sales.price_override`: unit price = level price (`PRICE_CHANGE_NOT_ALLOWED`), each line discount and the global discount <= `company.max_discount_pct` (`DISCOUNT_EXCEEDS_MAX`). With it: free. Checked at save (saving user) and again at validation (validating user). Credit notes are not price-controlled; returned lines keep the invoiced price unless the user has `sales.price_override` |
+| Below cost | At validation of a BL or direct invoice, per line: net HT per base unit (line total - its share of the global discount, / qty_base) < current CMUP. With `masterdata.cost.view`: `BELOW_COST_CONFIRMATION_REQUIRED` (lines, price, cost, margin) unless `acceptBelowCost`; without: `BELOW_COST_NOT_ALLOWED` (products only, never the cost). CMUP 0 (never received) = not checked |
+| Credit limit | At validation of a BL or an invoice: exposure = customer balance (Group 6 formula) + validated BLs not on a validated invoice (TTC) + this document's TTC; refused (`CREDIT_LIMIT_EXCEEDED`) when the customer has a limit and exposure > limit, unless `sales.credit_override`. An invoice's own BLs are not counted twice. COMPTOIR is never limited |
+| Lots | A BL / direct invoice line of a tracked product without lot gets its lots FEFO at validation (expired lots never), split into one line per lot if needed; not enough non-expired stock → `INSUFFICIENT_STOCK` |
+| Invoice from BLs | Lines copied with their lot and cost; global discount = the BLs' one (if they differ, the user must give it) |
+| Stamp duty brackets | The active brackets with the latest `valid_from` on or before the document date; none → duty 0 and the document says `stampDutyNoBracket` |
+| Credit note return | Goods come back with `SALE_RETURN_IN` at the unit cost of the original sale line (to be confirmed by the accountant) |
+| Counter sale | One request creates AND validates a direct invoice (`sales.counter` only): COMPTOIR and CASH by default, same price / below-cost / stock rules |
 
 ### Group 4 — Purchases (`backend/src/main/resources/db/migration/V6__purchases.sql`)
 
@@ -203,6 +218,7 @@ returned quantity per invoice line <= invoiced quantity - earlier validated retu
 | Opening stock | An `inventory_count` of kind `INITIAL`; its lines create `INITIAL_IN` moves at their `unit_cost` |
 | Lots | `stock_lot` (lot number + expiry date) per product; FEFO suggestion (first expired, first out) by the application. A lot always belongs to the line's product (composite FK) |
 | Reservation | No stock reservation in v1 |
+| Depot access | Stock VIEWS (levels, stock card, valuation, FEFO, lots of a depot) show every depot of the company on purpose (a salesperson checks the stock elsewhere). DOCUMENTS (purchases, transfers, counts, sales) are restricted to the user's depots (`user_access`): another depot's document is "not found", using another depot is refused |
 
 **CMUP rule** (weighted average cost, per company, stored in `product.cost_price`, updated by the stock module on each IN move; to be confirmed by the accountant):
 
@@ -284,6 +300,9 @@ treasury balance = sum of the account's treasury movements
 - [ ] Optimistic locking (version column) on price grid and draft documents: today the last save wins.
 - [ ] Close the remaining quantity of a partly received order.
 - [ ] Cost adjustment when the supplier invoice price differs from the reception.
+- [ ] Minimum stock per depot (today per product).
+- [ ] Refresh a user's depot list and permissions without a new login (user management).
+- [ ] Counter sale records its payment and cash movement in the open cash session (phase F).
 
 ## Accountant checklist
 
@@ -312,6 +331,8 @@ Tick a line when the accountant has answered, and change the rule above if neede
   chaque entrée ? »
 - [ ] **CMUP when a reception is cancelled** (Group 5): « Quand une réception est annulée, faut-il recalculer le CMUP
   en retirant cette entrée, ou garder le CMUP actuel ? »
+- [ ] **Customer return at the original cost** (Group 3): « Une marchandise retournée par un client (avoir) rentre-t-elle
+  en stock à son coût de sortie d'origine (le CMUP du jour de la vente) ? »
 - [ ] **Invoice numbering per depot** (Group 1): « La numérotation des factures peut-elle avoir une série par dépôt
   (préfixe), ou doit-elle être unique pour toute la société ? »
 

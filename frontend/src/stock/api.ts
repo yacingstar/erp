@@ -10,6 +10,7 @@ import type {
   CountListItem,
   CountRequest,
   LevelItem,
+  LotInDepot,
   StockCard,
   TransferDetail,
   TransferListItem,
@@ -37,6 +38,9 @@ export const stockApi = {
   card: (productId: number, query: string, signal?: AbortSignal) =>
     api.get<StockCard>(`/stock/products/${productId}/card?${query}`, { signal }),
   valuation: (query: string, signal?: AbortSignal) => api.get<Valuation>(`/stock/valuation?${query}`, { signal }),
+  /** the lots of a product with stock in a depot, FEFO order (earliest expiry first), expired ones flagged */
+  lots: (productId: number, depotId: number, signal?: AbortSignal) =>
+    api.get<LotInDepot[]>(`/stock/products/${productId}/lots?depotId=${depotId}`, { signal }),
 
   transfers: {
     list: (query: string, signal?: AbortSignal) => api.get<Page<TransferListItem>>(`/stock/transfers?${query}`, { signal }),

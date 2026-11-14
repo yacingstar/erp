@@ -11,6 +11,25 @@ export type ReceptionStatus = 'NOT_RECEIVED' | 'PARTIALLY_RECEIVED' | 'FULLY_REC
 export type PaymentMethod = 'CASH' | 'CHEQUE' | 'TRANSFER' | 'CARD' | 'TERM'
 export type AllocationMethod = 'VALUE' | 'QUANTITY'
 
+/** GET /purchases/last-price: the price of the latest validated reception / invoice line (report 17). */
+export interface LastPurchasePrice {
+  /** false = never bought in this packaging: the other fields are absent */
+  found: boolean
+  productId: number
+  packagingId?: number
+  /** per packaging (or base unit), before discounts */
+  unitPriceHt?: number
+  discountPct?: number
+  supplierId?: number
+  supplierName?: string
+  /** true = from the supplier asked for; false = another supplier (fallback) */
+  sameSupplier: boolean
+  documentId?: number
+  docType?: PurchaseDocType
+  number?: string
+  docDate?: string
+}
+
 export interface PurchaseListItem {
   id: number
   docType: PurchaseDocType

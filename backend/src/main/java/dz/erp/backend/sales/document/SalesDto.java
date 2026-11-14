@@ -1,0 +1,186 @@
+package dz.erp.backend.sales.document;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import dz.erp.backend.shared.web.FieldLimits;
+import dz.erp.backend.shared.web.Inputs;
+
+/** JSON shapes of /api/sales. Costs (unitCost, margins) are null, so absent, without masterdata.cost.view. */
+public final class SalesDto {
+
+	static final int MAX_LINES = 500;
+
+	static final String PAYMENT_METHODS = "CASH|CHEQUE|TRANSFER|CARD|TERM";
+
+	private SalesDto() {
+	}
+
+	/**
+	 * Create / update a DRAFT (PUT = the whole draft, lines included).
+	 *
+	 * @param docType          PROFORMA, DELIVERY, INVOICE, CREDIT_NOTE (can't change after creation)
+	 * @param docDate          null = today (Algiers)
+	 * @param dueDate          null = docDate + the customer's payment terms
+	 * @param paymentMethod    INVOICE: required to validate; CASH = stamp duty
+	 * @param sourceDocumentId DELIVERY / INVOICE: the validated proforma it comes from (optional); CREDIT_NOTE: the
+	 *                         validated invoice it corrects (required)
+	 * @param deliveryIds      INVOICE: the validated deliveries it bills; empty = direct invoice (moves stock)
+	 * @param returnsGoods     CREDIT_NOTE: true = goods come back (stock in), false = financial only
+	 * @param lines            not allowed for an invoice from deliveries (copied from them)
+	 */
+	public record Request(@NotNull @Pattern(regexp = "PROFORMA|DELIVERY|INVOICE|CREDIT_NOTE") String docType,
+			@NotNull @Positive Long customerId, @NotNull @Positive Long depotId, LocalDate docDate,
+			LocalDate dueDate,
+			@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal globalDiscountPct,
+			@Pattern(regexp = PAYMENT_METHODS) String paymentMethod, @Positive Long sourceDocumentId,
+			@Size(max = 100) List<@NotNull @Positive Long> deliveryIds, Boolean returnsGoods,
+			@Size(max = FieldLimits.NOTES) String notes,
+			@NotNull @Size(max = MAX_LINES) List<@Valid @NotNull LineRequest> lines) {
+
+		public Request {
+			notes = Inputs.clean(notes);
+			deliveryIds = deliveryIds == null ? List.of() : deliveryIds.stream().distinct().toList();
+		}
+
+	}
+
+	/**
+	 * @param productId    required, except on a line copied from a source line (then taken from it)
+	 * @param packagingId  null = base unit
+	 * @param lotId        an existing lot (documents that move stock); empty for a tracked product = chosen FEFO at
+	 *                     validation (the line may then be split over several lots)
+	 * @param quantity     in the packaging (or base unit)
+	 * @param unitPriceHt  null = the customer's price level price (or the source line's price)
+	 * @param discountPct  null = 0 (or the source line's)
+	 * @param sourceLineId a line of the source document: proforma line, or invoice line of a credit note
+	 */
+	public record LineRequest(@Positive Long productId, @Positive Long packagingId, @Positive Long lotId,
+			@NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 15, fraction = 3) BigDecimal quantity,
+			@DecimalMin("0") @Digits(integer = 14, fraction = 4) BigDecimal unitPriceHt,
+			@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal discountPct,
+			@Positive Long sourceLineId) {
+	}
+
+	/** @param acceptBelowCost the user saw BELOW_COST_CONFIRMATION_REQUIRED and confirms (needs masterdata.cost.view) */
+	public record ValidateRequest(Boolean acceptBelowCost) {
+
+		boolean accepts() {
+			return Boolean.TRUE.equals(acceptBelowCost);
+		}
+
+	}
+
+	public record CancelRequest(@NotBlank @Size(max = FieldLimits.TEXT) String reason) {
+
+		public CancelRequest {
+			reason = Inputs.clean(reason);
+		}
+
+	}
+
+	/** Proforma → a new DELIVERY or direct INVOICE draft with the proforma's lines. */
+	public record ConvertRequest(@NotNull @Pattern(regexp = "DELIVERY|INVOICE") String targetType,
+			@Positive Long depotId, LocalDate docDate) {
+	}
+
+	/**
+	 * A counter sale: a direct invoice created AND validated in one step.
+	 *
+	 * @param customerId    null = the COMPTOIR customer
+	 * @param paymentMethod null = CASH
+	 */
+	public record CounterRequest(@Positive Long customerId, @NotNull @Positive Long depotId,
+			@Pattern(regexp = PAYMENT_METHODS) String paymentMethod,
+			@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal globalDiscountPct,
+			@Size(max = FieldLimits.NOTES) String notes, Boolean acceptBelowCost,
+			@NotNull @Size(min = 1, max = MAX_LINES) List<@Valid @NotNull LineRequest> lines) {
+
+		public CounterRequest {
+			notes = Inputs.clean(notes);
+		}
+
+	}
+
+	// ---------- answers ----------
+
+	public record ListItem(long id, String docType, String status, String number, LocalDate docDate,
+			LocalDate dueDate, long customerId, String customerName, long depotId, boolean movesStock,
+			boolean counterSale, String paymentMethod, BigDecimal totalHt, BigDecimal totalTtc, Instant createdAt) {
+	}
+
+	/**
+	 * @param stampDutyNoBracket INVOICE paid CASH only: true = no stamp duty bracket applies to this amount at the
+	 *                           document date (stamp duty 0); the screen warns. Absent otherwise.
+	 * @param invoicedBy         DELIVERY: the invoice that bills it (even a draft one)
+	 * @param derived            documents made from this one (proforma → deliveries / invoices, invoice → credit notes)
+	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record Detail(long id, String docType, String status, String number, LocalDate docDate, LocalDate dueDate,
+			String currency, long depotId, String depotCode, Customer customer, long priceLevelId, boolean movesStock,
+			boolean counterSale, String paymentMethod, Totals totals, List<TaxLine> taxes, Boolean stampDutyNoBracket,
+			List<Line> lines, Long sourceDocumentId, String sourceDocumentType, String sourceDocumentNumber,
+			List<DocumentRef> deliveries, DocumentRef invoicedBy, List<DocumentRef> derived, String notes,
+			Instant validatedAt, Long validatedBy, Instant cancelledAt, Long cancelledBy, String cancelReason,
+			Instant createdAt, Instant updatedAt) {
+	}
+
+	/** The customer as copied on the document (snapshot). */
+	public record Customer(long id, String name, String address, String wilaya, String rc, String nif, String nis,
+			String ai, String taxRegime, boolean tvaExempt) {
+	}
+
+	public record Totals(BigDecimal globalDiscountPct, BigDecimal subtotalHt, BigDecimal globalDiscountAmount,
+			BigDecimal totalHt, BigDecimal totalTva, BigDecimal stampDuty, BigDecimal totalTtc) {
+	}
+
+	public record TaxLine(BigDecimal ratePct, BigDecimal baseHt, BigDecimal tva) {
+	}
+
+	/**
+	 * @param unitCost        per base unit (CMUP the goods left with, or came back at); only with masterdata.cost.view
+	 * @param returnedQtyBase INVOICE lines: brought back by validated credit notes
+	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record Line(long id, int lineNo, long productId, String productCode, String description, Long packagingId,
+			String packagingName, Long lotId, String lotNumber, LocalDate expiryDate, BigDecimal quantity,
+			BigDecimal qtyBase, String baseUnitCode, BigDecimal unitPriceHt, BigDecimal discountPct, long taxRateId,
+			BigDecimal taxRatePct, BigDecimal lineTotalHt, BigDecimal unitCost, Long sourceLineId,
+			BigDecimal returnedQtyBase) {
+	}
+
+	public record DocumentRef(long id, String docType, String status, String number) {
+	}
+
+	/**
+	 * Margin of a document (masterdata.cost.view). {@code estimated} = some line has no cost yet (draft, proforma):
+	 * the product's current CMUP is used for it.
+	 */
+	public record Margin(long documentId, String docType, String number, List<MarginLine> lines,
+			BigDecimal netHt, BigDecimal cost, BigDecimal margin, BigDecimal marginPct, boolean estimated) {
+	}
+
+	/**
+	 * @param netHt    line total HT minus its share of the global discount
+	 * @param unitCost per base unit
+	 * @param cost     round(qty_base x unit cost, 2)
+	 * @param marginPct margin / net HT x 100 (null when net HT is 0)
+	 */
+	public record MarginLine(int lineNo, long productId, String productCode, BigDecimal qtyBase, BigDecimal netHt,
+			BigDecimal unitCost, BigDecimal cost, BigDecimal margin, BigDecimal marginPct) {
+	}
+
+}

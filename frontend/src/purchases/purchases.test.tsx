@@ -171,6 +171,32 @@ describe('document editor: scan, keyboard, live totals', () => {
     expect(await screen.findByText('Aucun produit trouvé pour « INCONNU ».')).toBeTruthy()
   })
 
+  it('a new line gets the last purchase price of the product in that packaging (GET /purchases/last-price)', async () => {
+    const calls = backend({}, (_m, url) => {
+      if (url === '/api/purchases/last-price?productId=1') {
+        return [200, { found: true, productId: 1, unitPriceHt: 95.5, supplierId: 9, sameSupplier: false }]
+      }
+      if (url === '/api/purchases/last-price?productId=1&packagingId=20') return [200, { found: false, productId: 1, sameSupplier: false }]
+      return undefined
+    })
+    await open('/app/purchases/receipts/new')
+    await scan('RIZ5')
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Prix unitaire HT ligne 1').value).toMatch(/^95[,.]5/))
+    // +1 on the same line keeps its price, no new call
+    await scan('RIZ5')
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Quantité ligne 1').value).toBe('2'))
+    // the carton was never bought: no default price (never the sales price of the lookup)
+    await scan('613000')
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    expect(screen.getByLabelText<HTMLInputElement>('Prix unitaire HT ligne 2').value).toBe('')
+    expect(calls.filter((c) => c.url.startsWith('/api/purchases/last-price')).map((c) => c.url)).toEqual([
+      '/api/purchases/last-price?productId=1',
+      '/api/purchases/last-price?productId=1',
+      '/api/purchases/last-price?productId=1&packagingId=20',
+    ])
+  })
+
   it('Enter moves to the next input of the line, then the next line; after the last one back to the scan field', async () => {
     backend({})
     await open('/app/purchases/receipts/new')

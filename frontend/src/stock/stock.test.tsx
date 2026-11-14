@@ -92,6 +92,41 @@ describe('Stock > Transferts', () => {
   })
 })
 
+describe('Stock > Transferts: lots of the source depot', () => {
+  it('the lot list comes from GET /stock/products/{id}/lots (FEFO order), expired lots are marked', async () => {
+    const calls = fakeBackend((_m, url) => {
+      if (url === '/api/masterdata/products/2') {
+        return [200, { id: 2, code: 'LAIT', nameFr: 'Lait', baseUnitCode: 'PCS', trackLots: true, trackExpiry: true, packagings: [] }]
+      }
+      if (url.startsWith('/api/masterdata/products/lookup')) {
+        return [200, [{ productId: 2, code: 'LAIT', nameFr: 'Lait', taxRate: 19, matchedBy: 'CODE', packaging: null }]]
+      }
+      if (url === '/api/stock/products/2/lots?depotId=7') {
+        return [
+          200,
+          [
+            { lotId: 31, lotNumber: 'OLD', expiryDate: '2025-01-01', quantity: 4, expired: true },
+            { lotId: 30, lotNumber: 'L1', expiryDate: '2027-01-31', quantity: 5, expired: false },
+          ],
+        ]
+      }
+      return [200, []]
+    })
+    await renderRoutes({ '/app/stock/transfers/:id': <TransferEditorPage /> }, '/app/stock/transfers/new', { permissions: STOCK })
+    const input = await screen.findByLabelText('Scanner / code')
+    fireEvent.change(input, { target: { value: 'LAIT' } })
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 })
+    fireEvent.keyUp(input, { key: 'Enter', keyCode: 13 })
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/stock/products/2/lots?depotId=7')).toBe(true))
+    expect(calls.some((c) => c.url.startsWith('/api/stock/levels'))).toBe(false)
+
+    fireEvent.mouseDown(await screen.findByLabelText('Lot / péremption ligne 1'))
+    expect(await screen.findByText(/^OLD · 01\/01\/2025 \(4\) · périmé$/)).toBeTruthy()
+    expect(screen.getByText(/^L1 · 31\/01\/2027 \(5\)$/)).toBeTruthy()
+  })
+})
+
 describe('Stock > Inventaires', () => {
   it('a validated COUNT shows expected and difference per line, read only', async () => {
     const count: CountDetail = {

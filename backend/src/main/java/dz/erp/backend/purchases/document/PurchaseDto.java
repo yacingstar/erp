@@ -153,4 +153,17 @@ public final class PurchaseDto {
 	public record DocumentRef(long id, String docType, String status, String number) {
 	}
 
+	/**
+	 * The last purchase price of a product (in a packaging, or the base unit) - see PurchaseLastPrices.
+	 *
+	 * @param found         false = never bought in this packaging: every other field is absent
+	 * @param unitPriceHt   the price of that line, per packaging (or base unit), before discounts
+	 * @param sameSupplier  true when it comes from the supplier asked for, false = another supplier (fallback)
+	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record LastPrice(boolean found, long productId, Long packagingId, java.math.BigDecimal unitPriceHt,
+			java.math.BigDecimal discountPct, Long supplierId, String supplierName, boolean sameSupplier,
+			Long documentId, String docType, String number, LocalDate docDate) {
+	}
+
 }

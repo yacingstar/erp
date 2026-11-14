@@ -24,7 +24,7 @@ import { useDocumentEditor } from '../documents/useDocumentEditor'
 import { formatDate } from '../format/date'
 import { formatQuantity } from '../format/number'
 import { errorMessage } from '../i18n/errorMessage'
-import { queryOf, stockApi, STOCK_KEY, TRANSFER_DETAIL_KEY } from './api'
+import { stockApi, STOCK_KEY, TRANSFER_DETAIL_KEY } from './api'
 import type { TransferDetail, TransferRequest } from './types'
 
 interface TransferHeader {
@@ -84,25 +84,29 @@ function toRequest(header: TransferHeader, lines: readonly EditorLine[]): Transf
   }
 }
 
-/** The lots with stock of these products in one depot (from the levels list), by product id. */
-function useLotsAt(depotId: number | undefined, products: readonly { id: number; code: string }[]) {
+/**
+ * The lots with stock of these products in one depot, by product id: one request per tracked product to
+ * GET /stock/products/{id}/lots (FEFO order, earliest expiry first). An expired lot stays choosable (e.g. to move it
+ * to a returns depot) but is marked.
+ */
+function useLotsAt(depotId: number | undefined, productIds: readonly number[], expiredLabel: string) {
   const results = useQueries({
-    queries: products.map((product) => ({
-      queryKey: [...STOCK_KEY, 'lots-at', depotId, product.id],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        stockApi.levels(queryOf({ depotId, q: product.code, page: 0, size: 50 }), signal),
+    queries: productIds.map((productId) => ({
+      queryKey: [...STOCK_KEY, 'lots-of', depotId, productId],
+      queryFn: ({ signal }: { signal: AbortSignal }) => stockApi.lots(productId, depotId as number, signal),
       enabled: depotId !== undefined,
       staleTime: 15_000,
     })),
   })
   const map = new Map<number, { value: number; label: string }[]>()
-  products.forEach((product, i) => {
-    const item = results[i].data?.items.find((level) => level.productId === product.id)
+  productIds.forEach((productId, i) => {
     map.set(
-      product.id,
-      (item?.lots ?? []).map((lot) => ({
+      productId,
+      (results[i].data ?? []).map((lot) => ({
         value: lot.lotId,
-        label: `${lot.lotNumber}${lot.expiryDate ? ` · ${formatDate(lot.expiryDate)}` : ''} (${formatQuantity(lot.quantity)})`,
+        label:
+          `${lot.lotNumber}${lot.expiryDate ? ` · ${formatDate(lot.expiryDate)}` : ''} (${formatQuantity(lot.quantity)})` +
+          (lot.expired ? ` · ${expiredLabel}` : ''),
       })),
     )
   })
@@ -134,10 +138,8 @@ function TransferEditor({ id }: { id: number | null }) {
   })
   const { detail, header, lines } = editor
   const products = useProductInfos(lines.map((line) => line.productId))
-  const tracked = [...new Map(lines.map((l) => [l.productId, l])).values()]
-    .filter((l) => needsLot(products.get(l.productId)))
-    .map((l) => ({ id: l.productId, code: l.productCode }))
-  const lotsAt = useLotsAt(header.fromDepotId, tracked)
+  const tracked = [...new Set(lines.map((l) => l.productId))].filter((productId) => needsLot(products.get(productId)))
+  const lotsAt = useLotsAt(header.fromDepotId, tracked, t('stock.levels.expired'))
 
   const status = detail?.status ?? null
   const draft = status === null || status === 'DRAFT'

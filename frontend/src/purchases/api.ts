@@ -4,7 +4,15 @@
  */
 import { api } from '../api/client'
 import type { Page } from '../crud/listQuery'
-import type { LandedCost, LandedCostRequest, PurchaseDetail, PurchaseDocType, PurchaseListItem, PurchaseRequest } from './types'
+import type {
+  LandedCost,
+  LandedCostRequest,
+  LastPurchasePrice,
+  PurchaseDetail,
+  PurchaseDocType,
+  PurchaseListItem,
+  PurchaseRequest,
+} from './types'
 
 const BASE = '/purchases/documents'
 
@@ -28,6 +36,13 @@ export const purchasesApi = {
   /** validated receptions of the supplier on no invoice yet */
   receiptsNotInvoiced: (supplierId: number, signal?: AbortSignal) =>
     api.get<PurchaseListItem[]>(`/purchases/receipts/not-invoiced?supplierId=${supplierId}`, { signal }),
+  /** last purchase price of a product (in a packaging): this supplier's first, else any supplier's */
+  lastPrice: (productId: number, packagingId: number | null, supplierId: number | undefined, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ productId: String(productId) })
+    if (packagingId !== null) params.set('packagingId', String(packagingId))
+    if (supplierId !== undefined) params.set('supplierId', String(supplierId))
+    return api.get<LastPurchasePrice>(`/purchases/last-price?${params.toString()}`, { signal })
+  },
   /** validated invoices of a supplier (source of a credit note) */
   validatedInvoices: (supplierId: number, signal?: AbortSignal) =>
     api.get<Page<PurchaseListItem>>(`${BASE}?docType=INVOICE&status=VALIDATED&supplierId=${supplierId}&page=0&size=200`, {

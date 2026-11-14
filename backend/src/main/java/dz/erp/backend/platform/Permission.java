@@ -36,6 +36,8 @@ public enum Permission {
 	SALES_CREDIT_NOTE(PermissionGroup.SALES, "sales.credit_note", "Créer et valider les avoirs et retours clients"),
 	SALES_PRICE_OVERRIDE(PermissionGroup.SALES, "sales.price_override",
 			"Changer le prix ou la remise sur une ligne de vente"),
+	SALES_CREDIT_OVERRIDE(PermissionGroup.SALES, "sales.credit_override",
+			"Valider une vente qui dépasse le plafond de crédit du client"),
 	COUNTER_SALE(PermissionGroup.SALES, "sales.counter", "Vente comptoir (créer, valider et encaisser)"),
 
 	// ---------- purchases ----------

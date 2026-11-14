@@ -1,5 +1,7 @@
 package dz.erp.backend.platform.settings;
 
+import java.math.BigDecimal;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -78,6 +80,10 @@ public class Company extends AuditedEntity {
 	@Column(name = "allow_negative_stock", nullable = false)
 	private boolean allowNegativeStock;
 
+	/** Highest discount % a user without sales.price_override may give on a sales line or document (0..100). */
+	@Column(name = "max_discount_pct", nullable = false, precision = 5, scale = 2)
+	private BigDecimal maxDiscountPct = BigDecimal.ZERO;
+
 	/** CHAR(3): DZD in v1, not editable here. */
 	@JdbcTypeCode(SqlTypes.CHAR)
 	@Column(name = "currency", length = 3, insertable = false, updatable = false)
@@ -106,11 +112,13 @@ public class Company extends AuditedEntity {
 		this.bankName = r.bankName();
 		this.taxRegime = r.taxRegime();
 		this.allowNegativeStock = Boolean.TRUE.equals(r.allowNegativeStock());
+		this.maxDiscountPct = r.maxDiscountPct() == null ? BigDecimal.ZERO : r.maxDiscountPct();
 	}
 
 	CompanySettingsDto.Response toResponse() {
 		return new CompanySettingsDto.Response(id, legalName, tradeName, legalForm, address, wilaya, commune, phone,
-				email, rc, nif, nis, ai, rib, bankName, taxRegime, allowNegativeStock, currency, getUpdatedAt());
+				email, rc, nif, nis, ai, rib, bankName, taxRegime, allowNegativeStock, maxDiscountPct, currency,
+				getUpdatedAt());
 	}
 
 	public Long getId() {

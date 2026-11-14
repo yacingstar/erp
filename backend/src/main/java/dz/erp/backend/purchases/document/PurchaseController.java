@@ -41,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
  * PUT    /api/purchases/documents/{id}/landed-costs/{costId}         purchases.create
  * DELETE /api/purchases/documents/{id}/landed-costs/{costId}         purchases.create
  * GET    /api/purchases/receipts/not-invoiced?supplierId=            purchases.view
+ * GET    /api/purchases/last-price?productId=&packagingId=&supplierId=  purchases.view
  * </pre>
  * Sort: docDate (default, newest first), number, totalTtc, createdAt. unitCost only with masterdata.cost.view.
  */
@@ -54,7 +55,11 @@ class PurchaseController {
 
 	private final PurchaseValidationService validation;
 
-	PurchaseController(PurchaseReadService read, PurchaseDraftService drafts, PurchaseValidationService validation) {
+	private final PurchaseLastPrices lastPrices;
+
+	PurchaseController(PurchaseReadService read, PurchaseDraftService drafts, PurchaseValidationService validation,
+			PurchaseLastPrices lastPrices) {
+		this.lastPrices = lastPrices;
 		this.read = read;
 		this.drafts = drafts;
 		this.validation = validation;
@@ -147,6 +152,16 @@ class PurchaseController {
 	@PreAuthorize(PurchaseAccess.VIEW)
 	List<PurchaseDto.ListItem> receiptsNotInvoiced(@RequestParam @Positive long supplierId) {
 		return read.receiptsNotInvoiced(supplierId);
+	}
+
+	// ---------- last purchase price (default price of a new line) ----------
+
+	@GetMapping("/last-price")
+	@PreAuthorize(PurchaseAccess.VIEW)
+	PurchaseDto.LastPrice lastPrice(@RequestParam @Positive long productId,
+			@RequestParam(required = false) @Positive Long packagingId,
+			@RequestParam(required = false) @Positive Long supplierId) {
+		return lastPrices.lastPrice(productId, packagingId, supplierId);
 	}
 
 }

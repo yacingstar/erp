@@ -77,4 +77,12 @@ public class StampDutyBracket extends ArchivableEntity {
 		return amountTo;
 	}
 
+	BigDecimal getRatePct() {
+		return ratePct;
+	}
+
+	BigDecimal getMinAmount() {
+		return minAmount;
+	}
+
 }
