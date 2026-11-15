@@ -107,6 +107,29 @@ public abstract class DocumentTestBase extends IntegrationTestBase {
 		return validated(s.owner(), doc("RECEIPT", s, List.of(lines)));
 	}
 
+	// ---------- treasury (report 20) ----------
+
+	/** The "CAISSE" cash box of the depot PRIN (created for every company by the onboarding CLI). */
+	protected long cashBox(Shop s) {
+		return idOf("treasury_account", s.companyId(), "code", "CAISSE");
+	}
+
+	/** Opens a cash session on the CAISSE (a counter sale paid in cash needs one). Returns the session id. */
+	protected long openCashSession(Shop s, String openingAmount) {
+		Res res = s.owner().post("/api/treasury/cash-sessions", body("accountId", cashBox(s), "openingAmount",
+				new BigDecimal(openingAmount)));
+		assertThat(res.status()).as("open cash session: %s", res.body()).isEqualTo(201);
+		return res.id();
+	}
+
+	/** A BANK account (CARD / TRANSFER payments, cheque deposits). */
+	protected long bankAccount(Shop s, String code) {
+		Res res = s.owner().post("/api/treasury/accounts", body("code", code, "name", "Banque " + code, "kind", "BANK",
+				"bankName", "BNA", "accountNumber", "00100" + code));
+		assertThat(res.status()).as("bank account: %s", res.body()).isEqualTo(201);
+		return res.id();
+	}
+
 	// ---------- direct reads (DB owner) ----------
 
 	protected BigDecimal cmup(long productId) {

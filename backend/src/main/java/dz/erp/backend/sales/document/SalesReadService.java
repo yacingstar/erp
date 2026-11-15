@@ -66,9 +66,12 @@ public class SalesReadService {
 
 	private final StampDutyRules stampDuty;
 
+	private final SalesSettlements settlements;
+
 	SalesReadService(SalesDocumentRepository documents, SalesDocumentLineRepository lines,
 			SalesInvoiceDeliveryRepository links, SalesQuantities quantities, ProductCatalog catalog,
-			CompanyDirectory companies, StockLots lots, StampDutyRules stampDuty) {
+			CompanyDirectory companies, StockLots lots, StampDutyRules stampDuty, SalesSettlements settlements) {
+		this.settlements = settlements;
 		this.documents = documents;
 		this.lines = lines;
 		this.links = links;
@@ -107,7 +110,8 @@ public class SalesReadService {
 					Specs.containsIgnoreCase(cb, root.get("customerName"), filter.q())));
 		}
 		Page<SalesDocument> page = documents.findAll(spec, pageable);
-		return PageResponse.of(page, SalesReadService::listItem);
+		Map<Long, SalesDto.Settlement> paid = settlements.of(validatedInvoiceIds(page.getContent()));
+		return PageResponse.of(page, d -> listItem(d, paid.get(d.getId())));
 	}
 
 	/** Validated deliveries of the customer that are on no invoice yet (not even a draft one), oldest first. */
@@ -122,7 +126,7 @@ public class SalesReadService {
 						cb.equal(root.get("customerId"), customerId), cb.not(cb.exists(linked)));
 			});
 		return documents.findAll(spec, PageRequest.of(0, 500, Sort.by("docDate", "id"))).getContent().stream()
-			.map(SalesReadService::listItem)
+			.map(d -> listItem(d, null))
 			.toList();
 	}
 
@@ -180,10 +184,17 @@ public class SalesReadService {
 			.orElse(spec);
 	}
 
-	private static SalesDto.ListItem listItem(SalesDocument d) {
+	/** @param paid the settlement of a VALIDATED invoice, else null */
+	private static SalesDto.ListItem listItem(SalesDocument d, SalesDto.Settlement paid) {
 		return new SalesDto.ListItem(d.getId(), d.getDocType(), d.getStatus(), d.getNumber(), d.getDocDate(),
 				d.getDueDate(), d.getCustomerId(), d.getCustomerName(), d.getDepotId(), d.isMovesStock(),
-				d.isCounterSale(), d.getPaymentMethod(), d.getTotalHt(), d.getTotalTtc(), d.getCreatedAt());
+				d.isCounterSale(), d.getPaymentMethod(), d.getTotalHt(), d.getTotalTtc(), d.getCreatedAt(),
+				paid == null ? null : paid.status(), paid == null ? null : paid.remainingTtc());
+	}
+
+	private static List<Long> validatedInvoiceIds(List<SalesDocument> docs) {
+		return docs.stream().filter(d -> d.is(SalesDocument.INVOICE) && d.isValidated()).map(SalesDocument::getId)
+			.toList();
 	}
 
 	/** The full document, as every endpoint answers it. */
@@ -261,6 +272,7 @@ public class SalesReadService {
 				companyTaxRegime(d), d.getPriceLevelId(), d.isMovesStock(), d.isCounterSale(), d.getPaymentMethod(),
 				new SalesDto.Totals(d.getGlobalDiscountPct(), d.getSubtotalHt(), d.getGlobalDiscountAmount(),
 						d.getTotalHt(), d.getTotalTva(), d.getStampDuty(), d.getTotalTtc()),
+				invoice && d.isValidated() ? settlements.of(List.of(d.getId())).get(d.getId()) : null,
 				taxes, noBracket, outLines, d.getSourceDocumentId(), source == null ? null : source.getDocType(),
 				source == null ? null : source.getNumber(), deliveries, invoicedBy, derived, d.getNotes(),
 				d.getValidatedAt(), d.getValidatedBy(), d.getCancelledAt(), d.getCancelledBy(), d.getCancelReason(),

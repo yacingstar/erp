@@ -125,3 +125,11 @@ table.lines .lot { font-size: 7.5pt; color: var(--muted); }
   line-height: 1.1; }
 .watermark .ar { display: block; font-size: 0.9em; }
 .desc-ar { font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif; color: var(--muted); }
+
+/* ---------- payment receipt and statement (report 20) ---------- */
+.receipt { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+.receipt td { padding: 1.2mm 2mm; border-bottom: 0.6pt solid #ddd; vertical-align: top; }
+.receipt td.k { color: var(--muted); width: 45mm; }
+.big-amount { font-size: 14pt; font-weight: 700; }
+table.lines tr.strong td { font-weight: 700; background: var(--head); }
+.section-title { font-weight: 700; margin: 3mm 0 1.5mm; }

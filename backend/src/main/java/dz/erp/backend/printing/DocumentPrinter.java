@@ -23,6 +23,8 @@ import dz.erp.backend.printing.internal.GotenbergClient;
 import dz.erp.backend.printing.internal.PrintFormat;
 import dz.erp.backend.printing.internal.PrintLabels;
 import dz.erp.backend.printing.internal.PrintView;
+import dz.erp.backend.printing.internal.ReceiptView;
+import dz.erp.backend.printing.internal.StatementView;
 import dz.erp.backend.shared.time.AlgeriaTime;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -57,6 +59,9 @@ public class DocumentPrinter {
 
 	private static final PrintLabels LABELS = new PrintLabels();
 
+	/** The capital social is in the company currency (v1: DZD only, BLUEPRINT "Currency"). */
+	private static final String COMPANY_CURRENCY = "DZD";
+
 	private static final PrintView.Mentions MENTIONS = new PrintView.Mentions(LegalMentions.DRAFT,
 			LegalMentions.CANCELLED, LegalMentions.PAYMENT_METHOD, LegalMentions.STAMP_DUTY);
 
@@ -87,6 +92,30 @@ public class DocumentPrinter {
 		return print(doc, language, "print/ticket", Map.of("paperWidth", "80mm", "paperHeight", "297mm",
 				"singlePage", "true", "marginTop", "0", "marginBottom", "0", "marginLeft", "0", "marginRight", "0",
 				"printBackground", "true"));
+	}
+
+	/** A payment receipt (« Reçu de paiement ») or disbursement voucher (« Bon de décaissement »), A4. */
+	public byte[] receipt(PrintReceipt receipt, PrintLanguage language) {
+		PrintHeader header = companies.currentPrintHeader();
+		ReceiptView view = receiptView(receipt, header, resolve(language, header));
+		return send("print/receipt", view, view.company(), header);
+	}
+
+	/** A customer / supplier statement (relevé de compte), A4, as many pages as needed. */
+	public byte[] statement(PrintStatement statement, PrintLanguage language) {
+		PrintHeader header = companies.currentPrintHeader();
+		StatementView view = statementView(statement, header, resolve(language, header));
+		return send("print/statement", view, view.company(), header);
+	}
+
+	private byte[] send(String template, Object view, PrintView.Company company, PrintHeader header) {
+		Map<String, byte[]> files = new LinkedHashMap<>(assets);
+		if (company.logoFile() != null) {
+			files.put(company.logoFile(), header.logo());
+		}
+		Context context = new Context(Locale.FRENCH, Map.of("v", view, "t", LABELS, "mentions", MENTIONS));
+		return gotenberg.htmlToPdf(templates.process(template, context).getBytes(StandardCharsets.UTF_8), files,
+				Map.of("preferCssPageSize", "true", "printBackground", "true"));
 	}
 
 	/** The HTML only (no Gotenberg): what {@link #a4} would send. For tests and template work. */
@@ -126,7 +155,8 @@ public class DocumentPrinter {
 		String address = join(", ", h.address(), h.commune(), h.wilaya());
 		PrintView.Company company = new PrintView.Company(h.legalName(), legalForm(h), h.tradeName(), address,
 				h.phone(), h.email(), h.rc(), h.nif(), h.nis(), h.ai(), h.rib(), h.bankName(), logoFile,
-				h.capitalSocial() == null ? null : FORMAT.amount(h.capitalSocial()) + (fr ? " DA" : " دج"));
+				h.capitalSocial() == null ? null
+						: FORMAT.amount(h.capitalSocial()) + " " + LABELS.currency(COMPANY_CURRENCY, !fr));
 
 		PrintDocument.Party p = d.party();
 		PrintView.Party party = new PrintView.Party(d.kind().isSales() ? "customer" : "supplier", p.name(),
@@ -157,7 +187,7 @@ public class DocumentPrinter {
 					.map(x -> new PrintView.Tax(FORMAT.pct(x.ratePct()), FORMAT.amount(x.baseHt()), FORMAT.amount(x.tva())))
 					.toList(),
 				FORMAT.amount(t.totalTva()), FORMAT.amount(t.stampDuty()), FORMAT.nonZero(t.stampDuty()),
-				FORMAT.amount(t.totalTtc()), d.currency() == null ? "DZD" : d.currency());
+				FORMAT.amount(t.totalTtc()), LABELS.currency(d.currency(), !fr));
 
 		// legal mentions (sales documents we issue), then the draft notice
 		List<Text> mentions = new ArrayList<>();
@@ -201,6 +231,86 @@ public class DocumentPrinter {
 				words == null ? null : LegalMentions.amountInWordsIntro(d.kind()),
 				words == null ? null : AmountInWords.french(words), words == null ? null : AmountInWords.arabic(words),
 				List.copyOf(mentions), d.notes(), d.kind() == PrintDocument.Kind.SALES_DELIVERY, footer, page);
+	}
+
+	// ---------- receipts and statements (report 20) ----------
+
+	private static PrintView.Lang lang(PrintLanguage language) {
+		boolean ar = language != PrintLanguage.FR;
+		boolean fr = language != PrintLanguage.AR;
+		return new PrintView.Lang(fr, ar, fr && ar, language == PrintLanguage.AR ? "ar" : "fr",
+				language == PrintLanguage.AR ? "rtl" : "ltr");
+	}
+
+	private static PrintView.Company company(PrintHeader h, boolean fr) {
+		String logoFile = h.logo() == null ? null : "image/jpeg".equals(h.logoContentType()) ? "logo.jpg" : "logo.png";
+		return new PrintView.Company(h.legalName(), legalForm(h), h.tradeName(), join(", ", h.address(), h.commune(),
+				h.wilaya()), h.phone(), h.email(), h.rc(), h.nif(), h.nis(), h.ai(), h.rib(), h.bankName(), logoFile,
+				h.capitalSocial() == null ? null
+						: FORMAT.amount(h.capitalSocial()) + " " + LABELS.currency(COMPANY_CURRENCY, !fr));
+	}
+
+	private static PrintView.Party party(PrintDocument.Party p, boolean customer) {
+		return new PrintView.Party(customer ? "customer" : "supplier", p.name(), join(", ", p.address(), p.wilaya()),
+				p.rc(), p.nif(), p.nis(), p.ai());
+	}
+
+	static ReceiptView receiptView(PrintReceipt r, PrintHeader h, PrintLanguage language) {
+		PrintView.Lang lang = lang(language);
+		String currency = LABELS.currency(r.currency(), !lang.fr());
+		String titleKey = r.in() ? "PAYMENT_IN" : "PAYMENT_OUT";
+		PrintReceipt.Instrument i = r.instrument();
+		ReceiptView.Instrument instrument = i == null ? null
+				: new ReceiptView.Instrument(i.number(), i.bank(), i.dueDate() == null ? null : FORMAT.date(i.dueDate()),
+						i.drawerName(), i.status() == null ? null : "instr." + i.status());
+		BigDecimal allocated = r.allocations().stream().map(PrintReceipt.Allocation::amount)
+			.reduce(BigDecimal.ZERO, BigDecimal::add);
+		List<ReceiptView.Allocation> allocations = r.allocations().stream()
+			.map(a -> new ReceiptView.Allocation(a.openingBalance() ? "openingBalance"
+					: r.in() ? "SALES_INVOICE" : "PURCHASE_INVOICE", a.number(), a.reference(),
+					a.date() == null ? null : FORMAT.date(a.date()), FORMAT.amount(a.amount())))
+			.toList();
+		List<Text> mentions = new ArrayList<>();
+		if (i != null && "BOUNCED".equals(i.status())) {
+			mentions.add(LegalMentions.RECEIPT_BOUNCED);
+		}
+		if (r.draft()) {
+			mentions.add(LegalMentions.DRAFT_NOTICE);
+		}
+		if (r.cancelled()) {
+			mentions.add(LegalMentions.CANCELLED_NOTICE);
+		}
+		String title = lang.fr() ? LABELS.fr(titleKey) : LABELS.ar(titleKey);
+		String footer = join(" · ", h.legalName(), r.draft() ? (lang.fr() ? LegalMentions.DRAFT.fr()
+				: LegalMentions.DRAFT.ar()) : join(" ", title, r.number()));
+		return new ReceiptView(lang, company(h, lang.fr()), titleKey, r.draft(), r.cancelled(),
+				r.draft() ? null : r.number(), FORMAT.date(r.date()), null, null, List.of(), party(r.party(), r.in()),
+				r.in() ? "receivedFrom" : "paidTo", FORMAT.amount(r.amount()) + " " + currency,
+				LegalMentions.PAYMENT_METHODS.get(r.method()), instrument, r.accountName(), allocations,
+				allocations.isEmpty() ? null : FORMAT.amount(allocated),
+				FORMAT.nonZero(r.unallocated()) ? FORMAT.amount(r.unallocated()) : null, currency,
+				r.in() ? LegalMentions.RECEIPT_IN_WORDS : LegalMentions.RECEIPT_OUT_WORDS,
+				AmountInWords.french(r.amount()), AmountInWords.arabic(r.amount()), List.copyOf(mentions), r.notes(),
+				footer, lang.fr() ? LABELS.fr("page") : LABELS.ar("page"));
+	}
+
+	static StatementView statementView(PrintStatement s, PrintHeader h, PrintLanguage language) {
+		PrintView.Lang lang = lang(language);
+		String titleKey = s.customer() ? "STATEMENT_CUSTOMER" : "STATEMENT_SUPPLIER";
+		String period = (s.from() == null ? "…" : FORMAT.date(s.from())) + " – "
+				+ (s.to() == null ? "…" : FORMAT.date(s.to()));
+		List<StatementView.Line> lines = s.lines().stream()
+			.map(l -> new StatementView.Line(FORMAT.date(l.date()), "stmt." + l.kind(), l.number(), l.reference(),
+					FORMAT.nonZero(l.debit()) ? FORMAT.amount(l.debit()) : "",
+					FORMAT.nonZero(l.credit()) ? FORMAT.amount(l.credit()) : "", FORMAT.amount(l.balance())))
+			.toList();
+		String title = lang.fr() ? LABELS.fr(titleKey) : LABELS.ar(titleKey);
+		return new StatementView(lang, company(h, lang.fr()), titleKey, false, false, null, FORMAT.date(s.printedOn()),
+				null, null, List.of(), party(s.party(), s.customer()), s.partnerCode(), period,
+				FORMAT.amount(s.openingBalance()), lines, FORMAT.amount(s.totalDebit()), FORMAT.amount(s.totalCredit()),
+				FORMAT.amount(s.closingBalance()), LABELS.currency(s.currency(), !lang.fr()),
+				join(" · ", h.legalName(), join(" ", title, s.party().name())),
+				lang.fr() ? LABELS.fr("page") : LABELS.ar("page"));
 	}
 
 	/** The legal form, unless the legal name already ends with it ("Démo SARL" + "SARL" → printed once). */

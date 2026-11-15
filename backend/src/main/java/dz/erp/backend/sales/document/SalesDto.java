@@ -108,29 +108,56 @@ public final class SalesDto {
 	}
 
 	/**
-	 * A counter sale: a direct invoice created AND validated in one step.
+	 * A counter sale: a direct invoice created AND validated in one step, with its payment (prompt 20): CASH, CHEQUE,
+	 * TRANSFER and CARD create a validated payment IN allocated to the invoice in the same transaction; TERM = not paid
+	 * now (no payment).
 	 *
-	 * @param customerId    null = the COMPTOIR customer
-	 * @param paymentMethod null = CASH
-	 * @param acceptBelowCost the confirmations, as for a validation (and {@code acceptCreditLimitOverride})
+	 * @param customerId        null = the COMPTOIR customer
+	 * @param paymentMethod     null = CASH (into the open cash session of the depot's cash box, else 409
+	 *                          NO_OPEN_CASH_SESSION and nothing is saved)
+	 * @param acceptBelowCost   the confirmations, as for a validation (and {@code acceptCreditLimitOverride})
+	 * @param treasuryAccountId CARD / TRANSFER: the bank account (null = the company's only active BANK / CCP account)
+	 * @param instrumentNumber  CHEQUE: required, with {@code instrumentBank}; due date and drawer optional
 	 */
 	public record CounterRequest(@Positive Long customerId, @NotNull @Positive Long depotId,
 			@Pattern(regexp = PAYMENT_METHODS) String paymentMethod,
 			@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal globalDiscountPct,
 			@Size(max = FieldLimits.NOTES) String notes, Boolean acceptBelowCost, Boolean acceptCreditLimitOverride,
-			@NotNull @Size(min = 1, max = MAX_LINES) List<@Valid @NotNull LineRequest> lines) {
+			@NotNull @Size(min = 1, max = MAX_LINES) List<@Valid @NotNull LineRequest> lines,
+			@Positive Long treasuryAccountId, @Size(max = FieldLimits.CODE) String instrumentNumber,
+			@Size(max = FieldLimits.NAME) String instrumentBank, LocalDate instrumentDueDate,
+			@Size(max = FieldLimits.NAME) String drawerName) {
 
 		public CounterRequest {
 			notes = Inputs.clean(notes);
+			instrumentNumber = Inputs.clean(instrumentNumber);
+			instrumentBank = Inputs.clean(instrumentBank);
+			drawerName = Inputs.clean(drawerName);
 		}
 
 	}
 
 	// ---------- answers ----------
 
+	/**
+	 * @param paymentStatus VALIDATED invoices only (else null): UNPAID, PARTIAL or PAID (computed, never stored)
+	 * @param remainingTtc  VALIDATED invoices only: TTC - validated credit notes - allocations of counting payments
+	 */
 	public record ListItem(long id, String docType, String status, String number, LocalDate docDate,
 			LocalDate dueDate, long customerId, String customerName, long depotId, boolean movesStock,
-			boolean counterSale, String paymentMethod, BigDecimal totalHt, BigDecimal totalTtc, Instant createdAt) {
+			boolean counterSale, String paymentMethod, BigDecimal totalHt, BigDecimal totalTtc, Instant createdAt,
+			String paymentStatus, BigDecimal remainingTtc) {
+	}
+
+	/**
+	 * Paid status of a VALIDATED invoice (BLUEPRINT Group 6, rule in {@code shared.totals.InvoiceSettlement}).
+	 *
+	 * @param creditedTtc  TTC of its validated credit notes
+	 * @param paid         allocations of counting payments (validated, not bounced, not cancelled)
+	 * @param remainingTtc totalTtc - creditedTtc - paid (negative = paid too much)
+	 * @param status       UNPAID, PARTIAL or PAID
+	 */
+	public record Settlement(BigDecimal creditedTtc, BigDecimal paid, BigDecimal remainingTtc, String status) {
 	}
 
 	/**
@@ -140,12 +167,14 @@ public final class SalesDto {
 	 *                           document date (stamp duty 0); the screen warns. Absent otherwise.
 	 * @param invoicedBy         DELIVERY: the invoice that bills it (even a draft one)
 	 * @param derived            documents made from this one (proforma → deliveries / invoices, invoice → credit notes)
+	 * @param settlement         VALIDATED invoices only: credit notes, payments, remaining, UNPAID / PARTIAL / PAID
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record Detail(long id, String docType, String status, String number, LocalDate docDate, LocalDate dueDate,
 			String currency, long depotId, String depotCode, Customer customer, String companyTaxRegime,
 			long priceLevelId, boolean movesStock,
-			boolean counterSale, String paymentMethod, Totals totals, List<TaxLine> taxes, Boolean stampDutyNoBracket,
+			boolean counterSale, String paymentMethod, Totals totals, Settlement settlement, List<TaxLine> taxes,
+			Boolean stampDutyNoBracket,
 			List<Line> lines, Long sourceDocumentId, String sourceDocumentType, String sourceDocumentNumber,
 			List<DocumentRef> deliveries, DocumentRef invoicedBy, List<DocumentRef> derived, String notes,
 			Instant validatedAt, Long validatedBy, Instant cancelledAt, Long cancelledBy, String cancelReason,

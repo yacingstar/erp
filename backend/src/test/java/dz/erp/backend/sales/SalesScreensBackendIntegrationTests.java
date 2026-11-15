@@ -256,6 +256,7 @@ class SalesScreensBackendIntegrationTests extends SalesTestBase {
 		assertThat(dec(e3.at("/openDeliveries"))).isEqualByComparingTo("535.50");
 
 		// counter sale for this customer: the same confirmation, by the owner (sales.counter + credit_override)
+		openCashSession(s, "0");
 		Res counter = owner.post("/api/sales/counter", body("customerId", c, "depotId", s.depotId(), "lines",
 				List.of(sale(a, "1"))));
 		assertThat(counter.code()).isEqualTo("CREDIT_LIMIT_CONFIRMATION_REQUIRED");

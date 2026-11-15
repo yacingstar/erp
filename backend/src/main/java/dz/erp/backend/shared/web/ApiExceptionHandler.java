@@ -110,6 +110,15 @@ class ApiExceptionHandler {
 		else if (constraint.equals("purchase_invoice_receipt_receipt_uq")) {
 			code = "RECEIPT_ALREADY_INVOICED";
 		}
+		else if (constraint.equals("cash_session_account_open_uq")) {
+			code = "CASH_SESSION_ALREADY_OPEN";              // two "open" clicks at the same moment (report 20)
+		}
+		else if (constraint.startsWith("opening_balance_company_") && constraint.endsWith("_uq")) {
+			code = "OPENING_BALANCE_EXISTS";                 // one opening balance per customer / supplier
+		}
+		else if (constraint.equals("treasury_account_company_code_uq")) {
+			code = "DUPLICATE_CODE";
+		}
 		else if (constraint.contains("barcode")) {
 			code = "DUPLICATE_BARCODE";
 		}

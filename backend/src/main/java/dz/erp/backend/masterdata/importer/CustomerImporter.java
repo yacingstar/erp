@@ -9,6 +9,7 @@ import java.util.Map;
 
 import jakarta.persistence.EntityManager;
 
+import dz.erp.backend.masterdata.PartnerOpeningBalances;
 import dz.erp.backend.masterdata.partner.Customer;
 import dz.erp.backend.masterdata.partner.CustomerRepository;
 import dz.erp.backend.masterdata.partner.CustomerTerms;
@@ -26,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Customer import. Columns: Code*, Nom*, Contact, Adresse, Wilaya, Commune, Téléphone, Téléphone 2, Email, RC,
  * NIF, NIS, AI, Régime fiscal (NORMAL / IFU), Exonéré TVA (oui / non), Niveau de prix (by name; empty = default
- * level), Plafond de crédit (empty = no limit), Délai de paiement (jours), Notes.
+ * level), Plafond de crédit (empty = no limit), Délai de paiement (jours), Notes, Solde initial, Date solde initial
+ * (report 20: the opening balance, written by the payments module in the SAME transaction, see
+ * {@link PartnerColumns#readOpening}).
  * On update, empty cells keep the current values (so a credit limit can't be REMOVED by import).
  */
 @Component
@@ -48,15 +51,18 @@ class CustomerImporter {
 
 	private final EntityManager entityManager;
 
+	private final PartnerOpeningBalances openingBalances;
+
 	CustomerImporter(CustomerRepository customers, PriceLevelRepository priceLevelRepository,
-			PriceLevelService priceLevels, EntityManager entityManager) {
+			PriceLevelService priceLevels, EntityManager entityManager, PartnerOpeningBalances openingBalances) {
+		this.openingBalances = openingBalances;
 		this.customers = customers;
 		this.priceLevelRepository = priceLevelRepository;
 		this.priceLevels = priceLevels;
 		this.entityManager = entityManager;
 	}
 
-	private record Plan(Long existingId, PartnerFields fields, CustomerTerms terms) {
+	private record Plan(Long existingId, PartnerFields fields, CustomerTerms terms, PartnerColumns.Opening opening) {
 	}
 
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -92,6 +98,8 @@ class CustomerImporter {
 					: customers.findByIdAndCompanyId(existingId, scope.companyId()).orElseThrow();
 			PartnerFields fields = PartnerColumns.read(check, code, existing == null,
 					existing == null ? null : existing.fields());
+			PartnerColumns.Opening opening = PartnerColumns.readOpening(check, openingBalances,
+					PartnerOpeningBalances.Partner.CUSTOMER, existing == null ? null : existing.getId());
 
 			String taxRegime = check.oneOf("taxRegime", List.of("NORMAL", "IFU"));
 			Boolean tvaExempt = check.yesNo("tvaExempt");
@@ -126,19 +134,26 @@ class CustomerImporter {
 							PartnerColumns.pick(creditLimit, now.creditLimit()));
 					toUpdate++;
 				}
-				plans.add(new Plan(existing == null ? null : existing.getId(), fields, terms));
+				plans.add(new Plan(existing == null ? null : existing.getId(), fields, terms, opening));
 			}
 		}
 
 		if (commit && !check.hasErrors()) {
 			int done = 0;
 			for (Plan plan : plans) {
+				long id;
 				if (plan.existingId() == null) {
-					customers.save(new Customer(scope, plan.fields(), plan.terms()));
+					id = customers.save(new Customer(scope, plan.fields(), plan.terms())).getId();
 				}
 				else {
 					customers.findByIdAndCompanyId(plan.existingId(), scope.companyId()).orElseThrow()
 						.apply(plan.fields(), plan.terms());
+					id = plan.existingId();
+				}
+				if (plan.opening() != null && (plan.existingId() != null || plan.opening().amount().signum() != 0)) {
+					entityManager.flush();                          // the customer row exists before its opening balance
+					openingBalances.set(PartnerOpeningBalances.Partner.CUSTOMER, id, plan.opening().amount(),
+							plan.opening().date());
 				}
 				if (++done % BATCH == 0) {
 					entityManager.flush();

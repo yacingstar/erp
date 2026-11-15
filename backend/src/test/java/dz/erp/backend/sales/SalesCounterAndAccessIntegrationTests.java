@@ -32,6 +32,8 @@ class SalesCounterAndAccessIntegrationTests extends SalesTestBase {
 		bracket(s, "2026-01-01", "300", "30000", "1", "5");
 		bracket(s, "2026-01-01", "30000", null, "1.5", null);
 		bracket(s, "2099-01-01", "0", null, "5", null);
+		openCashSession(s, "0");                 // a counter sale paid in cash goes into the open session (report 20)
+		bankAccount(s, "BNA1");                  // the card payment below goes to the only bank account
 		Api cashier = login(createUser(s.tenant(), s.companyId(), SystemRole.CASHIER), PASSWORD);
 
 		// 10 x 100 = 1000.00 HT + 190.00 TVA = 1190.00 → bracket 300–30000, 1 % = 11.90 (>= 5.00) → TTC 1201.90
@@ -87,6 +89,7 @@ class SalesCounterAndAccessIntegrationTests extends SalesTestBase {
 		long b = product(bare, "B", bare.tva19());
 		price(bare, b, "100");
 		stockIn(bare, b, "5", "60");
+		openCashSession(bare, "0");
 		JsonNode none = bare.owner().post("/api/sales/counter", body("depotId", bare.depotId(), "lines",
 				List.of(sale(b, "1")))).body();
 		assertThat(dec(none.at("/totals/stampDuty"))).isEqualByComparingTo("0");
@@ -167,6 +170,7 @@ class SalesCounterAndAccessIntegrationTests extends SalesTestBase {
 		Api keeper = login(createUser(s.tenant(), s.companyId(), SystemRole.WAREHOUSE_KEEPER), PASSWORD);
 
 		// cashier: counter only
+		openCashSession(s, "0");
 		assertThat(createSale(cashier, salesDoc("DELIVERY", s, c1, List.of(sale(a, "1")))).status()).isEqualTo(403);
 		long draft = createSale(s.owner(), salesDoc("DELIVERY", s, c1, List.of(sale(a, "1")))).id();
 		assertThat(validateSale(cashier, draft).status()).isEqualTo(403);

@@ -16,7 +16,7 @@ import dz.erp.backend.DocumentTestBase;
  * Helpers of the sales tests: customers, sales prices (price level Gros), stock by a purchase reception, sales
  * document bodies, custom roles.
  */
-abstract class SalesTestBase extends DocumentTestBase {
+public abstract class SalesTestBase extends DocumentTestBase {
 
 	protected static final String SALES = "/api/sales/documents";
 
