@@ -140,7 +140,24 @@
     "EXPIRY_REQUIRED": "تاريخ انتهاء الصلاحية إجباري لهذا المنتج.",
     "LOT_NOT_TRACKED": "هذا المنتج غير متابع بالحصص.",
     "LOT_EXPIRY_MISMATCH": "هذه الحصة موجودة بتاريخ صلاحية آخر ({{expiryDate}}).",
-    "DUPLICATE_LINE": "هذا المنتج (وهذه الحصة) موجود في سطر آخر."
+    "DUPLICATE_LINE": "هذا المنتج (وهذه الحصة) موجود في سطر آخر.",
+    "PRICE_CHANGE_NOT_ALLOWED": "لا يمكنك تغيير سعر البيع (سعر المستوى: {{levelPrice}}).",
+    "DISCOUNT_EXCEEDS_MAX": "التخفيض يتجاوز الحد الأقصى المسموح ({{maxDiscountPct}} %).",
+    "PRICE_NOT_DEFINED": "ليس لهذا المنتج سعر في مستوى سعر الزبون ({{productCode}}).",
+    "BELOW_COST_CONFIRMATION_REQUIRED": "بعض الأسطر تُباع بأقل من سعر التكلفة: أكّد للمتابعة.",
+    "BELOW_COST_NOT_ALLOWED": "البيع بخسارة مرفوض: سعر بعض المنتجات أقل من تكلفتها.",
+    "CREDIT_LIMIT_EXCEEDED": "تم تجاوز سقف ائتمان الزبون.",
+    "CREDIT_LIMIT_CONFIRMATION_REQUIRED": "تم تجاوز سقف ائتمان الزبون: أكّد للتأكيد رغم ذلك.",
+    "DELIVERY_ALREADY_INVOICED": "وصل التسليم هذا موجود في فاتورة أخرى.",
+    "DELIVERY_INVOICED": "وصل التسليم هذا مفوتر: لا يمكن إلغاؤه.",
+    "DELIVERIES_DIFFERENT_DISCOUNTS": "لوصولات التسليم تخفيضات إجمالية مختلفة: حدد تخفيض الفاتورة.",
+    "NOT_A_PROFORMA": "يمكن تحويل الفاتورة الشكلية فقط.",
+    "PROFORMA_ALREADY_CONVERTED": "سبق أن أعطت هذه الفاتورة الشكلية وصل تسليم أو فاتورة.",
+    "CREDIT_EXCEEDS_INVOICE": "الإشعار الدائن يتجاوز ما تبقى من الفاتورة: المتبقي {{remainingTtc}}، الإشعار {{documentTtc}}.",
+    "EXPIRED_LOT": "الحصة {{lotNumber}} من {{productCode}} منتهية الصلاحية ({{expiryDate}}): لا يمكن إخراجها.",
+    "NOT_PRINTABLE": "هذه الوثيقة لا تُطبع.",
+    "NOT_A_COUNTER_SALE": "وصل الصندوق خاص بالبيع بالمنضدة.",
+    "PRINT_UNAVAILABLE": "الطباعة غير متاحة حالياً، أعد المحاولة بعد قليل."
   },
   "list": {
     "search": "بحث…",
@@ -226,7 +243,12 @@
     "stockCard": "بطاقة المادة",
     "valuation": "تقييم المخزون",
     "transfers": "التحويلات",
-    "counts": "الجرد"
+    "counts": "الجرد",
+    "proformas": "الفواتير الشكلية",
+    "deliveries": "وصولات التسليم",
+    "salesInvoices": "الفواتير",
+    "salesCreditNotes": "الإشعارات الدائنة",
+    "counter": "البيع بالمنضدة"
   },
   "reference": {
     "title": "المراجع",
@@ -347,7 +369,25 @@
     "currencyHelp": "لا يمكن تغيير عملة الشركة.",
     "stock": "المخزون",
     "allowNegativeStock": "السماح بالمخزون السالب",
-    "allowNegativeStockHelp": "معطل: يُرفض كل إخراج يجعل المخزون أقل من الصفر."
+    "allowNegativeStockHelp": "معطل: يُرفض كل إخراج يجعل المخزون أقل من الصفر.",
+    "capitalSocial": "رأس المال الاجتماعي",
+    "capitalSocialHelp": "يُطبع على الوثائق (« رأس المال الاجتماعي: … دج »). فارغ = لا يُطبع.",
+    "salesAndPrint": "المبيعات والطباعة",
+    "maxDiscountPct": "أقصى تخفيض بدون ترخيص",
+    "maxDiscountPctHelp": "أقصى تخفيض على السطر أو إجمالي لمستخدم ليست لديه صلاحية « تغيير الأسعار » (0 = لا تخفيض).",
+    "documentLanguage": "لغة الوثائق المطبوعة",
+    "documentLanguageHelp": "اللغة المقترحة افتراضياً في زر « طباعة ».",
+    "logo": "الشعار",
+    "noLogo": "لا يوجد شعار.",
+    "logoHelp": "PNG أو JPEG، 500 كيلوبايت كحد أقصى. يُطبع في أعلى الوثائق.",
+    "logoFile": "ملف الشعار",
+    "logoUpload": "اختر شعاراً",
+    "logoReplace": "استبدال الشعار",
+    "logoDelete": "حذف الشعار",
+    "logoDeleteTitle": "حذف الشعار؟",
+    "logoSaved": "تم حفظ الشعار",
+    "logoTooLarge": "الشعار كبير جداً: 500 كيلوبايت كحد أقصى.",
+    "logoFormat": "صيغة غير مدعومة: PNG أو JPEG فقط."
   },
   "depots": {
     "title": "المخازن",
@@ -468,7 +508,9 @@
       "lineTotalHt": "المجموع خارج الرسم",
       "removeLine": "حذف السطر {{line}}",
       "empty": "لا توجد أسطر: امسح أو اكتب رمزاً أعلاه.",
-      "inputLabel": "{{field}} السطر {{line}}"
+      "inputLabel": "{{field}} السطر {{line}}",
+      "priceLocked": "سعر مستوى الزبون: لا يمكنك تعديله.",
+      "maxDiscount": "أقصى تخفيض: {{max}} %"
     },
     "lineField": {
       "productId": "المنتج",
@@ -513,7 +555,9 @@
       "supplier": "المورد",
       "depot": "المستودع",
       "globalDiscountPct": "التخفيض الإجمالي",
-      "chooseSupplier": "اختر مورداً"
+      "chooseSupplier": "اختر مورداً",
+      "customer": "الزبون",
+      "chooseCustomer": "اختر زبوناً"
     }
   },
   "purchases": {
@@ -683,6 +727,179 @@
       "initialNeedsCost": "المخزون الأولي يحتوي على تكاليف: تلزم صلاحية رؤية التكاليف.",
       "initialHelp": "المخزون الافتتاحي: الكمية (الوحدة الأساسية) وتكلفة الوحدة لكل سطر؛ تصبح هذه التكلفة متوسط التكلفة.",
       "countHelp": "الكميات المعدودة بالوحدة الأساسية. عند التأكيد يُسوّى الفرق مع مخزون النظام."
+    }
+  },
+  "print": {
+    "print": "طباعة ({{language}})",
+    "more": "لغات طباعة أخرى",
+    "withoutPrices": "{{language}} — بدون أسعار",
+    "languages": {
+      "FR": "Français",
+      "AR": "العربية",
+      "BILINGUAL": "ثنائي اللغة"
+    }
+  },
+  "sales": {
+    "titles": {
+      "PROFORMA": "الفواتير الشكلية",
+      "DELIVERY": "وصولات التسليم",
+      "INVOICE": "الفواتير",
+      "CREDIT_NOTE": "الإشعارات الدائنة"
+    },
+    "short": {
+      "PROFORMA": "فاتورة شكلية",
+      "DELIVERY": "وصل تسليم",
+      "INVOICE": "فاتورة",
+      "CREDIT_NOTE": "إشعار دائن"
+    },
+    "new": {
+      "PROFORMA": "فاتورة شكلية جديدة",
+      "DELIVERY": "وصل تسليم جديد",
+      "INVOICE": "فاتورة جديدة",
+      "CREDIT_NOTE": "إشعار دائن جديد"
+    },
+    "one": {
+      "PROFORMA": "فاتورة شكلية",
+      "DELIVERY": "وصل التسليم",
+      "INVOICE": "فاتورة",
+      "CREDIT_NOTE": "إشعار دائن"
+    },
+    "typeFilter": "نوع الوثيقة",
+    "searchPlaceholder": "الرقم أو اسم الزبون",
+    "allCustomers": "كل الزبائن",
+    "allDepots": "كل المستودعات",
+    "counterFilter": "البيع بالمنضدة",
+    "counterChoice": {
+      "all": "الكل",
+      "counter": "المنضدة",
+      "notCounter": "خارج المنضدة"
+    },
+    "counterSale": "بيع بالمنضدة",
+    "counterCustomer": "زبون المنضدة",
+    "invoiced": "مفوتر",
+    "paymentMethods": {
+      "CASH": "نقداً",
+      "CHEQUE": "صك",
+      "TRANSFER": "تحويل",
+      "CARD": "بطاقة",
+      "TERM": "لأجل"
+    },
+    "fields": {
+      "paymentMethod": "طريقة الدفع",
+      "fromProforma": "الفاتورة الشكلية الأصلية",
+      "invoicedBy": "مفوتر في",
+      "derived": "الوثائق المنشأة",
+      "creditedInvoice": "الفاتورة المصححة",
+      "creditKind": "نوع الإشعار الدائن",
+      "deliveries": "وصولات التسليم المفوترة"
+    },
+    "invoiceMode": {
+      "label": "الفاتورة",
+      "direct": "مباشرة",
+      "fromDeliveries": "من وصولات التسليم",
+      "switchTitle": "تغيير نوع الفاتورة؟",
+      "switchText": "ستُحذف الأسطر المدخلة ووصولات التسليم المختارة."
+    },
+    "creditKind": {
+      "chooseTitle": "نوع الإشعار الدائن",
+      "returnsGoods": "إرجاع البضاعة",
+      "financial": "إشعار دائن مالي"
+    },
+    "actions": {
+      "createDelivery": "إنشاء وصل تسليم",
+      "createInvoice": "إنشاء فاتورة",
+      "bill": "فوترة",
+      "createCreditNote": "إنشاء إشعار دائن"
+    },
+    "bill": {
+      "title": "فوترة وصولات التسليم للزبون {{customer}}",
+      "text": "اختر وصولات التسليم المؤكدة وغير المفوترة لإدراجها في الفاتورة.",
+      "create": "إنشاء الفاتورة"
+    },
+    "dueDateHelp": "فارغ = التاريخ + أجل الدفع للزبون.",
+    "creditDepotHelp": "فارغ = مستودع الفاتورة.",
+    "maxDiscountHint": "أقصى تخفيض: {{max}} %",
+    "priceLockedHint": "سعر مستوى الزبون (غير قابل للتعديل)",
+    "chooseCustomerFirst": "اختر الزبون أولاً",
+    "chooseDeliveries": "اختر وصولات التسليم",
+    "deliveriesHelp": "وصولات التسليم المؤكدة للزبون، غير المفوترة بعد.",
+    "deliveryLinesAfterSave": "تظهر أسطر وصولات التسليم بعد الحفظ.",
+    "stampDutyNoBracket": "لا تنطبق أي شريحة لحق الطابع على هذا المبلغ (الطابع 0): تحقق من الشرائح في الإعدادات > حق الطابع.",
+    "nothingToReturn": "تم إرجاع كل شيء من هذه الفاتورة.",
+    "mentions": {
+      "companyIfu": "شركة خاضعة للضريبة الجزافية الوحيدة: لا رسم على القيمة المضافة",
+      "customerTvaExempt": "معفى من الرسم",
+      "customerTvaExemptText": "زبون معفى من الرسم على القيمة المضافة: بيع بدون رسم",
+      "customerIfu": "زبون خاضع للضريبة الجزافية",
+      "customerIfuText": "زبون خاضع للضريبة الجزافية الوحيدة: الرسم غير مفوتر"
+    },
+    "margin": {
+      "column": "الهامش",
+      "document": "هامش الوثيقة: {{amount}} ({{pct}} %)",
+      "documentEstimated": "هامش تقديري (التكلفة المتوسطة الحالية): {{amount}} ({{pct}} %)"
+    },
+    "exposure": {
+      "title": "وضعية الزبون",
+      "chooseCustomer": "اختر زبوناً لرؤية وضعيته.",
+      "priceLevel": "مستوى السعر",
+      "paymentTerms": "أجل الدفع",
+      "days": "{{count}} يوم",
+      "creditLimit": "سقف الائتمان",
+      "noLimit": "بدون سقف",
+      "balance": "الرصيد",
+      "openDeliveries": "وصولات تسليم غير مفوترة",
+      "available": "المتاح"
+    },
+    "confirm": {
+      "belowCostTitle": "بيع بأقل من سعر التكلفة",
+      "belowCostText": "هذه الأسطر تُباع بأقل من تكلفتها المتوسطة. هل تريد التأكيد رغم ذلك؟",
+      "belowCostRefusedTitle": "البيع بخسارة مرفوض",
+      "belowCostRefusedText": "سعر هذه المنتجات أقل من تكلفتها: اطلب من المسؤول.",
+      "netUnitPrice": "السعر الصافي للوحدة خارج الرسم",
+      "unitCost": "التكلفة المتوسطة",
+      "marginPerUnit": "الهامش للوحدة",
+      "creditTitle": "تجاوز سقف الائتمان",
+      "creditText": "هذه الوثيقة تتجاوز سقف ائتمان الزبون. هل تريد التأكيد رغم ذلك؟",
+      "creditRefusedTitle": "تجاوز سقف الائتمان",
+      "creditRefusedText": "هذه الوثيقة تتجاوز سقف ائتمان الزبون: لا يمكن تأكيدها.",
+      "thisDocument": "هذه الوثيقة (بكل الرسوم)",
+      "exposure": "مجموع الالتزامات",
+      "excess": "التجاوز",
+      "validateAnyway": "التأكيد رغم ذلك"
+    },
+    "counter": {
+      "title": "البيع بالمنضدة",
+      "leave": "مغادرة الصندوق",
+      "customer": "الزبون",
+      "changeCustomer": "زبون آخر (F2)",
+      "chooseCustomer": "اختر الزبون",
+      "backToComptoir": "العودة إلى زبون المنضدة",
+      "designation": "التعيين",
+      "plus": "زيادة",
+      "minus": "إنقاص",
+      "empty": "امسح منتجاً لبدء البيع.",
+      "given": "المبلغ المستلم",
+      "changeToGive": "الباقي للزبون",
+      "checkout": "تحصيل (F9)",
+      "saved": "تم حفظ البيع {{number}} — {{total}}",
+      "openTicket": "فتح الوصل",
+      "ticket": "وصل الصندوق",
+      "notEnoughGiven": "المبلغ المستلم أقل من المجموع.",
+      "chooseDepot": "اختر مستودع هذا الصندوق",
+      "chooseDepotFirst": "اختر المستودع أولاً.",
+      "noDepot": "ليس لديك صلاحية على أي مستودع.",
+      "clear": "إفراغ البيع",
+      "clearTitle": "إلغاء هذا البيع؟",
+      "clearText": "ستُحذف المنتجات الممسوحة.",
+      "keys": {
+        "enter": "Entrée",
+        "enterText": "إضافة / +1",
+        "customer": "الزبون",
+        "payment": "طريقة الدفع",
+        "checkout": "تحصيل",
+        "esc": "Échap",
+        "clear": "إفراغ البيع"
+      }
     }
   }
 }

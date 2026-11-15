@@ -52,12 +52,14 @@ export async function renderScreen(ui: ReactElement, options: { permissions?: st
 export async function renderRoutes(
   routes: Record<string, ReactElement>,
   url: string,
-  options: { permissions?: string[]; language?: Language } = {},
+  options: { permissions?: string[]; language?: Language; me?: (me: Me) => Me } = {},
 ) {
   const language = options.language ?? 'fr'
   await changeLanguage(language)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  queryClient.setQueryData(ME_KEY, makeMe(options.permissions ?? EDITOR, language))
+  const me = makeMe(options.permissions ?? EDITOR, language)
+  // `me`: change the logged-in user (several depots...)
+  queryClient.setQueryData(ME_KEY, options.me ? options.me(me) : me)
   const router = createMemoryRouter(
     Object.entries(routes).map(([path, element]) => ({ path, element })),
     { initialEntries: [url] },

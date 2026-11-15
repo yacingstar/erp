@@ -106,15 +106,15 @@ public class SalesValidationService {
 		this.ledger = ledger;
 	}
 
-	public SalesDto.Detail validate(long id, boolean acceptBelowCost) {
+	public SalesDto.Detail validate(long id, boolean acceptBelowCost, boolean acceptCreditLimitOverride) {
 		SalesDocument doc = lock(id);
 		SalesAccess.requireValidate(doc.getDocType());
-		validateLocked(doc, acceptBelowCost);
+		validateLocked(doc, acceptBelowCost, acceptCreditLimitOverride);
 		return read.detail(doc);
 	}
 
 	/** Validates a draft already locked (or just created, for the counter sale), in the caller's transaction. */
-	void validateLocked(SalesDocument doc, boolean acceptBelowCost) {
+	void validateLocked(SalesDocument doc, boolean acceptBelowCost, boolean acceptCreditLimitOverride) {
 		if (!doc.isDraft()) {
 			throw Errors.notDraft(doc.getStatus());
 		}
@@ -150,6 +150,7 @@ public class SalesValidationService {
 		// ---------- snapshots, price control (by the validating user), lots, totals ----------
 		doc.snapshot(customer);
 		doc.companyTaxRegime(companies.currentTaxRegime());
+		snapshotArabicNames(docLines);
 		pricing.checkDocument(doc, docLines);
 		if (doc.isMovesStock() && !doc.is(SalesDocument.CREDIT_NOTE)) {
 			docLines = lotAssignment.assign(doc, docLines);
@@ -160,7 +161,7 @@ public class SalesValidationService {
 
 		// ---------- business checks on the final amounts ----------
 		belowCost.check(doc, docLines, acceptBelowCost);
-		credit.check(doc);
+		credit.check(doc, acceptCreditLimitOverride);
 		if (doc.is(SalesDocument.CREDIT_NOTE)) {
 			quantities.checkCreditAmount(doc, source);
 		}
@@ -172,6 +173,20 @@ public class SalesValidationService {
 		}
 		doc.validate(number, currentUserId());
 		documents.flush();
+	}
+
+	/**
+	 * The product's CURRENT Arabic name on every line typed on this document (snapshot of the validation, like the
+	 * customer). A line copied from another document's line (proforma, delivery, invoice) keeps that line's snapshot,
+	 * as it keeps its French description.
+	 */
+	private void snapshotArabicNames(List<SalesDocumentLine> docLines) {
+		List<SalesDocumentLine> typed = docLines.stream().filter(l -> l.getSourceLineId() == null).toList();
+		if (typed.isEmpty()) {
+			return;
+		}
+		Map<Long, ProductInfo> products = catalog.products(typed.stream().map(SalesDocumentLine::getProductId).toList());
+		typed.forEach(l -> l.descriptionAr(products.get(l.getProductId()).nameAr()));
 	}
 
 	/**

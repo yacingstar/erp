@@ -11,6 +11,7 @@ import java.util.List;
  * our company's header is added by {@link DocumentPrinter}.
  *
  * @param draft            true = printed with a big "BROUILLON / مسودة" watermark and without number
+ * @param cancelled        true = a cancelled document: printed with its number and a big "ANNULÉ / ملغى" watermark
  * @param number           the legal number (null on a draft)
  * @param dueDate          printed when not null (the caller decides which documents show one)
  * @param validatedAt      time of validation (the counter ticket prints it), may be null
@@ -24,7 +25,7 @@ import java.util.List;
  * @param creditedInvoice  a credit note: the number of the invoice it corrects (legal mention "Avoir sur la facture
  *                         N° ..."), else null
  */
-public record PrintDocument(Kind kind, boolean draft, String number, LocalDate docDate, LocalDate dueDate,
+public record PrintDocument(Kind kind, boolean draft, boolean cancelled, String number, LocalDate docDate, LocalDate dueDate,
 		Instant validatedAt, String currency, Party party, List<Reference> references, List<Line> lines,
 		boolean showPrices, Totals totals, String paymentMethod, String companyTaxRegime, String depotName,
 		String creditedInvoice, String notes) {
@@ -62,11 +63,13 @@ public record PrintDocument(Kind kind, boolean draft, String number, LocalDate d
 	}
 
 	/**
+	 * @param description   the French designation (snapshot of the line)
+	 * @param descriptionAr the Arabic designation (snapshot), may be null: Arabic pages then print the French one
 	 * @param unit        the packaging name, or the base unit code
 	 * @param lotNumber   may be null; {@code expiryDate} too
 	 * @param unitPriceHt in the line's unit (packaging); ignored when prices are not shown
 	 */
-	public record Line(int lineNo, String productCode, String description, String lotNumber, LocalDate expiryDate,
+	public record Line(int lineNo, String productCode, String description, String descriptionAr, String lotNumber, LocalDate expiryDate,
 			BigDecimal quantity, String unit, BigDecimal unitPriceHt, BigDecimal discountPct, BigDecimal taxRatePct,
 			BigDecimal lineTotalHt) {
 	}

@@ -26,6 +26,8 @@ export function DepotSelect(props: {
   /** shown for a value that is not among the user's depots (an older document) */
   currentLabel?: string
   'aria-label'?: string
+  allowClear?: boolean
+  placeholder?: string
 }) {
   const { me } = useSession()
   const { currentLabel, ...rest } = props
@@ -34,6 +36,60 @@ export function DepotSelect(props: {
     options.unshift({ value: props.value, label: currentLabel })
   }
   return <Select {...rest} options={options} />
+}
+
+/**
+ * Customer, searched on the server by code / name (20 at a time, active ones). `currentLabel` as for suppliers.
+ * `onPick` also gives the list row (price level, credit limit) of the chosen customer.
+ */
+export function CustomerSelect(props: {
+  value?: number
+  onChange?: (value: number | undefined) => void
+  disabled?: boolean
+  currentLabel?: string
+  id?: string
+  allowClear?: boolean
+  placeholder?: string
+  autoFocus?: boolean
+  'aria-label'?: string
+  onPick?: (customer: PartnerListItem | undefined) => void
+}) {
+  const { t } = useTranslation()
+  const [text, setText] = useState('')
+  const q = useDebouncedValue(text)
+  const list = useQuery({
+    queryKey: ['masterdata', 'customers', 'pick', q],
+    queryFn: ({ signal }) =>
+      api.get<Page<PartnerListItem>>(
+        `/masterdata/customers?${new URLSearchParams({ ...(q.trim() === '' ? {} : { q: q.trim() }), status: 'active', page: '0', size: '20' })}`,
+        { signal },
+      ),
+    staleTime: 30_000,
+  })
+  const items = list.data?.items ?? []
+  const options = items.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))
+  if (props.value !== undefined && props.currentLabel !== undefined && !options.some((o) => o.value === props.value)) {
+    options.unshift({ value: props.value, label: props.currentLabel })
+  }
+  return (
+    <Select
+      id={props.id}
+      aria-label={props['aria-label']}
+      showSearch={{ filterOption: false, onSearch: setText }}
+      value={props.value}
+      onChange={(value: number | undefined) => {
+        props.onChange?.(value)
+        props.onPick?.(items.find((c) => c.id === value))
+      }}
+      disabled={props.disabled}
+      allowClear={props.allowClear}
+      autoFocus={props.autoFocus}
+      placeholder={props.placeholder ?? t('documents.fields.chooseCustomer')}
+      loading={list.isFetching}
+      options={options}
+      notFoundContent={t('list.empty')}
+    />
+  )
 }
 
 /**

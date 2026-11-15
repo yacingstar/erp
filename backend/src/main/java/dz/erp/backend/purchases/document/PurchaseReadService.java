@@ -167,7 +167,7 @@ public class PurchaseReadService {
 			BigDecimal remaining = order ? l.getQtyBase().subtract(got).max(BigDecimal.ZERO) : null;
 			BigDecimal back = invoice ? returned.getOrDefault(l.getId(), BigDecimal.ZERO) : null;
 			return new PurchaseDto.Line(l.getId(), l.getLineNo(), l.getProductId(), p.code(), l.getDescription(),
-					l.getPackagingId(), l.getPackagingId() == null ? null : packagingNames.get(l.getPackagingId()),
+					l.getDescriptionAr(), l.getPackagingId(), l.getPackagingId() == null ? null : packagingNames.get(l.getPackagingId()),
 					l.getLotId(), lot == null ? null : lot.lotNumber(), lot == null ? null : lot.expiryDate(),
 					l.getQuantity(), l.getQtyBase(), p.baseUnitCode(), l.getUnitPriceHt(), l.getDiscountPct(),
 					l.getTaxRateId(), l.getTaxRatePct(), l.getLineTotalHt(), l.getLandedCostAmount(),

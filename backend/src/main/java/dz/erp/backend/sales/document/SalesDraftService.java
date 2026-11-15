@@ -282,7 +282,8 @@ public class SalesDraftService {
 					delivery.getId())) {
 				out.add(new SalesDocumentLine(scope, invoice.getId(), ++lineNo, l.getProductId(), l.getPackagingId(),
 						l.getLotId(), l.getDescription(), l.getQuantity(), l.getQtyBase(), l.getUnitPriceHt(),
-						l.getDiscountPct(), l.getTaxRateId(), l.getTaxRatePct(), l.getUnitCost(), l.getId()));
+						l.getDiscountPct(), l.getTaxRateId(), l.getTaxRatePct(), l.getUnitCost(), l.getId())
+					.descriptionAr(l.getDescriptionAr()));
 			}
 		}
 		if (r.globalDiscountPct() == null) {
@@ -324,6 +325,7 @@ public class SalesDraftService {
 		Long packagingId;
 		BigDecimal perPackage = BigDecimal.ONE;
 		String description;
+		String descriptionAr;
 		long taxRateId;
 		BigDecimal taxRatePct;
 		if (from != null) {
@@ -333,6 +335,7 @@ public class SalesDraftService {
 				perPackage = catalog.packaging(product.id(), packagingId).map(PackagingInfo::qtyPerPackage).orElseThrow();
 			}
 			description = from.getDescription();
+			descriptionAr = from.getDescriptionAr();
 			taxRateId = from.getTaxRateId();
 			taxRatePct = from.getTaxRatePct();
 		}
@@ -347,6 +350,7 @@ public class SalesDraftService {
 					.qtyPerPackage();
 			}
 			description = product.nameFr();
+			descriptionAr = product.nameAr();
 			taxRateId = product.taxRateId();
 			taxRatePct = product.taxRatePct();
 		}
@@ -397,7 +401,8 @@ public class SalesDraftService {
 		}
 		return new SalesDocumentLine(scope, doc.getId(), index + 1, product.id(), packagingId, lotId, description,
 				r.quantity(), qtyBase, unitPrice, discount, taxRateId, taxRatePct, unitCost,
-				from == null ? null : from.getId());
+				from == null ? null : from.getId())
+			.descriptionAr(descriptionAr);
 	}
 
 	// ---------- helpers ----------

@@ -26,6 +26,8 @@ final class SalesAccess {
 
 	static final String COUNTER = "hasAuthority('sales.counter')";
 
+	static final String VIEW_OR_COUNTER = "hasAuthority('sales.view') or hasAuthority('sales.counter')";
+
 	static final String MARGIN = "hasAuthority('sales.view') and hasAuthority('masterdata.cost.view')";
 
 	private SalesAccess() {

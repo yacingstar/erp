@@ -8,8 +8,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.printing.PdfResponse;
 import dz.erp.backend.printing.PrintLanguage;
+import dz.erp.backend.sales.stampduty.StampDutyRules;
+import dz.erp.backend.shared.time.AlgeriaTime;
 import dz.erp.backend.shared.web.FieldLimits;
 import dz.erp.backend.shared.web.Inputs;
 import dz.erp.backend.shared.web.PageRequests;
@@ -38,13 +41,18 @@ import org.springframework.web.bind.annotation.RestController;
  * POST   /api/sales/documents             draft → 201               sales.create (CREDIT_NOTE: sales.credit_note)
  * PUT    /api/sales/documents/{id}        draft only                sales.create (CREDIT_NOTE: sales.credit_note)
  * DELETE /api/sales/documents/{id}        draft only → 204          sales.create (CREDIT_NOTE: sales.credit_note)
- * POST   /api/sales/documents/{id}/validate  {acceptBelowCost?}       sales.validate (CREDIT_NOTE: sales.credit_note)
+ * POST   /api/sales/documents/{id}/validate  {acceptBelowCost?, acceptCreditLimitOverride?}
+ *                                                                     sales.validate (CREDIT_NOTE: sales.credit_note)
  * POST   /api/sales/documents/{id}/cancel    {reason}                 sales.cancel (PROFORMA, DELIVERY)
  * POST   /api/sales/documents/{id}/convert   {targetType, depotId?, docDate?} → 201   sales.create (validated PROFORMA)
  * GET    /api/sales/documents/{id}/margin                             sales.view + masterdata.cost.view
  * GET    /api/sales/documents/{id}/pdf?lang=fr|ar|bilingual&prices=true|false   application/pdf   sales.view
  * GET    /api/sales/documents/{id}/ticket?lang=   80 mm, counter-sale invoices only   application/pdf   sales.view
  * GET    /api/sales/deliveries/not-invoiced?customerId=               sales.view
+ * GET    /api/sales/customers/{id}/exposure   balance, open deliveries, credit limit, available
+ *                                                                     sales.view or sales.counter
+ * GET    /api/sales/settings   what the sales / print screens need of the company settings (max discount,
+ *                              default print language, tax regime, today's stamp duty brackets)  sales.view or sales.counter or purchases.view
  * POST   /api/sales/counter                  counter sale → 201       sales.counter
  * </pre>
  * Inside the requests: sales.price_override (prices / discounts), sales.credit_override (credit limit),
@@ -67,8 +75,18 @@ class SalesController {
 
 	private final SalesPrintService print;
 
+	private final SalesExposure exposure;
+
+	private final CompanyDirectory companies;
+
+	private final StampDutyRules stampDuty;
+
 	SalesController(SalesReadService read, SalesDraftService drafts, SalesValidationService validation,
-			SalesCounterService counter, SalesPrintService print) {
+			SalesCounterService counter, SalesPrintService print, SalesExposure exposure, CompanyDirectory companies,
+			StampDutyRules stampDuty) {
+		this.exposure = exposure;
+		this.companies = companies;
+		this.stampDuty = stampDuty;
 		this.read = read;
 		this.drafts = drafts;
 		this.validation = validation;
@@ -122,7 +140,7 @@ class SalesController {
 	@PostMapping("/documents/{id}/validate")
 	@PreAuthorize(SalesAccess.VALIDATE)
 	SalesDto.Detail validate(@PathVariable long id, @RequestBody(required = false) SalesDto.ValidateRequest body) {
-		return validation.validate(id, body != null && body.accepts());
+		return validation.validate(id, body != null && body.accepts(), body != null && body.acceptsCreditOverride());
 	}
 
 	@PostMapping("/documents/{id}/cancel")
@@ -163,6 +181,26 @@ class SalesController {
 	@PreAuthorize(SalesAccess.VIEW)
 	List<SalesDto.ListItem> deliveriesNotInvoiced(@RequestParam @Positive long customerId) {
 		return read.deliveriesNotInvoiced(customerId);
+	}
+
+	/**
+	 * The company settings the sales screens need, readable without platform.settings.edit (a salesperson must know
+	 * the maximum discount; every printing user the default language).
+	 */
+	@GetMapping("/settings")
+	@PreAuthorize(SalesAccess.VIEW_OR_COUNTER + " or hasAuthority('purchases.view')")
+	SalesDto.Settings settings() {
+		List<SalesDto.StampBracket> brackets = stampDuty.bracketsFor(AlgeriaTime.today()).stream()
+			.map(b -> new SalesDto.StampBracket(b.amountFrom(), b.amountTo(), b.ratePct(), b.minAmount()))
+			.toList();
+		return new SalesDto.Settings(companies.currentMaxDiscountPct(), companies.currentDocumentLanguage(),
+				companies.currentTaxRegime(), brackets);
+	}
+
+	@GetMapping("/customers/{id}/exposure")
+	@PreAuthorize(SalesAccess.VIEW_OR_COUNTER)
+	SalesDto.Exposure exposure(@PathVariable long id) {
+		return exposure.exposure(id);
 	}
 
 	@PostMapping("/counter")

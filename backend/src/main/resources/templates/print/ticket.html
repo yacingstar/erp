@@ -36,6 +36,7 @@
 <div class="sep"></div>
 <div class="center title"><th:block th:replace="~{print/layout :: lbl('ticket')}"></th:block></div>
 <div class="draft" th:if="${v.draft()}"><th:block th:replace="~{print/layout :: txt(${mentions.draft()})}"></th:block></div>
+<div class="draft" th:if="${v.cancelled()}"><th:block th:replace="~{print/layout :: txt(${mentions.cancelled()})}"></th:block></div>
 <table>
   <tr th:if="${v.number() != null}"><td><th:block th:replace="~{print/layout :: lbl('SALES_INVOICE')}"></th:block>
     <th:block th:replace="~{print/layout :: lbl('number')}"></th:block></td>
@@ -51,7 +52,8 @@
 <div class="sep"></div>
 <table>
   <th:block th:each="l : ${v.lines()}">
-    <tr class="item"><td colspan="2"><span dir="auto" th:text="${l.description()}">Produit</span></td></tr>
+    <tr class="item"><td colspan="2"><span dir="auto" th:text="${l.description()}">Produit</span><div lang="ar" dir="rtl"
+        th:if="${l.descriptionAr() != null}" th:text="${l.descriptionAr()}">منتج</div></td></tr>
     <tr class="detail">
       <td><span class="num" th:text="${l.quantity()} + ' ' + ${l.unit()} + ' × ' + ${l.unitPrice()}">1 × 0,00</span><th:block
           th:if="${v.showDiscount() and l.discount() != '0'}"> <span class="num" th:text="'(-' + ${l.discount()} + ' %)'">(-5 %)</span></th:block></td>

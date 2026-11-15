@@ -6,8 +6,6 @@ import java.util.Map;
 
 import dz.erp.backend.masterdata.CustomerDirectory;
 import dz.erp.backend.masterdata.CustomerDirectory.CustomerInfo;
-import dz.erp.backend.sales.CustomerPaymentParts;
-import dz.erp.backend.sales.SalesReceivables;
 import dz.erp.backend.shared.persistence.CompanyLocks;
 import dz.erp.backend.shared.web.ApiException;
 import dz.erp.backend.shared.web.Errors;
@@ -24,10 +22,12 @@ import org.springframework.stereotype.Component;
  * exposure      = balance + validated deliveries not on a validated invoice yet (their TTC) + this document's TTC
  * refused when  credit_limit is not null AND exposure > credit_limit   (409 CREDIT_LIMIT_EXCEEDED)
  * </pre>
- * Allowed anyway with sales.credit_override; the COMPTOIR customer is never limited.
+ * With sales.credit_override the user may go over the limit, but only after an explicit confirmation: without
+ * {@code acceptCreditLimitOverride} the answer is 409 CREDIT_LIMIT_CONFIRMATION_REQUIRED (same details); the screen
+ * shows the numbers and sends the request again with the flag. The COMPTOIR customer is never limited.
  * <p>
- * Where the numbers come from (module boundaries): opening balance and payments from the payments module through
- * {@link CustomerPaymentParts}; invoices, credit notes and open deliveries from this module ({@link SalesReceivables}).
+ * The numbers come from {@link SalesExposure} (also GET /customers/{id}/exposure): opening balance and payments from
+ * the payments module, invoices, credit notes and open deliveries from this module.
  * <p>
  * Two documents of the same customer validated at the same moment would both read the old exposure: a per-customer
  * advisory lock ({@link CompanyLocks}) makes the second wait until the first commits, then it reads the new numbers.
@@ -37,17 +37,13 @@ class SalesCreditCheck {
 
 	private final CustomerDirectory customers;
 
-	private final SalesReceivables receivables;
-
-	private final CustomerPaymentParts payments;
+	private final SalesExposure exposures;
 
 	private final CompanyLocks locks;
 
-	SalesCreditCheck(CustomerDirectory customers, SalesReceivables receivables, CustomerPaymentParts payments,
-			CompanyLocks locks) {
+	SalesCreditCheck(CustomerDirectory customers, SalesExposure exposures, CompanyLocks locks) {
 		this.customers = customers;
-		this.receivables = receivables;
-		this.payments = payments;
+		this.exposures = exposures;
 		this.locks = locks;
 	}
 
@@ -56,7 +52,8 @@ class SalesCreditCheck {
 		return doc.is(SalesDocument.DELIVERY) || (doc.is(SalesDocument.INVOICE) && doc.isMovesStock());
 	}
 
-	void check(SalesDocument doc) {
+	/** @param acceptOverride the user saw CREDIT_LIMIT_CONFIRMATION_REQUIRED and confirms (needs sales.credit_override) */
+	void check(SalesDocument doc, boolean acceptOverride) {
 		if (!applies(doc)) {
 			return;
 		}
@@ -67,21 +64,25 @@ class SalesCreditCheck {
 		}
 		locks.lock("sales_credit_" + customer.id(), doc.getCompanyId());
 		// a direct invoice has no deliveries of its own: nothing is left out of the open deliveries
-		SalesReceivables.Parts sales = receivables.customerParts(customer.id(), null);
-		CustomerPaymentParts.Parts paid = payments.of(customer.id());
-		BigDecimal balance = paid.openingBalance().add(sales.invoicedNet()).subtract(paid.paymentsIn());
-		BigDecimal exposure = balance.add(sales.openDeliveries()).add(doc.getTotalTtc());
-		if (exposure.compareTo(customer.creditLimit()) <= 0 || SalesAccess.canOverrideCredit()) {
+		SalesExposure.Position position = exposures.position(customer.id());
+		BigDecimal balance = position.balance();
+		BigDecimal exposure = balance.add(position.openDeliveries()).add(doc.getTotalTtc());
+		boolean override = SalesAccess.canOverrideCredit();
+		if (exposure.compareTo(customer.creditLimit()) <= 0 || (override && acceptOverride)) {
 			return;
 		}
 		Map<String, Object> details = new LinkedHashMap<>();
 		details.put("customerId", customer.id());
 		details.put("balance", balance);
-		details.put("openDeliveries", sales.openDeliveries());
+		details.put("openDeliveries", position.openDeliveries());
 		details.put("document", doc.getTotalTtc());
 		details.put("exposure", exposure);
 		details.put("creditLimit", customer.creditLimit());
 		details.put("excess", exposure.subtract(customer.creditLimit()));
+		if (override) {
+			throw new ApiException(HttpStatus.CONFLICT, "CREDIT_LIMIT_CONFIRMATION_REQUIRED",
+					"Le plafond de crédit du client est dépassé : confirmez pour valider quand même.", details);
+		}
 		throw new ApiException(HttpStatus.CONFLICT, "CREDIT_LIMIT_EXCEEDED",
 				"Le plafond de crédit du client est dépassé.", details);
 	}

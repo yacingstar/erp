@@ -10,8 +10,10 @@ import { api } from '../api/client'
 import type { ProductDetail } from '../masterdata/types'
 import type { ProductLookupResult } from './types'
 
-export function lookupProducts(q: string, signal?: AbortSignal): Promise<ProductLookupResult[]> {
-  return api.get<ProductLookupResult[]>(`/masterdata/products/lookup?q=${encodeURIComponent(q)}`, { signal })
+/** `priceLevelId`: the customer's price level (sales): the answer's unitPriceHt is that level's price. */
+export function lookupProducts(q: string, signal?: AbortSignal, priceLevelId?: number | null): Promise<ProductLookupResult[]> {
+  const level = priceLevelId === undefined || priceLevelId === null ? '' : `&priceLevelId=${priceLevelId}`
+  return api.get<ProductLookupResult[]>(`/masterdata/products/lookup?q=${encodeURIComponent(q)}${level}`, { signal })
 }
 
 /** True when the line's product needs a lot (lot or expiry tracking: a lot carries the expiry, BLUEPRINT Group 5). */

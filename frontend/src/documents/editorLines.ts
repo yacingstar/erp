@@ -55,14 +55,22 @@ export function validNumber(value: number | null | undefined): number {
   return value === null || value === undefined || Number.isNaN(value) ? 0 : value
 }
 
+/** Who pays no TVA (sales): a TVA-exempt or IFU customer, or our company under the IFU regime (BLUEPRINT Group 3). */
+export interface TaxFlags {
+  customerTvaExempt?: boolean
+  customerIfu?: boolean
+  companyIfu?: boolean
+}
+
 /**
  * Live preview of the totals while typing (the shared calculator, totals.ts). Values that are not numbers yet
- * count as 0; the server's totals replace these after every save.
+ * count as 0; the server's totals replace these after every save. `flags`: no TVA for an exempt / IFU document.
  */
 export function previewTotals(
   lines: readonly EditorLine[],
   globalDiscountPct: number | null | undefined,
   stampDuty: StampDutyRule = { kind: 'none' },
+  flags: TaxFlags = {},
 ): TotalsResult {
   return computeTotals({
     lines: lines.map((line) => ({
@@ -73,6 +81,9 @@ export function previewTotals(
     })),
     globalDiscountPct: clamp(validNumber(globalDiscountPct), 0, 100),
     stampDuty,
+    customerTvaExempt: flags.customerTvaExempt === true,
+    customerIfu: flags.customerIfu === true,
+    companyIfu: flags.companyIfu === true,
   })
 }
 

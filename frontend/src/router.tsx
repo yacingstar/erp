@@ -34,6 +34,12 @@ export const router = createBrowserRouter([
           {
             element: <RequireCompany />,
             children: [
+              // the counter screen is FULL SCREEN (no side menu): its own route, more specific than /app/sales/...
+              {
+                path: 'app/sales/counter',
+                element: <RequirePermission code="sales.counter" />,
+                children: [{ index: true, lazy: page(() => import('./sales/CounterPage')) }],
+              },
               {
                 path: 'app',
                 lazy: page(() => import('./layout/AppLayout')),
@@ -67,6 +73,20 @@ export const router = createBrowserRouter([
                           { path: 'company', lazy: page(() => import('./settings/CompanyPage')) },
                           { path: 'depots', lazy: page(() => import('./settings/DepotsPage')) },
                           { path: 'stamp-duty', lazy: page(() => import('./settings/StampDutyPage')) },
+                        ],
+                      },
+                    ],
+                  },
+                  {
+                    path: 'sales',
+                    children: [
+                      { index: true, lazy: page(() => import('./pages/AreaPlaceholderPage')) },
+                      {
+                        element: <RequirePermission code="sales.view" />,
+                        children: [
+                          // :kind = proformas | deliveries | invoices | credit-notes; :id = a number or "new"
+                          { path: ':kind', lazy: page(() => import('./sales/SalesListPage')) },
+                          { path: ':kind/:id', lazy: page(() => import('./sales/SalesEditorPage')) },
                         ],
                       },
                     ],
@@ -112,7 +132,7 @@ export const router = createBrowserRouter([
                       },
                     ],
                   },
-                  // areas without a screen yet: /app/sales, /app/payments ... (a real screen gets its own route)
+                  // areas without a screen yet: /app/payments ... (a real screen gets its own route)
                   { path: ':area', lazy: page(() => import('./pages/AreaPlaceholderPage')) },
                 ],
               },

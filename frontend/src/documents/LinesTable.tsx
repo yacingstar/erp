@@ -16,6 +16,13 @@ export interface LinesTableOptions {
   prices?: boolean
   /** label of the quantity column (counts: "Quantité comptée") */
   quantityLabel?: string
+  /**
+   * false = the unit price is shown in a READ-ONLY input (sales without sales.price_override: the price of the
+   * customer's level); default true
+   */
+  priceEditable?: boolean
+  /** highest line discount % allowed (sales without sales.price_override); above it the input is red */
+  maxDiscountPct?: number | null
 }
 
 export interface LinesTableProps {
@@ -200,7 +207,17 @@ export function LinesTable(props: LinesTableProps) {
         title: t('documents.lines.unitPriceHt'),
         width: 140,
         render: (_v, line, index) =>
-          editable ? (
+          editable && options.priceEditable === false ? (
+            // the level price: visible, never typed (the server fills it in); not in the Enter navigation
+            <Input
+              readOnly
+              tabIndex={-1}
+              variant="filled"
+              aria-label={label('documents.lines.unitPriceHt', index)}
+              title={t('documents.lines.priceLocked')}
+              value={formatPrice(line.unitPriceHt)}
+            />
+          ) : editable ? (
             <DecimalInput
               data-nav
               aria-label={label('documents.lines.unitPriceHt', index)}
@@ -222,6 +239,12 @@ export function LinesTable(props: LinesTableProps) {
               data-nav
               aria-label={label('documents.lines.discountPct', index)}
               value={line.discountPct}
+              status={discountTooHigh(line.discountPct, options.maxDiscountPct) ? 'error' : undefined}
+              title={
+                options.maxDiscountPct !== undefined && options.maxDiscountPct !== null
+                  ? t('documents.lines.maxDiscount', { max: formatRate(options.maxDiscountPct) })
+                  : undefined
+              }
               onChange={(value) => props.onChange(index, { discountPct: value })}
             />
           ) : (
@@ -282,6 +305,11 @@ export function LinesTable(props: LinesTableProps) {
       />
     </div>
   )
+}
+
+/** A typed discount above the allowed maximum (null max = no cap). */
+function discountTooHigh(discount: number | null | undefined, max: number | null | undefined): boolean {
+  return max !== undefined && max !== null && discount !== null && discount !== undefined && discount > max
 }
 
 function lotText(line: EditorLine): string {

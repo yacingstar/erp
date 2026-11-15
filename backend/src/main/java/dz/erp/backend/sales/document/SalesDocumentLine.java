@@ -37,6 +37,10 @@ public class SalesDocumentLine extends CompanyScopedEntity {
 	@Column(name = "description", nullable = false)
 	private String description;
 
+	/** The product's Arabic name (snapshot, taken again at validation); null = Arabic documents print description. */
+	@Column(name = "description_ar")
+	private String descriptionAr;
+
 	@Column(name = "quantity", nullable = false, precision = 18, scale = 3)
 	private BigDecimal quantity;
 
@@ -90,8 +94,17 @@ public class SalesDocumentLine extends CompanyScopedEntity {
 	/** A copy of this line with another line number, lot, packaging, quantities and price (lot split). */
 	SalesDocumentLine copy(CompanyScope scope, int newLineNo, Long newLotId, Long newPackagingId,
 			BigDecimal newQuantity, BigDecimal newQtyBase, BigDecimal newUnitPriceHt) {
-		return new SalesDocumentLine(scope, documentId, newLineNo, productId, newPackagingId, newLotId, description,
-				newQuantity, newQtyBase, newUnitPriceHt, discountPct, taxRateId, taxRatePct, unitCost, sourceLineId);
+		SalesDocumentLine copy = new SalesDocumentLine(scope, documentId, newLineNo, productId, newPackagingId,
+				newLotId, description, newQuantity, newQtyBase, newUnitPriceHt, discountPct, taxRateId, taxRatePct,
+				unitCost, sourceLineId);
+		copy.descriptionAr = descriptionAr;
+		return copy;
+	}
+
+	/** Sets the Arabic designation snapshot (blank = none). */
+	SalesDocumentLine descriptionAr(String nameAr) {
+		this.descriptionAr = nameAr == null || nameAr.isBlank() ? null : nameAr.trim();
+		return this;
 	}
 
 	void lineTotalHt(BigDecimal lineTotalHt) {
@@ -128,6 +141,10 @@ public class SalesDocumentLine extends CompanyScopedEntity {
 
 	String getDescription() {
 		return description;
+	}
+
+	String getDescriptionAr() {
+		return descriptionAr;
 	}
 
 	BigDecimal getQuantity() {

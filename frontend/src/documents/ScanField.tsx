@@ -18,6 +18,11 @@ export interface ScanFieldProps {
   disabled?: boolean
   /** lets the editor put the focus back here (after the last cell of the last line) */
   ref?: Ref<ScanFieldHandle>
+  /** sales: the customer's price level (the lookup answers that level's price) */
+  priceLevelId?: number | null
+  /** 'large': the counter screen */
+  size?: 'large' | 'middle'
+  autoFocus?: boolean
 }
 
 /**
@@ -26,7 +31,7 @@ export interface ScanFieldProps {
  * editor adds a line, or +1 on the last line if it is the same product and packaging); several → a short list
  * to pick from; none → a message. The field is emptied and keeps the focus, ready for the next scan.
  */
-export function ScanField({ onProduct, disabled, ref }: ScanFieldProps) {
+export function ScanField({ onProduct, disabled, ref, priceLevelId, size, autoFocus }: ScanFieldProps) {
   const { t } = useTranslation()
   const input = useRef<InputRef>(null)
   const [text, setText] = useState('')
@@ -51,7 +56,7 @@ export function ScanField({ onProduct, disabled, ref }: ScanFieldProps) {
     setBusy(true)
     setProblem(null)
     try {
-      const results = await lookupProducts(q)
+      const results = await lookupProducts(q, undefined, priceLevelId)
       if (results.length === 0) {
         setProblem(t('documents.scan.notFound', { q }))
       } else if (results.length === 1 || results[0].matchedBy !== 'NAME') {
@@ -82,6 +87,8 @@ export function ScanField({ onProduct, disabled, ref }: ScanFieldProps) {
         placeholder={t('documents.scan.placeholder')}
         value={text}
         disabled={disabled}
+        size={size}
+        autoFocus={autoFocus}
         // always a suffix: antd wraps the input only when there is one, toggling it would re-create the input (focus lost)
         suffix={<span style={{ display: 'inline-flex', width: 16 }}>{busy && <Spin size="small" />}</span>}
         enterButton={t('documents.scan.add')}

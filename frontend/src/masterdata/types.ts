@@ -258,11 +258,19 @@ export interface CompanySettings {
   taxRegime: TaxRegime
   /** stock may go below 0 (BLUEPRINT Group 5); PUT = the whole object, so it is ALWAYS sent */
   allowNegativeStock: boolean
+  /** highest line / global discount % without sales.price_override (report 17); ALWAYS sent (left out = 0) */
+  maxDiscountPct: number
+  /** default language of the printed documents (report 18); ALWAYS sent (left out = FR) */
+  documentLanguage: 'FR' | 'AR' | 'BILINGUAL'
+  /** share capital printed on the documents (V15); null = not printed; ALWAYS sent (left out = none) */
+  capitalSocial: number | null
+  /** read-only: a logo was uploaded (own endpoints /settings/company/logo) */
+  hasLogo: boolean
   /** read-only (DZD in v1) */
   currency: string
   updatedAt: string
 }
-export type CompanySettingsRequest = Omit<CompanySettings, 'id' | 'currency' | 'updatedAt'>
+export type CompanySettingsRequest = Omit<CompanySettings, 'id' | 'currency' | 'updatedAt' | 'hasLogo'>
 
 export interface DepotRow {
   id: number

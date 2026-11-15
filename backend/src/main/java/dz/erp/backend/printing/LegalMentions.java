@@ -14,7 +14,8 @@ import java.util.Map;
  *   <li>the label of the payment method line ({@link #PAYMENT_METHOD}) and of the stamp duty line
  *       ({@link #STAMP_DUTY}, printed only when the duty is above 0);</li>
  *   <li>the reference of a credit note to its invoice ({@link #CREDIT_NOTE_OF_INVOICE});</li>
- *   <li>the draft watermark ({@link #DRAFT}): a draft is not a legal document and has no number.</li>
+ *   <li>the draft watermark ({@link #DRAFT}): a draft is not a legal document and has no number;</li>
+ *   <li>the cancelled watermark ({@link #CANCELLED}): a cancelled proforma / delivery note / order printed again.</li>
  * </ul>
  */
 public final class LegalMentions {
@@ -42,6 +43,11 @@ public final class LegalMentions {
 	public static final Text CREDIT_NOTE_OF_INVOICE = new Text("Avoir sur la facture N°", "إشعار دائن عن الفاتورة رقم");
 
 	public static final Text DRAFT = new Text("BROUILLON", "مسودة");
+
+	/** Watermark of a cancelled document (printed again, e.g. for the archive): it has no value any more. */
+	public static final Text CANCELLED = new Text("ANNULÉ", "ملغى");
+
+	public static final Text CANCELLED_NOTICE = new Text("Document annulé – sans valeur", "وثيقة ملغاة – بدون قيمة");
 
 	public static final Text DRAFT_NOTICE = new Text("Document non validé – sans valeur légale",
 			"وثيقة غير مؤكدة – بدون قيمة قانونية");

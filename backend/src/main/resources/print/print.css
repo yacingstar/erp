@@ -124,3 +124,4 @@ table.lines .lot { font-size: 7.5pt; color: var(--muted); }
   font-size: 78pt; font-weight: 700; color: rgba(190, 0, 0, 0.13); z-index: 100; pointer-events: none;
   line-height: 1.1; }
 .watermark .ar { display: block; font-size: 0.9em; }
+.desc-ar { font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif; color: var(--muted); }

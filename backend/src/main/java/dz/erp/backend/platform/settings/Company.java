@@ -89,6 +89,10 @@ public class Company extends AuditedEntity {
 	@Column(name = "document_language", nullable = false)
 	private String documentLanguage = "FR";
 
+	/** Share capital printed on the documents; null = not printed. */
+	@Column(name = "capital_social", precision = 18, scale = 2)
+	private BigDecimal capitalSocial;
+
 	/** Read-only here (written by {@link CompanyLogoService}): not null = the company has a logo. */
 	@Column(name = "logo_content_type", insertable = false, updatable = false)
 	private String logoContentType;
@@ -123,12 +127,13 @@ public class Company extends AuditedEntity {
 		this.allowNegativeStock = Boolean.TRUE.equals(r.allowNegativeStock());
 		this.maxDiscountPct = r.maxDiscountPct() == null ? BigDecimal.ZERO : r.maxDiscountPct();
 		this.documentLanguage = r.documentLanguage() == null ? "FR" : r.documentLanguage();
+		this.capitalSocial = r.capitalSocial();
 	}
 
 	CompanySettingsDto.Response toResponse() {
 		return new CompanySettingsDto.Response(id, legalName, tradeName, legalForm, address, wilaya, commune, phone,
 				email, rc, nif, nis, ai, rib, bankName, taxRegime, allowNegativeStock, maxDiscountPct, documentLanguage,
-				logoContentType != null, currency, getUpdatedAt());
+				capitalSocial, logoContentType != null, currency, getUpdatedAt());
 	}
 
 	public Long getId() {
