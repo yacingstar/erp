@@ -152,13 +152,15 @@ class SalesControlsIntegrationTests extends SalesTestBase {
 			.params(tenant, s.companyId(), c2).update();
 		db.sql("""
 				INSERT INTO payment (tenant_id, company_id, direction, customer_id, number, status, method, amount,
-				                     treasury_account_id, validated_at)
-				VALUES (?, ?, 'IN', ?, 'RC-T-1', 'VALIDATED', 'CASH', 100, ?, now())""")
+				                     treasury_account_id, validated_at, partner_name)
+				VALUES (?, ?, 'IN', ?, 'RC-T-1', 'VALIDATED', 'CASH', 100, ?, now(), 'C2')""")
 			.params(tenant, s.companyId(), c2, cash).update();
 		db.sql("""
 				INSERT INTO payment (tenant_id, company_id, direction, customer_id, number, status, method, amount,
-				                     instrument_number, instrument_status, bounced_at, bounce_reason, validated_at)
-				VALUES (?, ?, 'IN', ?, 'RC-T-2', 'VALIDATED', 'CHEQUE', 500, 'CHQ1', 'BOUNCED', now(), 'sans provision', now())""")
+				                     instrument_number, instrument_status, bounced_at, bounce_reason, validated_at,
+				                     partner_name)
+				VALUES (?, ?, 'IN', ?, 'RC-T-2', 'VALIDATED', 'CHEQUE', 500, 'CHQ1', 'BOUNCED', now(), 'sans provision', now(),
+				        'C2')""")
 			.params(tenant, s.companyId(), c2).update();
 		String seller = customRoleUser(s, "Vendeur", Set.of("sales.view", "sales.create", "sales.validate",
 				"masterdata.cost.view"));

@@ -116,8 +116,8 @@ class CashSessionIntegrationTests extends PaymentsTestBase {
 		assertThat(dec(transfer.at("/in/amount"))).isEqualByComparingTo("300.00");
 		assertThat(transfer.at("/in/transferCounterpartId").asLong()).isEqualTo(transfer.at("/out/id").asLong());
 		assertThat(accountBalance(owner, bna)).isEqualByComparingTo("300.00");
-		// box movements: 238 + 119 - 50 + 20 - 300 = 27.00
-		assertThat(accountBalance(owner, caisse)).isEqualByComparingTo("27.00");
+		// box = real cash (prompt 21): opening adjustment 1000 + 238 + 119 - 50 + 20 - 300 = 1027.00
+		assertThat(accountBalance(owner, caisse)).isEqualByComparingTo("1027.00");
 
 		// ---------- close: counted 1020.00, expected 1000 + 27 = 1027.00 → difference -7.00 (by the database) ----------
 		JsonNode closed = owner.post("/api/treasury/cash-sessions/" + session + "/close", body("countedAmount", 1020,
@@ -131,6 +131,8 @@ class CashSessionIntegrationTests extends PaymentsTestBase {
 			.query(java.math.BigDecimal.class).single()).isEqualByComparingTo("-7.00");
 		assertThat(owner.post("/api/treasury/cash-sessions/" + session + "/close", body("countedAmount", 1)).code())
 			.isEqualTo("CASH_SESSION_CLOSED");
+		assertThat(accountBalance(owner, caisse)).as("the closing adjustment -7.00: balance = counted")
+			.isEqualByComparingTo("1020.00");
 
 		// ---------- closed: no cash sale, no expense, no transfer into the box ----------
 		assertThat(owner.post("/api/sales/counter", body("depotId", s.depotId(), "lines", List.of(sale(a, "1")))).code())
@@ -156,8 +158,10 @@ class CashSessionIntegrationTests extends PaymentsTestBase {
 
 		// ---------- movement history (newest first) ----------
 		JsonNode history = owner.get("/api/treasury/accounts/" + caisse + "/movements").body();
-		assertThat(history.at("/totalItems").asInt()).isEqualTo(5);
-		assertThat(history.at("/items/0/kind").asString()).isEqualTo("TRANSFER_OUT");
+		// 5 movements + the opening (+1000) and closing (-7) cash adjustments; the 2nd session opened at the balance
+		assertThat(history.at("/totalItems").asInt()).isEqualTo(7);
+		assertThat(history.at("/items/0/adjustment").asString()).isEqualTo("CLOSING");
+		assertThat(history.at("/items/1/kind").asString()).isEqualTo("TRANSFER_OUT");
 		assertThat(owner.get("/api/treasury/cash-sessions?accountId=" + caisse).at("/totalItems").asInt()).isEqualTo(2);
 		assertThat(second).isPositive();
 	}

@@ -10,10 +10,16 @@
  *    the 80 mm ticket opens in a new tab, the screen is ready for the next sale. Same confirmations as the editor
  *    (below cost, credit limit of a chosen customer); stock problems on the line row. Esc: empty the sale (asks).
  *
- * The payment itself is not recorded yet (phase F): no payment / cash-session feature here.
+ * Payment (prompt 21): the sale records its payment at once (server side, report 20):
+ *  - Espèces: needs the OPEN cash session of the depot's cash box. The screen shows the session state; closed = a
+ *    clear banner and « Ouvrir la caisse » (treasury.cash_session) instead of the Encaisser button (NO_OPEN_CASH_SESSION
+ *    from the server shows the same banner); after each sale the session's expected cash is refreshed;
+ *  - Chèque: number, bank and due date required (drawer optional); Carte / Virement: the bank account to choose when
+ *    there are several (users who may list the accounts); À terme: only for a chosen customer, never Client comptoir.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Col, Flex, Layout, Modal, Result, Row, Segmented, Select, Table, Tag, Typography, theme } from 'antd'
+import { Alert, App, Button, Card, Col, DatePicker, Flex, Input, Layout, Modal, Result, Row, Segmented, Select, Table, Tag, Typography, theme } from 'antd'
+import dayjs from 'dayjs'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -29,12 +35,17 @@ import { ScanField, type ScanFieldHandle } from '../documents/ScanField'
 import type { EditorLine } from '../documents/types'
 import { formatMoney, formatPrice, formatQuantity } from '../format/number'
 import type { PartnerListItem, PriceGrid } from '../masterdata/types'
+import { useAccountOptions } from '../payments/accountOptions'
+import { CASH_ACCOUNTS_KEY, useCashAccounts } from '../payments/api'
+import { OpenSessionModal } from '../payments/OpenSessionModal'
+import type { CashAccount } from '../payments/types'
 import { useSalesSettings, salesApi } from './api'
 import { addToCounter, changeToGive, counterDepotKey, levelPriceOf, safeStorage, stepQuantity, ticketUrl } from './counterLogic'
 import { EXPOSURE_KEY, useExposure } from './exposure'
 import { ExposureView } from './ExposurePanel'
 import { isConfirmationError, sendWithConfirmations, useSaleConfirmations } from './SaleConfirmations'
-import { PAYMENT_METHODS, taxFlags } from './salesDocument'
+import { counterMethods, missingChequeFields, type ChequeFields } from './counterPayment'
+import { taxFlags } from './salesDocument'
 import type { PaymentMethod, SalesConfirmations, SalesDetail } from './types'
 
 interface LastSale {
@@ -72,7 +83,11 @@ export default function CounterPage() {
 
   const [lines, setLines] = useState<EditorLine[]>([])
   const [chosenCustomerId, setChosenCustomerId] = useState<number | null>(null)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH')
+  const [chosenMethod, setPaymentMethod] = useState<PaymentMethod>('CASH')
+  const [cheque, setCheque] = useState<ChequeFields>({ number: '', bank: '', dueDate: null, drawer: '' })
+  const [chequeChecked, setChequeChecked] = useState(false)
+  const [bankAccountId, setBankAccountId] = useState<number | undefined>(undefined)
+  const [openingBox, setOpeningBox] = useState<CashAccount | null>(null)
   const [given, setGiven] = useState<number | null>(null)
   const [errors, setErrors] = useState<DocumentErrors>(NO_ERRORS)
   const [busy, setBusy] = useState(false)
@@ -98,6 +113,19 @@ export default function CounterPage() {
   const exposure = useExposure(customerId)
   const priceLevelId = exposure.data?.priceLevelId
   const isComptoir = chosenCustomerId === null
+  // À terme only for a chosen customer (Client comptoir pays now)
+  const methods = counterMethods(isComptoir)
+  const paymentMethod: PaymentMethod = methods.includes(chosenMethod) ? chosenMethod : 'CASH'
+
+  // ---------- cash session of the depot's cash box ----------
+  const canOpenSession = hasPermission('treasury.cash_session')
+  const cashBoxes = useCashAccounts(hasPermission('treasury.view') || canOpenSession)
+  const depotBoxes = (cashBoxes.data ?? []).filter((b) => b.depotId === depotId)
+  const openBox = depotBoxes.find((b) => b.openSession !== undefined)
+  const sessionClosed = cashBoxes.data !== undefined && openBox === undefined
+  const [serverSaysClosed, setServerSaysClosed] = useState(false)
+  const cashBlocked = sessionClosed || (serverSaysClosed && openBox === undefined)
+  const bankOptions = useAccountOptions().options.filter((o) => o.kind === 'BANK' || o.kind === 'CCP')
   const canOverridePrice = hasPermission('sales.price_override')
   const confirmations = useSaleConfirmations({
     currency: me.currentCompany?.currency,
@@ -150,6 +178,8 @@ export default function CounterPage() {
     setLines([])
     setChosenCustomerId(null)
     setPaymentMethod('CASH')
+    setCheque({ number: '', bank: '', dueDate: null, drawer: '' })
+    setChequeChecked(false)
     setGiven(null)
     setErrors(NO_ERRORS)
     focusScan()
@@ -172,6 +202,16 @@ export default function CounterPage() {
       void message.warning(t('sales.counter.notEnoughGiven'))
       return
     }
+    if (cash && cashBlocked) {
+      if (canOpenSession && depotBoxes.length > 0) setOpeningBox(depotBoxes[0])
+      else void message.warning(t('sales.counter.cashClosed'))
+      return
+    }
+    if (paymentMethod === 'CHEQUE' && missingChequeFields(cheque).length > 0) {
+      setChequeChecked(true)
+      void message.warning(t('sales.counter.chequeRequired'))
+      return
+    }
     setBusy(true)
     setErrors(NO_ERRORS)
     const amountGiven = given
@@ -184,6 +224,15 @@ export default function CounterPage() {
               customerId: chosenCustomerId,
               depotId,
               paymentMethod: method,
+              treasuryAccountId: method === 'CARD' || method === 'TRANSFER' ? (bankAccountId ?? null) : null,
+              ...(method === 'CHEQUE'
+                ? {
+                    instrumentNumber: cheque.number.trim(),
+                    instrumentBank: cheque.bank.trim(),
+                    instrumentDueDate: cheque.dueDate,
+                    drawerName: cheque.drawer.trim() === '' ? null : cheque.drawer.trim(),
+                  }
+                : {}),
               lines: lines.map((l) => ({
                 productId: l.productId,
                 packagingId: l.packagingId,
@@ -198,6 +247,10 @@ export default function CounterPage() {
               intercepted.current = error
               setAsking(true)
             } else {
+              if ((error as ApiError).code === 'NO_OPEN_CASH_SESSION') {
+                setServerSaysClosed(true)
+                void queryClient.invalidateQueries({ queryKey: CASH_ACCOUNTS_KEY })
+              }
               showError(error)
             }
             return null
@@ -223,6 +276,9 @@ export default function CounterPage() {
       })
       void queryClient.invalidateQueries({ queryKey: ['stock'] })
       void queryClient.invalidateQueries({ queryKey: ['sales'] })
+      // the session's cash total (and the payments lists) change with every sale
+      void queryClient.invalidateQueries({ queryKey: ['treasury'] })
+      void queryClient.invalidateQueries({ queryKey: ['payments'] })
       reset()
     } finally {
       setBusy(false)
@@ -251,12 +307,12 @@ export default function CounterPage() {
   }
 
   function nextPaymentMethod() {
-    setPaymentMethod((current) => PAYMENT_METHODS[(PAYMENT_METHODS.indexOf(current) + 1) % PAYMENT_METHODS.length])
+    setPaymentMethod(methods[(methods.indexOf(paymentMethod) + 1) % methods.length])
   }
 
   // ---------- keyboard: F2 customer, F4 payment, F9 encaisser, Esc clear ----------
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    const dialogOpen = pickingCustomer || asking || confirmations.open || depotId === undefined
+    const dialogOpen = pickingCustomer || asking || confirmations.open || depotId === undefined || openingBox !== null
     if (event.key === 'F2') {
       event.preventDefault()
       if (!dialogOpen) setPickingCustomer(true)
@@ -358,6 +414,29 @@ export default function CounterPage() {
             <Flex vertical gap={12}>
               {lastSale !== null && <LastSalePanel sale={lastSale} currency={currency} />}
 
+              {cashBlocked ? (
+                <Alert
+                  type="error"
+                  showIcon
+                  data-testid="cash-closed-banner"
+                  title={t('sales.counter.cashClosedTitle')}
+                  description={t(canOpenSession ? 'sales.counter.cashClosedText' : 'sales.counter.cashClosedNoRight')}
+                  action={
+                    canOpenSession && depotBoxes.length > 0 ? (
+                      <Button type="primary" onClick={() => setOpeningBox(depotBoxes[0])}>
+                        {t('payments.cash.open')}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                openBox?.openSession !== undefined && (
+                  <Typography.Text type="secondary" data-testid="session-expected">
+                    {t('sales.counter.sessionExpected', { box: openBox.code, amount: formatMoney(openBox.openSession.expectedAmount, currency) })}
+                  </Typography.Text>
+                )
+              )}
+
               <Card
                 size="small"
                 title={t('sales.counter.customer')}
@@ -383,8 +462,21 @@ export default function CounterPage() {
                     setPaymentMethod(value)
                     focusScan()
                   }}
-                  options={PAYMENT_METHODS.map((m) => ({ value: m, label: t(`sales.paymentMethods.${m}`) }))}
+                  options={methods.map((m) => ({ value: m, label: t(`sales.paymentMethods.${m}`) }))}
                 />
+                {paymentMethod === 'CHEQUE' && (
+                  <ChequeInputs value={cheque} onChange={setCheque} showErrors={chequeChecked} />
+                )}
+                {(paymentMethod === 'CARD' || paymentMethod === 'TRANSFER') && bankOptions.length > 1 && (
+                  <Select<number>
+                    style={{ width: '100%', marginTop: 8 }}
+                    aria-label={t('payments.fields.account')}
+                    placeholder={t('payments.fields.account')}
+                    value={bankAccountId}
+                    onChange={setBankAccountId}
+                    options={bankOptions}
+                  />
+                )}
               </Card>
 
               <Card size="small">
@@ -418,17 +510,31 @@ export default function CounterPage() {
                 )}
               </Card>
 
-              <Button
-                type="primary"
-                size="large"
-                block
-                style={{ height: 64, fontSize: 22 }}
-                loading={busy}
-                disabled={lines.length === 0 || depotId === undefined}
-                onClick={() => void checkout()}
-              >
-                {t('sales.counter.checkout')}
-              </Button>
+              {cash && cashBlocked ? (
+                <Button
+                  type="primary"
+                  danger
+                  size="large"
+                  block
+                  style={{ height: 64, fontSize: 22 }}
+                  disabled={!canOpenSession || depotBoxes.length === 0}
+                  onClick={() => setOpeningBox(depotBoxes[0] ?? null)}
+                >
+                  {t('payments.cash.open')}
+                </Button>
+              ) : (
+                <Button
+                  type="primary"
+                  size="large"
+                  block
+                  style={{ height: 64, fontSize: 22 }}
+                  loading={busy}
+                  disabled={lines.length === 0 || depotId === undefined}
+                  onClick={() => void checkout()}
+                >
+                  {t('sales.counter.checkout')}
+                </Button>
+              )}
             </Flex>
           </Col>
         </Row>
@@ -468,7 +574,60 @@ export default function CounterPage() {
         />
       </Modal>
       {me.depots.length === 0 && <Result status="warning" title={t('sales.counter.noDepot')} />}
+      <OpenSessionModal
+        key={openingBox?.id ?? 'none'}
+        box={openingBox}
+        currency={currency}
+        onClose={() => {
+          setOpeningBox(null)
+          focusScan()
+        }}
+        onOpened={() => setServerSaysClosed(false)}
+      />
     </Layout>
+  )
+}
+
+/** Chèque: number, bank and due date required; drawer (tireur) optional. */
+function ChequeInputs({ value, onChange, showErrors }: { value: ChequeFields; onChange: (v: ChequeFields) => void; showErrors: boolean }) {
+  const { t } = useTranslation()
+  const missing = showErrors ? missingChequeFields(value) : []
+  return (
+    <Flex vertical gap={6} style={{ marginTop: 8 }} data-testid="cheque-fields">
+      <Input
+        aria-label={t('payments.fields.instrumentNumber')}
+        placeholder={t('payments.fields.instrumentNumber')}
+        status={missing.includes('number') ? 'error' : undefined}
+        value={value.number}
+        onChange={(e) => onChange({ ...value, number: e.target.value })}
+      />
+      <Input
+        aria-label={t('payments.fields.instrumentBank')}
+        placeholder={t('payments.fields.instrumentBank')}
+        status={missing.includes('bank') ? 'error' : undefined}
+        value={value.bank}
+        onChange={(e) => onChange({ ...value, bank: e.target.value })}
+      />
+      <DatePicker
+        aria-label={t('payments.fields.instrumentDueDate')}
+        placeholder={t('payments.fields.instrumentDueDate')}
+        format="DD/MM/YYYY"
+        status={missing.includes('dueDate') ? 'error' : undefined}
+        value={value.dueDate === null ? null : dayjs(value.dueDate)}
+        onChange={(d) => onChange({ ...value, dueDate: d === null ? null : d.format('YYYY-MM-DD') })}
+      />
+      <Input
+        aria-label={t('payments.fields.drawerName')}
+        placeholder={t('payments.fields.drawerName')}
+        value={value.drawer}
+        onChange={(e) => onChange({ ...value, drawer: e.target.value })}
+      />
+      {missing.length > 0 && (
+        <Typography.Text type="danger" role="alert">
+          {t('sales.counter.chequeRequired')}
+        </Typography.Text>
+      )}
+    </Flex>
   )
 }
 

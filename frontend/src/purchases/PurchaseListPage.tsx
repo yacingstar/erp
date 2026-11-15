@@ -9,6 +9,7 @@ import { SupplierSelect } from '../documents/fields'
 import { formatDate } from '../format/date'
 import { formatMoney } from '../format/number'
 import { KIND_OF_TYPE, PURCHASE_LIST_KEY, purchasePath, purchasesApi, TYPE_OF_KIND } from './api'
+import { PaidStatusTag } from '../payments/InstrumentStatusTag'
 import { ReceptionStatusTag } from './ReceptionStatusTag'
 import type { PurchaseDocType, PurchaseListItem } from './types'
 
@@ -47,6 +48,7 @@ export default function PurchaseListPage() {
           {docType === 'INVOICE' && row.status !== 'CANCELLED' && (
             <Tag>{t(row.movesStock ? 'purchases.invoiceMode.direct' : 'purchases.invoiceMode.fromReceipts')}</Tag>
           )}
+          {docType === 'INVOICE' && <PaidStatusTag status={row.paymentStatus} />}
           {docType === 'CREDIT_NOTE' && (
             <Tag>{t(row.movesStock ? 'purchases.creditKind.returnsGoods' : 'purchases.creditKind.financial')}</Tag>
           )}
@@ -61,6 +63,17 @@ export default function PurchaseListPage() {
       align: 'end',
       render: (value: number) => formatMoney(value),
     },
+    ...(docType === 'INVOICE'
+      ? [
+          {
+            key: 'remainingTtc',
+            title: t('payments.remaining'),
+            dataIndex: 'remainingTtc',
+            align: 'end' as const,
+            render: (value?: number) => (value === undefined ? '' : formatMoney(value)),
+          },
+        ]
+      : []),
   ]
 
   return (

@@ -1,12 +1,15 @@
-import { Select } from 'antd'
+import { Button, Select } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 import { useSession } from '../auth/session'
 import { EntityDrawer } from '../crud/EntityDrawer'
 import { activeColumn } from '../crud/activeColumn'
 import { ListPage } from '../crud/ListPage'
 import { useDrawerSelection } from '../crud/useDrawerSelection'
 import { formatMoney } from '../format/number'
+import { statementPath } from '../payments/api'
+import { OpeningBalanceTab } from '../payments/OpeningBalanceTab'
 import { customers, suppliers } from './api'
 import { ImportButton } from './import/ImportButton'
 import { usePriceLevelOptions } from './options'
@@ -38,6 +41,11 @@ export function PartnersPage({ kind }: { kind: 'customer' | 'supplier' }) {
   const levelName = (id: number | null) => levels.options.find((level) => level.value === id)?.label ?? ''
   const detail = drawer.detail
   const isCounter = isCustomer && (detail as CustomerDetail | undefined)?.counterCustomer === true
+  const navigate = useNavigate()
+  const partnerType = isCustomer ? 'CUSTOMER' : 'SUPPLIER'
+  // payments (report 21): the opening balance tab and the statement, for users who may see them
+  const canSeeOpening = hasPermission('payments.view') || hasPermission('treasury.view')
+  const editedId = drawer.isEdit ? detail?.id : undefined
 
   return (
     <>
@@ -114,6 +122,25 @@ export function PartnersPage({ kind }: { kind: 'customer' | 'supplier' }) {
             : isCustomer ? 'customers.new' : 'suppliers.new',
         )}
         width={720}
+        extraTabs={
+          canSeeOpening && !isCounter
+            ? [
+                {
+                  key: 'opening',
+                  label: t('payments.opening.tab'),
+                  disabled: editedId === undefined,
+                  children: editedId === undefined ? null : <OpeningBalanceTab partnerType={partnerType} partnerId={editedId} />,
+                },
+              ]
+            : undefined
+        }
+        footerNote={
+          editedId !== undefined && hasPermission('payments.view') ? (
+            <div>
+              <Button onClick={() => void navigate(statementPath(partnerType, editedId))}>{t('payments.statement.button')}</Button>
+            </div>
+          ) : undefined
+        }
         loading={drawer.loading}
         loadError={drawer.loadError}
         readOnly={!hasPermission('masterdata.edit')}

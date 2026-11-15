@@ -4,6 +4,7 @@
  */
 
 import type { DocumentStatus } from '../documents/types'
+import type { PaidStatus, Settlement } from '../payments/types'
 
 export type { DocumentStatus }
 export type PurchaseDocType = 'ORDER' | 'RECEIPT' | 'INVOICE' | 'CREDIT_NOTE'
@@ -45,6 +46,9 @@ export interface PurchaseListItem {
   totalTtc: number
   receptionStatus?: ReceptionStatus
   createdAt: string
+  /** validated invoices only (report 20) */
+  paymentStatus?: PaidStatus
+  remainingTtc?: number
 }
 
 export interface PurchaseTotals {
@@ -133,6 +137,8 @@ export interface PurchaseDetail {
   movesStock: boolean
   paymentMethod?: PaymentMethod
   totals: PurchaseTotals
+  /** validated invoices only: credit notes, payments, remaining, UNPAID / PARTIAL / PAID */
+  settlement?: Settlement
   taxes: PurchaseTaxLine[]
   lines: PurchaseLine[]
   landedCosts: LandedCost[]

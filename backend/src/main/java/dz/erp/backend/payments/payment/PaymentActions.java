@@ -28,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>
  * Validation order: still a draft → partner → method complete (account, cheque fields) → account usable and fitting →
  * allocations still within what remains to pay (targets locked) → number RC- (IN) / DC- (OUT) → treasury movement
- * for CASH / TRANSFER / CARD (a cash box: in its open session, else NO_OPEN_CASH_SESSION) → VALIDATED.
+ * for CASH / TRANSFER / CARD (a cash box: in its open session, else NO_OPEN_CASH_SESSION) → partner snapshot (V17:
+ * name, address, fiscal ids, printed on the receipt) → VALIDATED.
  */
 @Service
 @Transactional
@@ -86,6 +87,7 @@ public class PaymentActions {
 			ledger.post(account, p.isIn() ? TreasuryLedger.PAYMENT_IN : TreasuryLedger.PAYMENT_OUT, signed, p.getId(),
 					number + " · " + partner.name(), null);
 		}
+		p.snapshot(reads.snapshot(p));
 		p.validate(number, currentUserId());
 		payments.flush();
 	}

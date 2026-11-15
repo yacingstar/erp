@@ -16,7 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * PDF of a payment: « Reçu de paiement » (IN) or « Bon de décaissement » (OUT), FR / AR / bilingual, with its
  * allocations and the amount in words. A draft prints with the "BROUILLON" watermark, a cancelled payment with
- * "ANNULÉ". The partner block is the CURRENT customer / supplier (a payment has no snapshot columns).
+ * "ANNULÉ". The partner block is the snapshot taken at validation (V17); a draft prints the CURRENT customer /
+ * supplier.
  * Not {@code @Transactional}: the model is read in {@link Model}'s own read-only transaction, then the PDF is made
  * without holding a database connection.
  */
@@ -61,7 +62,12 @@ public class PaymentPrintService {
 			Payment p = reads.find(id);
 			PaymentDto.Detail d = reads.detail(p);
 			PrintDocument.Party party;
-			if (p.isIn()) {
+			Payment.PartnerSnapshot snap = p.partnerSnapshot().orElse(null);
+			if (snap != null) {
+				party = new PrintDocument.Party(snap.name(), snap.address(), snap.wilaya(), snap.rc(), snap.nif(),
+						snap.nis(), snap.ai(), null, false);
+			}
+			else if (p.isIn()) {
 				CustomerDirectory.CustomerInfo c = customers.customer(p.getCustomerId()).orElseThrow();
 				party = new PrintDocument.Party(c.name(), c.address(), c.wilaya(), c.rc(), c.nif(), c.nis(), c.ai(),
 						c.taxRegime(), c.tvaExempt());

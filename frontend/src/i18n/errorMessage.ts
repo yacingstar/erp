@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import dayjs from 'dayjs'
 import i18n from '.'
 import { ApiError } from '../api/client'
+import { formatMoney } from '../format/number'
 
 /**
  * True when the server cannot be reached: no network at all (NETWORK_ERROR) or a proxy / gateway that answers
@@ -41,8 +42,17 @@ export function errorMessage(t: TFunction, error: unknown): string {
  */
 function valuesFor(error: ApiError): Record<string, unknown> {
   const { lockedUntil, subscriptionEndsOn, usedBy } = error.details
+  // amounts of the payments errors (INSUFFICIENT_CASH, ALLOCATION_EXCEEDS_REMAINING, ACCOUNT_BALANCE_NOT_ZERO)
+  const amounts: Record<string, string> = {}
+  for (const name of ['balance', 'remaining', 'requested']) {
+    const value = error.details[name]
+    if (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value)))) {
+      amounts[name] = formatMoney(Number(value))
+    }
+  }
   return {
     ...error.details,
+    ...amounts,
     until: typeof lockedUntil === 'string' ? dayjs(lockedUntil).format('L LT') : '',
     date: typeof subscriptionEndsOn === 'string' ? dayjs(subscriptionEndsOn).format('L') : '',
     used: usedByText(usedBy),

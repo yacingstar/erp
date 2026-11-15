@@ -14,8 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
  * in ONE transaction, with the permission sales.counter only (a cashier has neither sales.create nor
  * sales.validate). Customer COMPTOIR by default (or a chosen one), payment CASH by default (so the stamp duty
  * applies), depot from the request (the user must have access to it). Same price / discount / below-cost / stock
- * rules as any direct invoice; the credit check is skipped for COMPTOIR (never limited) but applies to a chosen
- * customer with a credit limit.
+ * rules as any direct invoice; the credit check is skipped for COMPTOIR (never limited) and for a sale paid at once:
+ * it applies only to a chosen customer with a credit limit buying "à terme" (TERM, prompt 21).
  * <p>
  * <p>
  * Payment (prompt 20): unless the method is TERM, the invoice is paid at once. After the validation, still in the SAME

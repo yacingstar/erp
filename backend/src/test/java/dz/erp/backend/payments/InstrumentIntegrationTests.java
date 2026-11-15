@@ -202,7 +202,8 @@ class InstrumentIntegrationTests extends PaymentsTestBase {
 		assertThat(owner.get(PAYMENTS + "/" + id).at("/status").asString()).isEqualTo("VALIDATED");
 
 		// with a session open again: CANCELLED, reversal -300.00 in the NEW session, I4 owed again
-		long newSession = openCashSession(s, "0");
+		// opened at the box balance (prompt 21: opening at 0 would take the 310.00 out, and the 300.00 couldn't go back)
+		long newSession = owner.post("/api/treasury/cash-sessions", body("accountId", cashBox(s))).id();
 		JsonNode cancelled = owner.post(PAYMENTS + "/" + id + "/cancel", body("reason", "Erreur de saisie")).body();
 		assertThat(cancelled.at("/status").asString()).isEqualTo("CANCELLED");
 		assertThat(cancelled.at("/cancelReason").asString()).isEqualTo("Erreur de saisie");

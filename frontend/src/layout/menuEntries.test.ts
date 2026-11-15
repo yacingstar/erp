@@ -45,8 +45,15 @@ describe('menu sub-entries', () => {
     expect(entries('sales', ['sales.create'])).toEqual([])
   })
 
-  it('an area without sub-entries has none, whatever the permissions', () => {
-    expect(entries('payments', ['payments.view', 'sales.view', 'platform.settings.edit'])).toEqual([])
+  it('Paiements: each screen by its permission; Caisses with treasury.view OR treasury.cash_session', () => {
+    expect(entries('payments', ['payments.view'])).toEqual(['payment-receipts', 'payment-disbursements', 'instruments', 'statements'])
+    expect(entries('payments', ['treasury.cash_session'])).toEqual(['cash'])
+    expect(entries('payments', ['treasury.view'])).toEqual(['cash', 'treasury-accounts'])
+    expect(entries('payments', ['reports.finance'])).toEqual(['receivables', 'payables'])
+    expect(entries('payments', ['sales.view', 'platform.settings.edit'])).toEqual([])
+    // a cashier (payments.view, receive, cash session) sees the area and its screens
+    expect(visibleMenuAreas(['payments.view', 'treasury.cash_session']).map((a) => a.key)).toContain('payments')
+    expect(visibleMenuAreas(['reports.finance']).map((a) => a.key)).toContain('payments')
   })
 
   it('a user with both permissions sees both folders; a manager of users sees Paramètres but no screen in it', () => {
@@ -62,7 +69,7 @@ describe('menu sub-entries', () => {
 
   it('every sub-entry lives under the URL of its area and has its own path', () => {
     const paths = MENU_AREAS.flatMap((a) => (a.children ?? []).map((entry) => ({ area: a.path, path: entry.path })))
-    expect(paths.length).toBe(22) // 5 sales + 5 master data + 3 settings + 4 purchases + 5 stock
+    expect(paths.length).toBe(30) // 5 sales + 5 master data + 3 settings + 4 purchases + 5 stock + 8 payments
     for (const { area: areaPath, path } of paths) expect(path.startsWith(areaPath + '/')).toBe(true)
     expect(new Set(paths.map((p) => p.path)).size).toBe(paths.length)
   })

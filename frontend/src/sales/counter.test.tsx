@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Me } from '../api/auth'
 import type { ProductLookupResult } from '../documents/types'
@@ -191,6 +191,7 @@ describe('counter screen', () => {
       customerId: null,
       depotId: 7,
       paymentMethod: 'CASH',
+      treasuryAccountId: null,
       lines: [{ productId: 1, packagingId: null, quantity: 2, unitPriceHt: null, discountPct: 0 }],
     })
     await waitFor(() => expect(screen.getByTestId('last-sale').textContent).toContain(`Vente FA-2026-00042 enregistrée — ${formatMoney(357)}`))
@@ -280,5 +281,102 @@ describe('counter screen', () => {
     expect(document.documentElement.dir).toBe('rtl')
     expect(await screen.findByText('البيع بالمنضدة')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'تحصيل (F9)' })).toBeTruthy()
+  })
+})
+
+describe('counter screen: payment and cash session (prompt 21)', () => {
+  const CAISSIER = [...CASHIER, 'payments.view', 'payments.receive', 'treasury.cash_session']
+  const box = (open: boolean) => ({
+    id: 9,
+    code: 'CAISSE',
+    name: 'Caisse principale',
+    depotId: 7,
+    depotCode: 'PRIN',
+    balance: 1000,
+    ...(open
+      ? { openSession: { id: 30, accountId: 9, accountCode: 'CAISSE', accountName: 'Caisse principale', status: 'OPEN', openedAt: '2026-11-15T07:00:00Z', openingAmount: 1000, expectedAmount: 1357 } }
+      : {}),
+  })
+
+  it('caisse fermée: a clear banner and « Ouvrir la caisse » instead of Encaisser; F9 opens the dialog with the balance proposed', async () => {
+    const calls = backend((_method, url) => (url === '/api/treasury/cash-accounts' ? [200, [box(false)]] : undefined))
+    await open({ permissions: CAISSIER })
+    await waitFor(() => expect(screen.getByTestId('cash-closed-banner').textContent).toContain('Caisse fermée'))
+    expect(screen.queryByRole('button', { name: 'Encaisser (F9)' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Ouvrir la caisse' }).length).toBeGreaterThanOrEqual(1)
+    await scan('RIZ5')
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    await key('F9')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText<HTMLInputElement>('Fond de caisse (espèces comptées)').value).toBe('1000')
+    expect(counterCalls(calls)).toHaveLength(0)
+  })
+
+  it('caisse ouverte: no banner, Encaisser is there and the session shows its expected cash', async () => {
+    backend((_method, url) => (url === '/api/treasury/cash-accounts' ? [200, [box(true)]] : undefined))
+    await open({ permissions: CAISSIER })
+    await waitFor(() => expect(screen.getByTestId('session-expected').textContent).toBe(`Caisse CAISSE ouverte — espèces attendues : ${formatMoney(1357)}`))
+    expect(screen.queryByTestId('cash-closed-banner')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Encaisser (F9)' })).toBeTruthy()
+  })
+
+  it('NO_OPEN_CASH_SESSION from the server shows the banner', async () => {
+    backend((method, url) => {
+      if (url === '/api/treasury/cash-accounts') return [200, [box(true)]]
+      if (method === 'POST' && url === '/api/sales/counter') return [409, { code: 'NO_OPEN_CASH_SESSION', message: 'x', details: { treasuryAccountId: 9 } }]
+      return undefined
+    })
+    await open({ permissions: CAISSIER })
+    await waitFor(() => expect(screen.getByTestId('session-expected')).toBeTruthy())
+    await scan('RIZ5')
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    await key('F9')
+    expect(await screen.findByText('La caisse est fermée : ouvrez la caisse avant d\'encaisser en espèces.')).toBeTruthy()
+  })
+
+  it('cheque: number, bank and due date are required before sending; then they are in the request', async () => {
+    const calls = backend((method, url) => {
+      if (url === '/api/treasury/cash-accounts') return [200, [box(true)]]
+      if (method === 'POST' && url === '/api/sales/counter') return [201, { ...soldInvoice(178.5), paymentMethod: 'CHEQUE' }]
+      return undefined
+    })
+    await open({ permissions: CAISSIER })
+    await scan('RIZ5')
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    await key('F4') // CASH → CHEQUE
+    await waitFor(() => expect(screen.getByTestId('cheque-fields')).toBeTruthy())
+    await key('F9')
+    await waitFor(() => expect(screen.getAllByText("Chèque : numéro, banque et date d'échéance obligatoires.").length).toBeGreaterThan(0))
+    expect(screen.getAllByText('Chèque : numéro, banque et date d\'échéance obligatoires.').length).toBeGreaterThan(0)
+    expect(counterCalls(calls)).toHaveLength(0)
+
+    fireEvent.change(screen.getByLabelText('N° du chèque / de la traite'), { target: { value: 'CH-77' } })
+    fireEvent.change(screen.getByLabelText('Banque'), { target: { value: 'BADR' } })
+    const due = screen.getByLabelText<HTMLInputElement>("Date d'échéance")
+    fireEvent.mouseDown(due)
+    fireEvent.change(due, { target: { value: '30/11/2026' } })
+    fireEvent.keyDown(due, { key: 'Enter', code: 'Enter', keyCode: 13 })
+    await key('F9')
+    await waitFor(() => expect(counterCalls(calls)).toHaveLength(1))
+    expect(counterCalls(calls)[0].body).toMatchObject({
+      paymentMethod: 'CHEQUE',
+      instrumentNumber: 'CH-77',
+      instrumentBank: 'BADR',
+      instrumentDueDate: '2026-11-30',
+      drawerName: null,
+    })
+  })
+
+  it('« À terme » is offered only for a chosen customer, never for the Client comptoir', async () => {
+    backend()
+    await open()
+    await waitFor(() => expect(screen.getByTestId('counter-customer').textContent).toBe('Client comptoir'))
+    const methods = () => [...document.querySelectorAll('.ant-segmented-item-label')].map((l) => l.textContent)
+    expect(methods()).toContain('Carte')
+    expect(methods()).not.toContain('À terme')
+    // F4 cycles over the four methods only: back to Espèces after Carte
+    for (let i = 0; i < 4; i += 1) await key('F4')
+    const selected = [...document.querySelectorAll('.ant-segmented-item-selected')].map((item) => item.textContent)
+    expect(selected).toContain('Espèces')
   })
 })
