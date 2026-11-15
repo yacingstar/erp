@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!--
+  A4 customer / supplier statement (relevé de compte): opening line, every movement of the period with the running
+  balance, totals, closing balance. Model: v = printing.internal.StatementView (already formatted); shared pieces from
+  layout.html; look in print.css. The table header repeats on every page.
+-->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${v.lang().htmlLang()}" th:dir="${v.lang().dir()}"
+      th:classappend="${v.lang().bilingual()} ? 'bi'">
+<head>
+  <meta charset="utf-8">
+  <title th:text="${v.footerLeft()}">Relevé</title>
+  <link rel="stylesheet" href="print.css">
+  <style th:inline="css" th:if="${v.lang().dir() == 'ltr'}">
+    @page {
+      @bottom-left { content: "[[${v.footerLeft()}]]"; font-family: "Noto Sans", "Noto Naskh Arabic", sans-serif;
+        font-size: 7.5pt; color: #555; }
+      @bottom-right { content: "[[${v.pageLabel()}]] " counter(page) " / " counter(pages);
+        font-family: "Noto Sans", "Noto Naskh Arabic", sans-serif; font-size: 7.5pt; color: #555; }
+    }
+  </style>
+  <style th:inline="css" th:if="${v.lang().dir() == 'rtl'}">
+    @page {
+      @bottom-right { content: "[[${v.footerLeft()}]]"; direction: rtl; text-align: right;
+        font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif; font-size: 8pt; color: #555; }
+      @bottom-left { content: counter(page) " / " counter(pages) " [[${v.pageLabel()}]]"; direction: ltr;
+        text-align: left; font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif; font-size: 8pt; color: #555; }
+    }
+  </style>
+</head>
+<body>
+<div class="header">
+  <div th:replace="~{print/layout :: company}"></div>
+  <div th:replace="~{print/layout :: doc}"></div>
+</div>
+
+<div class="parties">
+  <div th:replace="~{print/layout :: party}"></div>
+</div>
+
+<div class="meta-line"><span class="k"><th:block th:replace="~{print/layout :: lbl('period')}"></th:block> :</span>
+  <span class="num" th:text="${v.period()}">01/01/2026 – 31/03/2026</span>
+  <th:block th:if="${v.partnerCode() != null}"> · <span class="k"><th:block th:replace="~{print/layout :: lbl('code')}"></th:block> :</span>
+    <span class="num" th:text="${v.partnerCode()}">C001</span></th:block>
+  · <span class="num" th:text="${v.currency()}">DA</span></div>
+
+<table class="lines">
+  <thead>
+  <tr>
+    <th><th:block th:replace="~{print/layout :: lbl('date')}"></th:block></th>
+    <th><th:block th:replace="~{print/layout :: lbl('document')}"></th:block></th>
+    <th><th:block th:replace="~{print/layout :: lbl('number')}"></th:block></th>
+    <th><th:block th:replace="~{print/layout :: lbl('references')}"></th:block></th>
+    <th class="n"><th:block th:replace="~{print/layout :: lbl('debit')}"></th:block></th>
+    <th class="n"><th:block th:replace="~{print/layout :: lbl('credit')}"></th:block></th>
+    <th class="n"><th:block th:replace="~{print/layout :: lbl('balance')}"></th:block></th>
+  </tr>
+  </thead>
+  <tbody>
+  <tr class="strong">
+    <td colspan="6"><th:block th:replace="~{print/layout :: lbl('openingLine')}"></th:block></td>
+    <td class="n"><span class="num" th:text="${v.openingBalance()}">0,00</span></td>
+  </tr>
+  <tr th:each="l : ${v.lines()}">
+    <td><span class="num" th:text="${l.date()}">01/01/2026</span></td>
+    <td><th:block th:replace="~{print/layout :: lbl(${l.kindKey()})}"></th:block></td>
+    <td><span class="num" th:text="${l.number()}">FA-2026-00001</span></td>
+    <td><span dir="auto" th:text="${l.reference()}"></span></td>
+    <td class="n"><span class="num" th:text="${l.debit()}">0,00</span></td>
+    <td class="n"><span class="num" th:text="${l.credit()}"></span></td>
+    <td class="n"><span class="num" th:text="${l.balance()}">0,00</span></td>
+  </tr>
+  <tr class="strong">
+    <td colspan="4"><th:block th:replace="~{print/layout :: lbl('totals')}"></th:block></td>
+    <td class="n"><span class="num" th:text="${v.totalDebit()}">0,00</span></td>
+    <td class="n"><span class="num" th:text="${v.totalCredit()}">0,00</span></td>
+    <td></td>
+  </tr>
+  <tr class="strong">
+    <td colspan="6"><th:block th:replace="~{print/layout :: lbl('closingLine')}"></th:block></td>
+    <td class="n"><span class="num" th:text="${v.closingBalance() + ' ' + v.currency()}">0,00 DA</span></td>
+  </tr>
+  </tbody>
+</table>
+</body>
+</html>

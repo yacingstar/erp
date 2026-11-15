@@ -78,7 +78,8 @@ class ImportTemplates {
 				Map.entry("rc", "16/00-1234567B21"), Map.entry("nif", "001616123456789"),
 				Map.entry("nis", "001616123456789"), Map.entry("ai", "16123456789"), Map.entry("taxRegime", "NORMAL"),
 				Map.entry("tvaExempt", "non"), Map.entry("priceLevel", "Gros"), Map.entry("creditLimit", 200000),
-				Map.entry("paymentTermsDays", 30), Map.entry("notes", ""));
+				Map.entry("paymentTermsDays", 30), Map.entry("notes", ""), Map.entry("openingBalance", 15000),
+				Map.entry("openingBalanceDate", "31/12/2025"));
 		return specs.stream()
 			.map(s -> new Column(s.templateHeader(), examples.getOrDefault(s.key(), ""),
 					!(examples.get(s.key()) instanceof Number)))

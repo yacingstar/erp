@@ -29,7 +29,9 @@ public record ImportReport(String type, String mode, String onExisting, int tota
 	 * @param column the column header as written in the file
 	 * @param code   REQUIRED, TOO_LONG, INVALID_NUMBER, OUT_OF_RANGE, TOO_MANY_DECIMALS, INVALID_VALUE,
 	 *               INVALID_EMAIL, UNKNOWN_REFERENCE, ARCHIVED_REFERENCE, DUPLICATE_CODE, DUPLICATE_BARCODE,
-	 *               DUPLICATE_IN_FILE, PACKAGING_INCOMPLETE, PERMISSION_REQUIRED
+	 *               DUPLICATE_IN_FILE, PACKAGING_INCOMPLETE, PERMISSION_REQUIRED; opening balances (report 20):
+	 *               INVALID_DATE, OPENING_BALANCE_REQUIRED (a date without amount), OPENING_BALANCE_BELOW_ALLOCATED,
+	 *               OPENING_BALANCE_ALLOCATED (params value + allocated)
 	 * @param params details for the message (max length, the value, the first row of a duplicate...)
 	 */
 	public record RowError(int row, String column, String code, Map<String, Object> params) {

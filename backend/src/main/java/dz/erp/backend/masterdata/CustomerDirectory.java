@@ -1,7 +1,14 @@
 package dz.erp.backend.masterdata;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.web.Errors;
@@ -54,12 +61,30 @@ public class CustomerDirectory {
 	public Optional<CustomerInfo> customer(long id) {
 		return jdbc.sql(SELECT + " WHERE company_id = ? AND id = ?")
 			.params(CompanyScope.current().companyId(), id)
-			.query((rs, i) -> new CustomerInfo(rs.getLong("id"), rs.getString("code"), rs.getString("name"),
-					rs.getString("address"), rs.getString("wilaya"), rs.getString("rc"), rs.getString("nif"),
-					rs.getString("nis"), rs.getString("ai"), rs.getString("tax_regime"), rs.getBoolean("tva_exempt"),
-					rs.getLong("price_level_id"), rs.getBigDecimal("credit_limit"), rs.getInt("payment_terms_days"),
-					rs.getBoolean("active")))
+			.query(CustomerDirectory::info)
 			.optional();
+	}
+
+	/** The customers of the current company among {@code ids} (archived included), by id. */
+	public Map<Long, CustomerInfo> customers(Collection<Long> ids) {
+		if (ids.isEmpty()) {
+			return Map.of();
+		}
+		return jdbc.sql(SELECT + " WHERE company_id = :company AND id IN (:ids)")
+			.param("company", CompanyScope.current().companyId())
+			.param("ids", List.copyOf(ids))
+			.query(CustomerDirectory::info)
+			.list()
+			.stream()
+			.collect(Collectors.toMap(CustomerInfo::id, Function.identity()));
+	}
+
+	private static CustomerInfo info(ResultSet rs, int row) throws SQLException {
+		return new CustomerInfo(rs.getLong("id"), rs.getString("code"), rs.getString("name"),
+				rs.getString("address"), rs.getString("wilaya"), rs.getString("rc"), rs.getString("nif"),
+				rs.getString("nis"), rs.getString("ai"), rs.getString("tax_regime"), rs.getBoolean("tva_exempt"),
+				rs.getLong("price_level_id"), rs.getBigDecimal("credit_limit"), rs.getInt("payment_terms_days"),
+				rs.getBoolean("active"));
 	}
 
 	/** The customer, if it is this company's AND active; otherwise 400 INVALID_REFERENCE on {@code field}. */

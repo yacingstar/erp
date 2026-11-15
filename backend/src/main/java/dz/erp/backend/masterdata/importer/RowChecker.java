@@ -1,6 +1,8 @@
 package dz.erp.backend.masterdata.importer;
 
 import java.math.BigDecimal;
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -17,6 +20,15 @@ import java.util.regex.Pattern;
 final class RowChecker {
 
 	private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+
+	private static final Pattern EXCEL_DAY = Pattern.compile("^[0-9]{1,7}$");
+
+	private static final Pattern ISO_DATE = Pattern.compile("^[0-9]{4}-[0-9]{2}-[0-9]{2}$");
+
+	private static final Pattern FR_DATE = Pattern.compile("^([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{4})$");
+
+	/** Excel's day 0 (its day numbers count from 30/12/1899, because of the 1900 leap-year bug). */
+	private static final LocalDate EXCEL_EPOCH = LocalDate.of(1899, 12, 30);
 
 	private final Columns columns;
 
@@ -110,6 +122,44 @@ final class RowChecker {
 			return null;
 		}
 		return number.setScale(Math.max(normalized.scale(), 0));
+	}
+
+	/**
+	 * A date: "31/12/2025", "31-12-2025", "2025-12-31", or an Excel date cell (read as its day number, e.g. 46022).
+	 * Empty = null.
+	 */
+	LocalDate date(String key) {
+		String value = row.cell(columns.index(key));
+		if (value == null) {
+			return null;
+		}
+		LocalDate date = parseDate(value);
+		if (date == null) {
+			error(key, "INVALID_DATE", Map.of("value", value));
+		}
+		return date;
+	}
+
+	static LocalDate parseDate(String raw) {
+		String text = raw.strip();
+		try {
+			if (EXCEL_DAY.matcher(text).matches()) {
+				long day = Long.parseLong(text);
+				return day >= 1 && day <= 2958465 ? EXCEL_EPOCH.plusDays(day) : null;   // up to 31/12/9999
+			}
+			if (ISO_DATE.matcher(text).matches()) {
+				return LocalDate.parse(text);
+			}
+			Matcher m = FR_DATE.matcher(text);
+			if (m.matches()) {
+				return LocalDate.of(Integer.parseInt(m.group(3)), Integer.parseInt(m.group(2)),
+						Integer.parseInt(m.group(1)));
+			}
+		}
+		catch (DateTimeException | NumberFormatException ex) {
+			return null;
+		}
+		return null;
 	}
 
 	/** A whole number >= 0, at most {@code max}. */

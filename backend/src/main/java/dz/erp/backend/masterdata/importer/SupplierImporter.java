@@ -7,6 +7,7 @@ import java.util.Map;
 
 import jakarta.persistence.EntityManager;
 
+import dz.erp.backend.masterdata.PartnerOpeningBalances;
 import dz.erp.backend.masterdata.partner.PartnerFields;
 import dz.erp.backend.masterdata.partner.Supplier;
 import dz.erp.backend.masterdata.partner.SupplierRepository;
@@ -19,7 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Supplier import. Columns: Code*, Nom*, Contact, Adresse, Wilaya, Commune, Téléphone, Téléphone 2, Email, RC,
- * NIF, NIS, AI, Délai de paiement (jours), Notes. On update, empty cells keep the current values.
+ * NIF, NIS, AI, Délai de paiement (jours), Notes, Solde initial, Date solde initial (report 20: the opening balance,
+ * written by the payments module in the SAME transaction). On update, empty cells keep the current values.
  */
 @Component
 class SupplierImporter {
@@ -32,12 +34,16 @@ class SupplierImporter {
 
 	private final EntityManager entityManager;
 
-	SupplierImporter(SupplierRepository suppliers, EntityManager entityManager) {
+	private final PartnerOpeningBalances openingBalances;
+
+	SupplierImporter(SupplierRepository suppliers, EntityManager entityManager,
+			PartnerOpeningBalances openingBalances) {
+		this.openingBalances = openingBalances;
 		this.suppliers = suppliers;
 		this.entityManager = entityManager;
 	}
 
-	private record Plan(Long existingId, PartnerFields fields) {
+	private record Plan(Long existingId, PartnerFields fields, PartnerColumns.Opening opening) {
 	}
 
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -69,8 +75,10 @@ class SupplierImporter {
 					: suppliers.findByIdAndCompanyId(existingId, scope.companyId()).orElseThrow();
 			PartnerFields fields = PartnerColumns.read(check, code, existing == null,
 					existing == null ? null : existing.fields());
+			PartnerColumns.Opening opening = PartnerColumns.readOpening(check, openingBalances,
+					PartnerOpeningBalances.Partner.SUPPLIER, existing == null ? null : existing.getId());
 			if (!check.rowHasErrors()) {
-				plans.add(new Plan(existing == null ? null : existing.getId(), fields));
+				plans.add(new Plan(existing == null ? null : existing.getId(), fields, opening));
 				if (existing == null) {
 					toCreate++;
 				}
@@ -83,12 +91,19 @@ class SupplierImporter {
 		if (commit && !check.hasErrors()) {
 			int done = 0;
 			for (Plan plan : plans) {
+				long id;
 				if (plan.existingId() == null) {
-					suppliers.save(new Supplier(scope, plan.fields()));
+					id = suppliers.save(new Supplier(scope, plan.fields())).getId();
 				}
 				else {
 					suppliers.findByIdAndCompanyId(plan.existingId(), scope.companyId()).orElseThrow()
 						.apply(plan.fields());
+					id = plan.existingId();
+				}
+				if (plan.opening() != null && (plan.existingId() != null || plan.opening().amount().signum() != 0)) {
+					entityManager.flush();                          // the supplier row exists before its opening balance
+					openingBalances.set(PartnerOpeningBalances.Partner.SUPPLIER, id, plan.opening().amount(),
+							plan.opening().date());
 				}
 				if (++done % BATCH == 0) {
 					entityManager.flush();

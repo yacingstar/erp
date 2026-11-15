@@ -15,7 +15,9 @@ import java.util.Map;
  *       ({@link #STAMP_DUTY}, printed only when the duty is above 0);</li>
  *   <li>the reference of a credit note to its invoice ({@link #CREDIT_NOTE_OF_INVOICE});</li>
  *   <li>the draft watermark ({@link #DRAFT}): a draft is not a legal document and has no number;</li>
- *   <li>the cancelled watermark ({@link #CANCELLED}): a cancelled proforma / delivery note / order printed again.</li>
+ *   <li>the cancelled watermark ({@link #CANCELLED}): a cancelled proforma / delivery note / order printed again;</li>
+ *   <li>payments (report 20): the amount-in-words sentences of a receipt / disbursement voucher
+ *       ({@link #RECEIPT_IN_WORDS}, {@link #RECEIPT_OUT_WORDS}) and the bounced notice ({@link #RECEIPT_BOUNCED}).</li>
  * </ul>
  */
 public final class LegalMentions {
@@ -58,7 +60,19 @@ public final class LegalMentions {
 			"CHEQUE", new Text("Chèque", "صك"),
 			"TRANSFER", new Text("Virement", "تحويل بنكي"),
 			"CARD", new Text("Carte bancaire", "بطاقة بنكية"),
+			"TRAITE", new Text("Traite", "سفتجة"),
 			"TERM", new Text("À terme", "لأجل"));
+
+	/** The amount-in-words sentence of a payment receipt (IN) / disbursement voucher (OUT), report 20. */
+	public static final Text RECEIPT_IN_WORDS = new Text("Arrêté le présent reçu à la somme de :",
+			"أوقف هذا الوصل على مبلغ:");
+
+	public static final Text RECEIPT_OUT_WORDS = new Text("Arrêté le présent bon de décaissement à la somme de :",
+			"أوقف سند الصرف هذا على مبلغ:");
+
+	/** Printed on a receipt whose cheque / traite bounced: the payment no longer counts. */
+	public static final Text RECEIPT_BOUNCED = new Text("Chèque / traite impayé : ce règlement est sans effet",
+			"صك / سفتجة غير مدفوعة: هذا التسديد بدون أثر");
 
 	private static final Map<PrintDocument.Kind, Text> AMOUNT_IN_WORDS = Map.of(
 			PrintDocument.Kind.SALES_INVOICE, new Text("Arrêtée la présente facture à la somme de :",

@@ -68,6 +68,17 @@ public record PdfDoc(int status, String contentType, String contentDisposition, 
 				|| (c >= 0xFB50 && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF));
 	}
 
+	/**
+	 * The amount next to the Arabic currency word « دج » (report 20, PART 0). PDFBox writes a right-to-left run in any
+	 * order (the word before or after the number, its two letters in either order): spaces are removed and the four
+	 * orders accepted. {@code amount} without spaces, e.g. "1442,28".
+	 */
+	public boolean hasArabicAmount(String amount) {
+		String compact = text == null ? "" : text.replace(" ", "");
+		return compact.contains("دج" + amount) || compact.contains(amount + "دج") || compact.contains("جد" + amount)
+				|| compact.contains(amount + "جد");
+	}
+
 	public static String normalize(String text) {
 		return text.replace(' ', ' ').replace(' ', ' ').replaceAll("\\s+", " ").trim();
 	}

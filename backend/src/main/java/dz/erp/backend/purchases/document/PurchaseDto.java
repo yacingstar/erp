@@ -102,18 +102,31 @@ public final class PurchaseDto {
 
 	// ---------- answers ----------
 
-	/** @param receptionStatus validated orders only: NOT_RECEIVED, PARTIALLY_RECEIVED, FULLY_RECEIVED */
+	/**
+	 * @param receptionStatus validated orders only: NOT_RECEIVED, PARTIALLY_RECEIVED, FULLY_RECEIVED
+	 * @param paymentStatus   validated invoices only: UNPAID, PARTIAL, PAID (computed, never stored)
+	 * @param remainingTtc    validated invoices only: TTC - validated credit notes - allocations of counting payments
+	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record ListItem(long id, String docType, String status, String number, LocalDate docDate, long supplierId,
 			String supplierName, String supplierInvoiceNumber, long depotId, boolean movesStock, BigDecimal totalHt,
-			BigDecimal totalTtc, String receptionStatus, Instant createdAt) {
+			BigDecimal totalTtc, String receptionStatus, Instant createdAt, String paymentStatus,
+			BigDecimal remainingTtc) {
+	}
+
+	/**
+	 * Paid status of a VALIDATED supplier invoice (rule in {@code shared.totals.InvoiceSettlement}).
+	 *
+	 * @param paid allocations of counting payments OUT (validated, not bounced, not cancelled)
+	 */
+	public record Settlement(BigDecimal creditedTtc, BigDecimal paid, BigDecimal remainingTtc, String status) {
 	}
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record Detail(long id, String docType, String status, String number, LocalDate docDate, LocalDate dueDate,
 			String currency, long depotId, String depotCode, Supplier supplier, String companyTaxRegime,
 			String supplierInvoiceNumber, LocalDate supplierInvoiceDate, boolean movesStock, String paymentMethod,
-			Totals totals, List<TaxLine> taxes, List<Line> lines, List<LandedCost> landedCosts,
+			Totals totals, Settlement settlement, List<TaxLine> taxes, List<Line> lines, List<LandedCost> landedCosts,
 			Long sourceDocumentId, String sourceDocumentNumber, List<DocumentRef> receipts, DocumentRef invoicedBy,
 			String receptionStatus, String notes, Instant validatedAt, Long validatedBy, Instant cancelledAt,
 			Long cancelledBy, String cancelReason, Instant createdAt, Instant updatedAt) {

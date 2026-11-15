@@ -212,6 +212,7 @@ class SalesControlsIntegrationTests extends SalesTestBase {
 		Res counter = vendeur.post("/api/sales/counter", body("depotId", s.depotId(), "lines", List.of(sale(a, "1"))));
 		assertThat(counter.status()).as("the Vendeur has no sales.counter").isEqualTo(403);
 		Api cashier = login(createUser(s.tenant(), s.companyId(), SystemRole.CASHIER), PASSWORD);
+		openCashSession(s, "0");
 		Res sold = cashier.post("/api/sales/counter", body("depotId", s.depotId(), "lines", List.of(sale(a, "1"))));
 		assertThat(sold.status()).as("%s", sold.body()).isEqualTo(201);
 		// a delivery for COMPTOIR by the Vendeur: not limited either

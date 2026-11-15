@@ -94,12 +94,12 @@ class PrintingIntegrationTests extends SalesTestBase {
 		assertThat(fr.text()).contains("FACTURE", number, "Client C1", "NIF-C1", "16/00-7654321B20",
 				"Impression Grossiste SARL", "Impression Gros", "001616012345678", "001616012345699", "16123456789",
 				"00799999000123456789", "BNA", "16/00-0123456B21", "12 rue des Frères Bouadou")
-			.contains("1 200,00", "228,00", "14,28", "1 442,28 DZD", "150,00")
+			.contains("1 200,00", "228,00", "14,28", "1 442,28 DA", "150,00")
 			.contains("Mode de règlement", "Espèces", "Droit de timbre", "Détail de la TVA")
 			.contains("Arrêtée la présente facture à la somme de :")
 			.contains(AmountInWords.french(d("1442.28")))
 			.contains("Page 1 / 1")
-			.doesNotContain("Client Renommé", "NIF-NOUVEAU", "BROUILLON", "مسودة");
+			.doesNotContain("Client Renommé", "NIF-NOUVEAU", "BROUILLON", "مسودة", "DZD", "دج");
 		assertThat(AmountInWords.french(d("1442.28")))
 			.isEqualTo("mille quatre cent quarante-deux dinars et vingt-huit centimes");
 		assertThat(fr.hasArabic()).as("French only").isFalse();
@@ -108,11 +108,16 @@ class PrintingIntegrationTests extends SalesTestBase {
 		save("invoice-ar.pdf", ar);
 		assertThat(ar.hasArabic()).isTrue();
 		assertThat(ar.text()).contains(number, "Client C1", "NIF-C1", "1 442,28", "14,28")
-			.doesNotContain("Facture", "Mode de règlement", "Arrêtée");
+			.doesNotContain("Facture", "Mode de règlement", "Arrêtée", "DZD", " DA ");
+		// PART 0 (report 20): the currency word of an Arabic page is « دج » (PDFBox gives the two letters of a
+		// right-to-left word in either order, the spaces removed)
+		assertThat(ar.hasArabicAmount("1442,28")).as("1 442,28 دج in the Arabic PDF").isTrue();
 
 		PdfDoc bi = pdf(s.owner(), SALES + "/" + id + "/pdf?lang=bilingual").assertPdf();
 		save("invoice-bilingual.pdf", bi);
 		assertThat(bi.hasArabic()).isTrue();
+		assertThat(bi.text()).as("bilingual amounts follow the French side").contains("1 442,28 DA")
+			.doesNotContain("DZD");
 		assertThat(bi.text()).contains("FACTURE", number, "Client C1", "1 442,28", "Mode de règlement",
 				AmountInWords.french(d("1442.28")));
 
@@ -173,6 +178,7 @@ class PrintingIntegrationTests extends SalesTestBase {
 
 		// counter ticket (80 mm) of a counter sale; refused for another invoice
 		Api cashier = login(createUser(s.tenant(), s.companyId(), SystemRole.CASHIER), PASSWORD);
+		openCashSession(s, "0");
 		Res sold = cashier.post("/api/sales/counter", body("depotId", s.depotId(), "lines", List.of(sale(a, "1"))));
 		assertThat(sold.status()).as("%s", sold.body()).isEqualTo(201);
 		PdfDoc ticket = pdf(cashier, SALES + "/" + sold.id() + "/ticket").assertPdf();

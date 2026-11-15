@@ -15,10 +15,13 @@ import dz.erp.backend.masterdata.ProductCatalog;
 import dz.erp.backend.masterdata.ProductCatalog.PackagingInfo;
 import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
 import dz.erp.backend.platform.CompanyDirectory;
+import dz.erp.backend.purchases.PurchasePayables;
+import dz.erp.backend.purchases.SupplierInvoicePayments;
 import dz.erp.backend.shared.persistence.Specs;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.DepotAccess;
 import dz.erp.backend.shared.totals.DocumentTotals;
+import dz.erp.backend.shared.totals.InvoiceSettlement;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.shared.web.PageResponse;
 import dz.erp.backend.stock.StockLots;
@@ -60,9 +63,16 @@ public class PurchaseReadService {
 
 	private final StockLots lots;
 
+	private final PurchasePayables payables;
+
+	private final SupplierInvoicePayments payments;
+
 	PurchaseReadService(PurchaseDocumentRepository documents, PurchaseDocumentLineRepository lines,
 			PurchaseLandedCostRepository landedCosts, PurchaseInvoiceReceiptRepository invoiceReceipts,
-			PurchaseQuantities quantities, ProductCatalog catalog, CompanyDirectory companies, StockLots lots) {
+			PurchaseQuantities quantities, ProductCatalog catalog, CompanyDirectory companies, StockLots lots,
+			PurchasePayables payables, SupplierInvoicePayments payments) {
+		this.payables = payables;
+		this.payments = payments;
 		this.documents = documents;
 		this.lines = lines;
 		this.landedCosts = landedCosts;
@@ -133,9 +143,32 @@ public class PurchaseReadService {
 			List<PurchaseDocument> docs) {
 		Map<Long, String> receptionStatus = quantities.receptionStatus(docs.stream()
 			.filter(d -> d.is(PurchaseDocument.ORDER) && d.isValidated()).map(PurchaseDocument::getId).toList());
-		return d -> new PurchaseDto.ListItem(d.getId(), d.getDocType(), d.getStatus(), d.getNumber(), d.getDocDate(),
-				d.getSupplierId(), d.getSupplierName(), d.getSupplierInvoiceNumber(), d.getDepotId(), d.isMovesStock(),
-				d.getTotalHt(), d.getTotalTtc(), receptionStatus.get(d.getId()), d.getCreatedAt());
+		Map<Long, PurchaseDto.Settlement> paid = settlements(docs.stream()
+			.filter(d -> d.is(PurchaseDocument.INVOICE) && d.isValidated()).map(PurchaseDocument::getId).toList());
+		return d -> {
+			PurchaseDto.Settlement s = paid.get(d.getId());
+			return new PurchaseDto.ListItem(d.getId(), d.getDocType(), d.getStatus(), d.getNumber(), d.getDocDate(),
+					d.getSupplierId(), d.getSupplierName(), d.getSupplierInvoiceNumber(), d.getDepotId(),
+					d.isMovesStock(), d.getTotalHt(), d.getTotalTtc(), receptionStatus.get(d.getId()), d.getCreatedAt(),
+					s == null ? null : s.status(), s == null ? null : s.remainingTtc());
+		};
+	}
+
+	/**
+	 * The paid status of VALIDATED supplier invoices: credit notes from purchases ({@link PurchasePayables}), payments
+	 * from the payments module ({@link SupplierInvoicePayments}, implemented there).
+	 */
+	private Map<Long, PurchaseDto.Settlement> settlements(List<Long> invoiceIds) {
+		if (invoiceIds.isEmpty()) {
+			return Map.of();
+		}
+		Map<Long, BigDecimal> paid = payments.paidAmounts(invoiceIds);
+		Map<Long, PurchaseDto.Settlement> out = new HashMap<>();
+		for (PurchasePayables.InvoiceInfo i : payables.invoices(invoiceIds)) {
+			InvoiceSettlement s = new InvoiceSettlement(i.totalTtc(), i.creditedTtc(), paid.get(i.id()));
+			out.put(i.id(), new PurchaseDto.Settlement(s.creditedTtc(), s.paid(), s.remaining(), s.status()));
+		}
+		return out;
 	}
 
 	/** The full document, as every endpoint answers it. */
@@ -213,6 +246,7 @@ public class PurchaseReadService {
 				d.getPaymentMethod(),
 				new PurchaseDto.Totals(d.getGlobalDiscountPct(), d.getSubtotalHt(), d.getGlobalDiscountAmount(),
 						d.getTotalHt(), d.getTotalTva(), d.getStampDuty(), d.getTotalTtc(), d.getLandedCostTotal()),
+				invoice && d.isValidated() ? settlements(List.of(d.getId())).get(d.getId()) : null,
 				taxes, outLines,
 				costs.stream().map(c -> new PurchaseDto.LandedCost(c.getId(), c.getDescription(), c.getAmountHt(),
 						c.getSupplierId(), c.getAllocationMethod())).toList(),

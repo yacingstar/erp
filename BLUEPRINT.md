@@ -273,6 +273,22 @@ customer advance = payment amount - sum of its allocations
 treasury balance = sum of the account's treasury movements
 ```
 
+**Payments rules** (decided with the payments step, prompt 20; implemented in `payments.*`):
+
+| Topic | Rule |
+|---|---|
+| Direction | IN = from a customer (`payments.receive`), OUT = to a supplier (`payments.pay`). Numbers `RC-` (PAYMENT_IN) / `DC-` (PAYMENT_OUT) at validation |
+| Method and account | CASH → a cash box (`CASH` account), its movement in the OPEN cash session of that box (else `NO_OPEN_CASH_SESSION`); TRANSFER / CARD → a BANK / CCP account, movement at validation; CHEQUE / TRAITE → number + bank required (TRAITE: due date too), `IN_HAND`, no movement until CLEARED |
+| Cheque / traite life | received: IN_HAND → deposit (one or many, on a BANK / CCP account) → DEPOSITED → clear (PAYMENT_IN) → CLEARED; paid: IN_HAND → clear (PAYMENT_OUT) → CLEARED; any → BOUNCED (reason; a CLEARED one gets a reversal movement). `deposited_at` / `cleared_at` (V16) |
+| Allocations | Targets: validated invoices of the same partner and its opening balance. Each <= what remains to pay (checked under a lock on the invoice / opening balance row), all <= payment amount (V10 trigger). "Auto-allocate" = oldest due first (an opening balance's due date = its balance date). A draft's allocations count for nothing and are checked again at validation. Allocate / unallocate later only on a counting payment |
+| Cancel | Validated payment, reason, `payments.cancel`; the money that moved goes back by a reversal (a cash box: in the session open now); a bounced one can't be cancelled (it already counts for nothing) |
+| Invoice paid status | `UNPAID` / `PARTIAL` / `PAID` from the remaining (formula above), shown on sales and supplier invoices; `shared.totals.InvoiceSettlement` |
+| Cash sessions | One OPEN per cash box; close: expected = opening amount + the session's movements, `difference` by the database; report = movements by kind + counter sales paid in cash |
+| Counter sale | CASH: the depot's cash box with an open session; CARD / TRANSFER: the given account, else the only active BANK / CCP; CHEQUE: number + bank in the request; TERM: no payment |
+| Statement | Lines: opening balance, invoices, credit notes, payments (also those later cancelled / bounced), BOUNCE (+, on its date), CANCELLATION (+, on its date); without a date range the closing balance = the customer balance formula = the credit exposure |
+| Aging | Remaining of each invoice (and of the opening balance) by days past due at `asOf`: not due, 0-30, 31-60, 61-90, over 90; advances and over-paid amounts are "credits" outside the buckets; balance = due - credits |
+| Opening balances | CRUD (`treasury.edit`), one per partner, never below what counting payments allocated to it, not deleted once allocated; also by the customer / supplier import ("Solde initial", "Date solde initial"; 0 = removed) |
+
 ## Pending hardening (database security step, before the Java code)
 
 - [x] Create a dedicated app database role (NOSUPERUSER, NOBYPASSRLS); the app connects with it, migrations keep the owner role.
@@ -306,7 +322,9 @@ treasury balance = sum of the account's treasury movements
 - [ ] Cost adjustment when the supplier invoice price differs from the reception.
 - [ ] Minimum stock per depot (today per product).
 - [ ] Refresh a user's depot list and permissions without a new login (user management).
-- [ ] Counter sale records its payment and cash movement in the open cash session (phase F).
+- [x] Counter sale records its payment and cash movement in the open cash session (phase F). Done in prompt 20:
+   `sales.CounterSalePayments` (interface owned by sales, implemented by payments) creates a validated payment IN
+   allocated to the invoice + its movement, in the counter-sale transaction (NO_OPEN_CASH_SESSION rolls everything back).
 
 ## Accountant checklist
 
@@ -366,6 +384,10 @@ Arabic-speaking accountant or translator checks the points below (tick a line wh
   (report 18 remark 4). Also check the counted noun after 3–10 (دنانير), 11–99 (دينارا), 100+ (دينار), the duals
   (ديناران، مائتا دينار، ألفا دينار) and the centimes (سنتيم / سنتيما).
 - [ ] **Arabic product names** (`product.name_ar`, entered by each client): printed on Arabic documents since V15.
+- [ ] **Payments documents** (prompt 20, `printing.internal.PrintLabels` + `LegalMentions`): وصل تسديد (Reçu de paiement),
+  سند صرف (Bon de décaissement), سفتجة (traite), كشف حساب الزبون / المورد (relevés), مدين / دائن / الرصيد, في المحفظة / مودع
+  للتحصيل / محصل / غير مدفوع (cheque status), عدم الدفع (impayé), إلغاء التسديد, « أوقف هذا الوصل على مبلغ: », « أوقف سند الصرف
+  هذا على مبلغ: », and the currency word دج (DA) now printed on every Arabic amount.
 
 ## 5. Non-code tasks
 

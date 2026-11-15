@@ -67,10 +67,65 @@ public final class PrintLabels {
 			entry("signature", new Label("Cachet et signature", "الختم والإمضاء")),
 			entry("receivedBy", new Label("Reçu par (nom et signature)", "استلمه (الاسم والإمضاء)")),
 			entry("thanks", new Label("Merci de votre visite", "شكرا لزيارتكم")),
-			entry("page", new Label("Page", "صفحة")));
+			entry("page", new Label("Page", "صفحة")),
+			// payments (report 20): receipt / disbursement voucher
+			entry("PAYMENT_IN", new Label("Reçu de paiement", "وصل تسديد")),
+			entry("PAYMENT_OUT", new Label("Bon de décaissement", "سند صرف")),
+			entry("receivedFrom", new Label("Reçu de", "استلمنا من")),
+			entry("paidTo", new Label("Payé à", "دفع إلى")),
+			entry("amount", new Label("Montant", "المبلغ")),
+			entry("account", new Label("Compte", "الحساب")),
+			entry("instrumentNumber", new Label("N° chèque / traite", "رقم الصك / السفتجة")),
+			entry("drawer", new Label("Tireur", "الساحب")),
+			entry("instrumentStatus", new Label("Situation", "الوضعية")),
+			entry("instr.IN_HAND", new Label("En portefeuille", "في المحفظة")),
+			entry("instr.DEPOSITED", new Label("Remis à l'encaissement", "مودع للتحصيل")),
+			entry("instr.CLEARED", new Label("Encaissé", "محصل")),
+			entry("instr.BOUNCED", new Label("Impayé", "غير مدفوع")),
+			entry("allocations", new Label("Pièces réglées", "الوثائق المسددة")),
+			entry("document", new Label("Pièce", "الوثيقة")),
+			entry("PURCHASE_INVOICE", new Label("Facture fournisseur", "فاتورة المورد")),
+			entry("openingBalance", new Label("Solde initial", "الرصيد الافتتاحي")),
+			entry("allocatedTotal", new Label("Total affecté", "مجموع المبالغ المخصصة")),
+			entry("unallocated", new Label("Non affecté (avance)", "غير مخصص (تسبيق)")),
+			entry("cashierSignature", new Label("Signature du caissier", "إمضاء أمين الصندوق")),
+			entry("partySignature", new Label("Signature du client / fournisseur", "إمضاء الزبون / المورد")),
+			// statements (relevés de compte)
+			entry("STATEMENT_CUSTOMER", new Label("Relevé de compte client", "كشف حساب الزبون")),
+			entry("STATEMENT_SUPPLIER", new Label("Relevé de compte fournisseur", "كشف حساب المورد")),
+			entry("period", new Label("Période", "الفترة")),
+			entry("debit", new Label("Débit", "مدين")),
+			entry("credit", new Label("Crédit", "دائن")),
+			entry("balance", new Label("Solde", "الرصيد")),
+			entry("openingLine", new Label("Solde au début de la période", "الرصيد في بداية الفترة")),
+			entry("closingLine", new Label("Solde à la fin de la période", "الرصيد في نهاية الفترة")),
+			entry("totals", new Label("Totaux de la période", "مجاميع الفترة")),
+			entry("stmt.OPENING_BALANCE", new Label("Solde initial", "الرصيد الافتتاحي")),
+			entry("stmt.INVOICE", new Label("Facture", "فاتورة")),
+			entry("stmt.CREDIT_NOTE", new Label("Avoir", "إشعار دائن")),
+			entry("stmt.PAYMENT", new Label("Règlement", "تسديد")),
+			entry("stmt.BOUNCE", new Label("Impayé", "عدم الدفع")),
+			entry("stmt.CANCELLATION", new Label("Annulation de règlement", "إلغاء التسديد")));
+
+	/**
+	 * THE place that says how a currency is written on a printed document: DZD = « DA » in French (and on bilingual
+	 * pages, whose amounts follow the French side) and « دج » on Arabic pages. Every amount with a currency (totals,
+	 * capital social, receipts, statements) goes through here. Another currency prints its ISO code.
+	 */
+	private static final Map<String, Label> CURRENCIES = Map.of("DZD", new Label("DA", "دج"));
 
 	public String fr(String key) {
 		return label(key).fr();
+	}
+
+	/** "DA" / "دج" for DZD ({@code arabicPage} = a page in Arabic only); other currencies: their code. */
+	public String currency(String code, boolean arabicPage) {
+		String iso = code == null ? "DZD" : code;
+		Label label = CURRENCIES.get(iso);
+		if (label == null) {
+			return iso;
+		}
+		return arabicPage ? label.ar() : label.fr();
 	}
 
 	public String ar(String key) {

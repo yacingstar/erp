@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<!--
+  A4 payment receipt (« Reçu de paiement », money received) or disbursement voucher (« Bon de décaissement », money
+  paid). Model: v = printing.internal.ReceiptView (already formatted); shared pieces from layout.html; look in
+  print.css. Legal texts come from printing.LegalMentions.
+-->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${v.lang().htmlLang()}" th:dir="${v.lang().dir()}"
+      th:classappend="${v.lang().bilingual()} ? 'bi'">
+<head>
+  <meta charset="utf-8">
+  <title th:text="${v.footerLeft()}">Reçu</title>
+  <link rel="stylesheet" href="print.css">
+  <style th:inline="css" th:if="${v.lang().dir() == 'ltr'}">
+    @page {
+      @bottom-left { content: "[[${v.footerLeft()}]]"; font-family: "Noto Sans", "Noto Naskh Arabic", sans-serif;
+        font-size: 7.5pt; color: #555; }
+      @bottom-right { content: "[[${v.pageLabel()}]] " counter(page) " / " counter(pages);
+        font-family: "Noto Sans", "Noto Naskh Arabic", sans-serif; font-size: 7.5pt; color: #555; }
+    }
+  </style>
+  <style th:inline="css" th:if="${v.lang().dir() == 'rtl'}">
+    @page {
+      @bottom-right { content: "[[${v.footerLeft()}]]"; direction: rtl; text-align: right;
+        font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif; font-size: 8pt; color: #555; }
+      @bottom-left { content: counter(page) " / " counter(pages) " [[${v.pageLabel()}]]"; direction: ltr;
+        text-align: left; font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif; font-size: 8pt; color: #555; }
+    }
+  </style>
+</head>
+<body>
+<div th:replace="~{print/layout :: watermark}"></div>
+
+<div class="header">
+  <div th:replace="~{print/layout :: company}"></div>
+  <div th:replace="~{print/layout :: doc}"></div>
+</div>
+
+<div class="parties">
+  <div th:replace="~{print/layout :: party}"></div>
+</div>
+
+<table class="receipt">
+  <tr><td class="k"><th:block th:replace="~{print/layout :: lbl(${v.partyKey()})}"></th:block></td>
+    <td><span dir="auto" th:text="${v.party().name()}">Client</span></td></tr>
+  <tr><td class="k"><th:block th:replace="~{print/layout :: lbl('amount')}"></th:block></td>
+    <td><span class="num big-amount" th:text="${v.amount()}">0,00 DA</span></td></tr>
+  <tr th:if="${v.method() != null}"><td class="k"><th:block th:replace="~{print/layout :: txt(${mentions.paymentMethod()})}"></th:block></td>
+    <td><strong><th:block th:replace="~{print/layout :: txt(${v.method()})}"></th:block></strong></td></tr>
+  <th:block th:if="${v.instrument() != null}" th:with="i=${v.instrument()}">
+    <tr><td class="k"><th:block th:replace="~{print/layout :: lbl('instrumentNumber')}"></th:block></td>
+      <td><span class="num" th:text="${i.number()}">0000123</span></td></tr>
+    <tr th:if="${i.bank() != null}"><td class="k"><th:block th:replace="~{print/layout :: lbl('bank')}"></th:block></td>
+      <td><span dir="auto" th:text="${i.bank()}">BNA</span></td></tr>
+    <tr th:if="${i.dueDate() != null}"><td class="k"><th:block th:replace="~{print/layout :: lbl('dueDate')}"></th:block></td>
+      <td><span class="num" th:text="${i.dueDate()}">31/12/2026</span></td></tr>
+    <tr th:if="${i.drawer() != null}"><td class="k"><th:block th:replace="~{print/layout :: lbl('drawer')}"></th:block></td>
+      <td><span dir="auto" th:text="${i.drawer()}">Tireur</span></td></tr>
+    <tr th:if="${i.statusKey() != null}"><td class="k"><th:block th:replace="~{print/layout :: lbl('instrumentStatus')}"></th:block></td>
+      <td><th:block th:replace="~{print/layout :: lbl(${i.statusKey()})}"></th:block></td></tr>
+  </th:block>
+  <tr th:if="${v.account() != null}"><td class="k"><th:block th:replace="~{print/layout :: lbl('account')}"></th:block></td>
+    <td><span dir="auto" th:text="${v.account()}">Caisse</span></td></tr>
+</table>
+
+<th:block th:if="${!v.allocations().isEmpty()}">
+  <div class="section-title"><th:block th:replace="~{print/layout :: lbl('allocations')}"></th:block></div>
+  <table class="lines">
+    <thead>
+    <tr>
+      <th><th:block th:replace="~{print/layout :: lbl('document')}"></th:block></th>
+      <th><th:block th:replace="~{print/layout :: lbl('number')}"></th:block></th>
+      <th><th:block th:replace="~{print/layout :: lbl('references')}"></th:block></th>
+      <th><th:block th:replace="~{print/layout :: lbl('date')}"></th:block></th>
+      <th class="n"><th:block th:replace="~{print/layout :: lbl('amount')}"></th:block></th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="a : ${v.allocations()}">
+      <td><th:block th:replace="~{print/layout :: lbl(${a.kindKey()})}"></th:block></td>
+      <td><span class="num" th:text="${a.number()}">FA-2026-00001</span></td>
+      <td><span dir="auto" th:text="${a.reference()}"></span></td>
+      <td><span class="num" th:text="${a.date()}">01/01/2026</span></td>
+      <td class="n"><span class="num" th:text="${a.amount()}">0,00</span></td>
+    </tr>
+    <tr class="strong">
+      <td colspan="4"><th:block th:replace="~{print/layout :: lbl('allocatedTotal')}"></th:block></td>
+      <td class="n"><span class="num" th:text="${v.allocatedTotal()}">0,00</span></td>
+    </tr>
+    <tr th:if="${v.unallocated() != null}">
+      <td colspan="4"><th:block th:replace="~{print/layout :: lbl('unallocated')}"></th:block></td>
+      <td class="n"><span class="num" th:text="${v.unallocated()}">0,00</span></td>
+    </tr>
+    </tbody>
+  </table>
+</th:block>
+
+<div class="bottom">
+  <div class="row words text">
+    <div th:if="${v.lang().fr()}" class="fr"><span th:text="${v.wordsIntro().fr()}">Arrêté…</span>
+      <span class="amount" th:text="${v.wordsFr()}">mille dinars</span></div>
+    <div th:if="${v.lang().ar()}" class="ar" lang="ar" dir="rtl"><span th:text="${v.wordsIntro().ar()}">أوقف…</span>
+      <span class="amount" th:text="${v.wordsAr()}">ألف دينار</span></div>
+  </div>
+  <div class="row mention text" th:each="m : ${v.mentions()}"><th:block
+      th:replace="~{print/layout :: txt(${m})}"></th:block></div>
+  <div class="row notes" th:if="${v.notes() != null}"><span class="k"><th:block
+      th:replace="~{print/layout :: lbl('notes')}"></th:block> :</span> <span dir="auto" th:text="${v.notes()}">…</span></div>
+</div>
+
+<div class="sign">
+  <div><th:block th:replace="~{print/layout :: lbl('partySignature')}"></th:block></div>
+  <div class="end"><th:block th:replace="~{print/layout :: lbl('cashierSignature')}"></th:block></div>
+</div>
+</body>
+</html>

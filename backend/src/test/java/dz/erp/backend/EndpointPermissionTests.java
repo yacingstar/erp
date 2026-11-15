@@ -17,7 +17,7 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * Every master-data, settings, stock, purchases and sales endpoint is protected by
+ * Every master-data, settings, stock, purchases, sales, payments and treasury endpoint is protected by
  * {@code @PreAuthorize("hasAuthority('<code>')")} (possibly several, joined by and / or), and every code used there
  * really exists in {@link Permission} (a typo would lock everybody out, silently).
  */
@@ -34,7 +34,8 @@ class EndpointPermissionTests extends IntegrationTestBase {
 		mappings.getHandlerMethods().forEach((info, method) -> {
 			String paths = info.getPatternValues().toString();
 			if (!paths.contains("/api/masterdata") && !paths.contains("/api/settings") && !paths.contains("/api/stock")
-					&& !paths.contains("/api/purchases") && !paths.contains("/api/sales")) {
+					&& !paths.contains("/api/purchases") && !paths.contains("/api/sales")
+					&& !paths.contains("/api/payments") && !paths.contains("/api/treasury")) {
 				return;
 			}
 			PreAuthorize rule = preAuthorize(method);
@@ -48,11 +49,15 @@ class EndpointPermissionTests extends IntegrationTestBase {
 			assertThat(codes).as("expression of %s: %s", paths, rule.value()).isPositive();
 			checked.add(paths);
 		});
-		assertThat(checked).as("endpoints checked").hasSizeGreaterThan(80);
+		assertThat(checked).as("endpoints checked").hasSizeGreaterThan(120);
 		assertThat(checked).anyMatch(p -> p.contains("/api/purchases/documents/{id}/validate"))
 			.anyMatch(p -> p.contains("/api/stock/transfers/{id}/cancel"))
 			.anyMatch(p -> p.contains("/api/sales/documents/{id}/validate"))
-			.anyMatch(p -> p.contains("/api/sales/counter"));
+			.anyMatch(p -> p.contains("/api/sales/counter"))
+			.anyMatch(p -> p.contains("/api/payments/payments/{id}/validate"))
+			.anyMatch(p -> p.contains("/api/payments/instruments/deposit"))
+			.anyMatch(p -> p.contains("/api/payments/aging/customers"))
+			.anyMatch(p -> p.contains("/api/treasury/cash-sessions/{id}/close"));
 	}
 
 	private static PreAuthorize preAuthorize(HandlerMethod method) {
