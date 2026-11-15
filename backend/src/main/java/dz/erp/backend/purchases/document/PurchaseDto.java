@@ -139,7 +139,8 @@ public final class PurchaseDto {
 	 * @param returnedQtyBase   INVOICE lines: sent back by validated credit notes
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record Line(long id, int lineNo, long productId, String productCode, String description, Long packagingId,
+	public record Line(long id, int lineNo, long productId, String productCode, String description,
+			String descriptionAr, Long packagingId,
 			String packagingName, Long lotId, String lotNumber, LocalDate expiryDate, BigDecimal quantity,
 			BigDecimal qtyBase, String baseUnitCode, BigDecimal unitPriceHt, BigDecimal discountPct, long taxRateId,
 			BigDecimal taxRatePct, BigDecimal lineTotalHt, BigDecimal landedCostAmount, BigDecimal unitCost,

@@ -5,6 +5,7 @@
  *    LOT_EXPIRY_MISMATCH, DUPLICATE_LINE...)                            → under line 3 of the table (index 2)
  *  - QUANTITY_EXCEEDS_REMAINING / RETURN_EXCEEDS_INVOICED (details.sourceLineId) → the line copied from that source line
  *  - INSUFFICIENT_STOCK (details.productId, lotId)                       → the line of that product (and lot)
+ *  - EXPIRED_LOT (details.productId, lotNumber; sales: the FEFO split may renumber the lines) → that product's line
  *  - another field (depotId, supplierId, supplierInvoiceNumber...: DEPOT_NOT_ACCESSIBLE, DUPLICATE_SUPPLIER_INVOICE,
  *    INVALID_REFERENCE, VALIDATION_ERROR)                                → under that header field
  *  - anything else (NOT_DRAFT, EMPTY_DOCUMENT, FORBIDDEN, no network...)  → an alert above the document
@@ -14,7 +15,8 @@
  */
 import type { TFunction } from 'i18next'
 import { ApiError } from '../api/client'
-import { formatQuantity } from '../format/number'
+import { formatDate } from '../format/date'
+import { formatPrice, formatQuantity, formatRate } from '../format/number'
 import { errorMessage } from '../i18n/errorMessage'
 
 export interface DocumentErrors {
@@ -69,6 +71,12 @@ export function mapDocumentError(t: TFunction, error: unknown, lines: readonly L
     if (index >= 0) return { ...result, lines: { [index]: message } }
   }
 
+  if (error.code === 'EXPIRED_LOT' && typeof details.productId === 'number') {
+    let index = lines.findIndex((line) => line.productId === details.productId && (line.lotNumber ?? null) === details.lotNumber)
+    if (index < 0) index = lines.findIndex((line) => line.productId === details.productId)
+    if (index >= 0) return { ...result, lines: { [index]: message } }
+  }
+
   // an error that names its field
   if (typeof details.field === 'string') {
     place(result, details.field, message, t)
@@ -96,6 +104,14 @@ function messageOf(t: TFunction, error: ApiError): string {
   for (const key of ['remainingQtyBase', 'requestedQtyBase', 'availableQuantity', 'requestedQuantity', 'resultingQuantity']) {
     if (typeof d[key] === 'number' || typeof d[key] === 'string') quantities[key] = formatQuantity(d[key] as number)
   }
+  // prices and rates of the sales controls (PRICE_CHANGE_NOT_ALLOWED, DISCOUNT_EXCEEDS_MAX), dates (EXPIRED_LOT)
+  for (const key of ['levelPrice', 'unitPriceHt']) {
+    if (typeof d[key] === 'number' || typeof d[key] === 'string') quantities[key] = formatPrice(d[key] as number)
+  }
+  for (const key of ['maxDiscountPct', 'discountPct']) {
+    if (typeof d[key] === 'number' || typeof d[key] === 'string') quantities[key] = formatRate(d[key] as number)
+  }
+  if (typeof d.expiryDate === 'string') quantities.expiryDate = formatDate(d.expiryDate)
   const formatted = new ApiError(error.status, error.code, error.message, {
     ...d,
     ...quantities,

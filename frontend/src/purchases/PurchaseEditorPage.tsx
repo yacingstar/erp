@@ -27,6 +27,7 @@ import { addScanned, previewTotals, validNumber } from '../documents/editorLines
 import { dateItem, todayText } from '../documents/dates'
 import { DateInput, DepotSelect, SupplierSelect } from '../documents/fields'
 import { LinesTable } from '../documents/LinesTable'
+import { PrintMenu } from '../documents/PrintMenu'
 import { useProductInfos } from '../documents/productLookup'
 import { ScanField, type ScanFieldHandle } from '../documents/ScanField'
 import { TotalsPanel, type TotalsView } from '../documents/TotalsPanel'
@@ -35,6 +36,7 @@ import { useDocumentEditor } from '../documents/useDocumentEditor'
 import { formatDate } from '../format/date'
 import { formatPrice, formatQuantity } from '../format/number'
 import { errorMessage } from '../i18n/errorMessage'
+import { useSalesSettings } from '../sales/api'
 import { KIND_OF_TYPE, PURCHASE_DETAIL_KEY, PURCHASE_LIST_KEY, purchasePath, purchasesApi, TYPE_OF_KIND } from './api'
 import { LandedCostsPanel } from './LandedCostsPanel'
 import {
@@ -72,6 +74,8 @@ function PurchaseEditor({ docType, id }: { docType: PurchaseDocType; id: number 
   const navigate = useNavigate()
   const { me, hasPermission } = useSession()
   const scan = useRef<ScanFieldHandle>(null)
+  // the company's default print language (GET /sales/settings is readable with purchases.view)
+  const printSettings = useSalesSettings()
   const [invoiceMode, setInvoiceMode] = useState<'receipts' | 'direct' | null>(null)
   const [creating, setCreating] = useState(false)
 
@@ -296,6 +300,13 @@ function PurchaseEditor({ docType, id }: { docType: PurchaseDocType; id: number 
           onDelete={editor.remove}
           extra={
             <>
+              {docType === 'ORDER' && detail !== undefined && (
+                <PrintMenu
+                  documentPath={`/purchases/documents/${detail.id}`}
+                  defaultLanguage={printSettings.data?.documentLanguage ?? 'FR'}
+                  pricesChoice
+                />
+              )}
               {docType === 'ORDER' && status === 'VALIDATED' && detail?.receptionStatus !== 'FULLY_RECEIVED' && hasPermission('purchases.create') && (
                 <Button loading={creating} onClick={() => void createFrom(receptionFromOrder(detail as PurchaseDetail, todayText()))}>
                   {t('purchases.receive')}

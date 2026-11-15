@@ -10,6 +10,7 @@ import dz.erp.backend.printing.LegalMentions.Text;
  *
  * @param titleKey    label key of the title (SALES_INVOICE...)
  * @param number      null on a draft (a draft has no legal number)
+ * @param cancelled   a cancelled document: "ANNULÉ / ملغى" watermark (it keeps its number)
  * @param time        HH:mm of the validation (counter ticket), may be null
  * @param showTva     the document charges TVA (no TVA % column nor breakdown for an exempt / IFU document)
  * @param showLots    a line has a lot (the lot is printed under the designation)
@@ -17,7 +18,7 @@ import dz.erp.backend.printing.LegalMentions.Text;
  * @param receivedBy  a "received by" signature box (delivery notes)
  * @param footerLeft  bottom of every page: company + document; {@code pageLabel} = "Page" / "صفحة" / both
  */
-public record PrintView(Lang lang, Company company, String titleKey, boolean draft, String number, String date,
+public record PrintView(Lang lang, Company company, String titleKey, boolean draft, boolean cancelled, String number, String date,
 		String time, String dueDate, String depot, Party party, List<Ref> references, boolean showPrices,
 		boolean showDiscount, boolean showTva, boolean showLots, List<Line> lines, Totals totals, Text paymentMethod,
 		Text wordsIntro, String wordsFr, String wordsAr, List<Text> mentions, String notes, boolean receivedBy,
@@ -27,9 +28,13 @@ public record PrintView(Lang lang, Company company, String titleKey, boolean dra
 	public record Lang(boolean fr, boolean ar, boolean bilingual, String htmlLang, String dir) {
 	}
 
-	/** @param logoFile name of the logo file sent with the page (logo.png / logo.jpg), or null */
+	/**
+	 * @param logoFile      name of the logo file sent with the page (logo.png / logo.jpg), or null
+	 * @param capitalSocial "1 000 000,00 DA" (formatted with its currency word), or null = not printed
+	 */
 	public record Company(String legalName, String legalForm, String tradeName, String address, String phone,
-			String email, String rc, String nif, String nis, String ai, String rib, String bank, String logoFile) {
+			String email, String rc, String nif, String nis, String ai, String rib, String bank, String logoFile,
+			String capitalSocial) {
 	}
 
 	/** @param labelKey customer / supplier */
@@ -40,7 +45,11 @@ public record PrintView(Lang lang, Company company, String titleKey, boolean dra
 	public record Ref(String kindKey, String number) {
 	}
 
-	public record Line(String no, String code, String description, String lot, String expiry, String quantity,
+	/**
+	 * @param description   the designation in the page language (Arabic page: the Arabic name, else the French one)
+	 * @param descriptionAr bilingual pages only: the Arabic name under the French one (null = none)
+	 */
+	public record Line(String no, String code, String description, String descriptionAr, String lot, String expiry, String quantity,
 			String unit, String unitPrice, String discount, String tva, String total) {
 	}
 
@@ -53,7 +62,7 @@ public record PrintView(Lang lang, Company company, String titleKey, boolean dra
 	}
 
 	/** The fixed legal texts the templates need (variable {@code mentions}). */
-	public record Mentions(Text draft, Text paymentMethod, Text stampDuty) {
+	public record Mentions(Text draft, Text cancelled, Text paymentMethod, Text stampDuty) {
 	}
 
 }

@@ -6,7 +6,8 @@ services:
       POSTGRES_USER: erp
       POSTGRES_PASSWORD: erp
     ports:
-      - "5432:5432"
+      # Bound to 127.0.0.1 only: the backend and psql on this machine reach it, the network does not.
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
 

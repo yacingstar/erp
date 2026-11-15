@@ -233,7 +233,8 @@ public class PurchaseDraftService {
 					receipt.getId())) {
 				out.add(new PurchaseDocumentLine(scope, invoice.getId(), ++lineNo, l.getProductId(), l.getPackagingId(),
 						l.getLotId(), l.getDescription(), l.getQuantity(), l.getQtyBase(), l.getUnitPriceHt(),
-						l.getDiscountPct(), l.getTaxRateId(), l.getTaxRatePct(), l.getId()));
+						l.getDiscountPct(), l.getTaxRateId(), l.getTaxRatePct(), l.getId())
+					.descriptionAr(l.getDescriptionAr()));
 			}
 		}
 	}
@@ -266,6 +267,7 @@ public class PurchaseDraftService {
 		Long packagingId;
 		BigDecimal perPackage = BigDecimal.ONE;
 		String description;
+		String descriptionAr;
 		long taxRateId;
 		BigDecimal taxRatePct;
 		if (from != null) {
@@ -275,6 +277,7 @@ public class PurchaseDraftService {
 				perPackage = catalog.packaging(product.id(), packagingId).map(PackagingInfo::qtyPerPackage).orElseThrow();
 			}
 			description = from.getDescription();
+			descriptionAr = from.getDescriptionAr();
 			taxRateId = from.getTaxRateId();
 			taxRatePct = from.getTaxRatePct();
 		}
@@ -289,6 +292,7 @@ public class PurchaseDraftService {
 					.qtyPerPackage();
 			}
 			description = product.nameFr();
+			descriptionAr = product.nameAr();
 			taxRateId = product.taxRateId();
 			taxRatePct = product.taxRatePct();
 		}
@@ -318,7 +322,8 @@ public class PurchaseDraftService {
 			throw Errors.validation(field + "lotNumber", "seulement sur un document qui fait entrer du stock");
 		}
 		return new PurchaseDocumentLine(scope, doc.getId(), index + 1, product.id(), packagingId, lotId, description,
-				r.quantity(), qtyBase, unitPrice, discount, taxRateId, taxRatePct, from == null ? null : from.getId());
+				r.quantity(), qtyBase, unitPrice, discount, taxRateId, taxRatePct, from == null ? null : from.getId())
+			.descriptionAr(descriptionAr);
 	}
 
 	// ---------- landed costs ----------

@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>the document is found like GET /documents/{id}: this company's, in a depot the user may use (else 404);</li>
  *   <li>the customer block comes from the document's snapshot columns, never from the customer master data;</li>
  *   <li>DRAFT = printed with the "BROUILLON" watermark and no number; VALIDATED = the official document; CANCELLED =
- *       not printable (409 NOT_PRINTABLE);</li>
+ *       printed with its number and an "ANNULÉ / ملغى" watermark (a copy for the archive, no legal value);</li>
  *   <li>due date on invoices and proformas; payment method when set; depot on delivery notes; references: proforma,
  *       delivery notes of an invoice, invoice of a credit note.</li>
  * </ul>
@@ -48,10 +48,6 @@ class SalesPrintModel {
 	 */
 	PrintDocument build(long id, boolean prices, boolean ticket) {
 		SalesDocument doc = read.find(id);
-		if (SalesDocument.CANCELLED.equals(doc.getStatus())) {
-			throw Errors.conflict("NOT_PRINTABLE", "Un document annulé ne s'imprime pas.",
-					Map.of("status", doc.getStatus()));
-		}
 		if (ticket && !(doc.is(SalesDocument.INVOICE) && doc.isCounterSale())) {
 			throw Errors.conflict("NOT_A_COUNTER_SALE", "Le ticket de caisse est réservé aux ventes comptoir.",
 					Map.of("docType", doc.getDocType()));
@@ -74,7 +70,8 @@ class SalesPrintModel {
 		}
 
 		List<PrintDocument.Line> lines = d.lines().stream()
-			.map(l -> new PrintDocument.Line(l.lineNo(), l.productCode(), l.description(), l.lotNumber(), l.expiryDate(),
+			.map(l -> new PrintDocument.Line(l.lineNo(), l.productCode(), l.description(), l.descriptionAr(),
+					l.lotNumber(), l.expiryDate(),
 					l.quantity(), l.packagingName() != null ? l.packagingName() : l.baseUnitCode(), l.unitPriceHt(),
 					l.discountPct(), l.taxRatePct(), l.lineTotalHt()))
 			.toList();
@@ -90,7 +87,7 @@ class SalesPrintModel {
 				? companies.depots(Set.of(doc.getDepotId())).get(doc.getDepotId()).name() : null;
 		// a credit note names the invoice it corrects (legal mention, LegalMentions.CREDIT_NOTE_OF_INVOICE)
 		String creditedInvoice = doc.is(SalesDocument.CREDIT_NOTE) ? d.sourceDocumentNumber() : null;
-		return new PrintDocument(kind, doc.isDraft(), d.number(), d.docDate(), dueDate ? d.dueDate() : null,
+		return new PrintDocument(kind, doc.isDraft(), SalesDocument.CANCELLED.equals(doc.getStatus()), d.number(), d.docDate(), dueDate ? d.dueDate() : null,
 				d.validatedAt(), d.currency(), party, List.copyOf(references), lines, showPrices, totals,
 				showPrices ? d.paymentMethod() : null, read.companyTaxRegime(doc), depotName, creditedInvoice,
 				d.notes());

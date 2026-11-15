@@ -181,8 +181,12 @@ class SalesControlsIntegrationTests extends SalesTestBase {
 		// a proforma is never limited
 		assertThat(validatedSale(vendeur, salesDoc("PROFORMA", s, c2, List.of(sale(a, "100")))).at("/status").asString())
 			.isEqualTo("VALIDATED");
-		// sales.credit_override (owner): allowed
-		assertThat(validateSale(owner, bl2.id()).status()).isEqualTo(200);
+		// sales.credit_override (owner): allowed after an explicit confirmation (prompt 19)
+		Res confirm = validateSale(owner, bl2.id());
+		assertThat(confirm.code()).isEqualTo("CREDIT_LIMIT_CONFIRMATION_REQUIRED");
+		assertThat(dec(confirm.at("/details/exposure"))).isEqualByComparingTo("2163.50");
+		assertThat(owner.post(SALES + "/" + bl2.id() + "/validate", body("acceptCreditLimitOverride", true)).status())
+			.isEqualTo(200);
 
 		// an invoice FROM deliveries is not credit-checked (the goods are already out): the Vendeur validates the
 		// invoice of BL1 although the customer is over the limit (200 + 1071 + 892.50 = 2163.50 > 2000)

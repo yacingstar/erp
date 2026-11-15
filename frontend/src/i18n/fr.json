@@ -140,7 +140,24 @@
     "EXPIRY_REQUIRED": "La date de péremption est obligatoire pour ce produit.",
     "LOT_NOT_TRACKED": "Ce produit n'est pas suivi par lot.",
     "LOT_EXPIRY_MISMATCH": "Ce lot existe déjà avec une autre date de péremption ({{expiryDate}}).",
-    "DUPLICATE_LINE": "Ce produit (et ce lot) est déjà sur une autre ligne."
+    "DUPLICATE_LINE": "Ce produit (et ce lot) est déjà sur une autre ligne.",
+    "PRICE_CHANGE_NOT_ALLOWED": "Vous ne pouvez pas changer le prix de vente (prix du niveau : {{levelPrice}}).",
+    "DISCOUNT_EXCEEDS_MAX": "La remise dépasse le maximum autorisé ({{maxDiscountPct}} %).",
+    "PRICE_NOT_DEFINED": "Ce produit n'a pas de prix pour le niveau de prix du client ({{productCode}}).",
+    "BELOW_COST_CONFIRMATION_REQUIRED": "Certaines lignes sont vendues sous le coût de revient : confirmez pour valider.",
+    "BELOW_COST_NOT_ALLOWED": "Vente à perte refusée : le prix de certains produits est inférieur à leur coût.",
+    "CREDIT_LIMIT_EXCEEDED": "Le plafond de crédit du client est dépassé.",
+    "CREDIT_LIMIT_CONFIRMATION_REQUIRED": "Le plafond de crédit du client est dépassé : confirmez pour valider quand même.",
+    "DELIVERY_ALREADY_INVOICED": "Ce bon de livraison est déjà sur une autre facture.",
+    "DELIVERY_INVOICED": "Ce bon de livraison est sur une facture : il ne peut pas être annulé.",
+    "DELIVERIES_DIFFERENT_DISCOUNTS": "Les bons de livraison ont des remises globales différentes : indiquez celle de la facture.",
+    "NOT_A_PROFORMA": "Seule une proforma peut être transformée.",
+    "PROFORMA_ALREADY_CONVERTED": "Cette proforma a déjà donné un bon de livraison ou une facture.",
+    "CREDIT_EXCEEDS_INVOICE": "L'avoir dépasse ce qui reste de la facture : reste {{remainingTtc}}, avoir {{documentTtc}}.",
+    "EXPIRED_LOT": "Le lot {{lotNumber}} de {{productCode}} est périmé ({{expiryDate}}) : il ne peut pas sortir.",
+    "NOT_PRINTABLE": "Ce document ne s'imprime pas.",
+    "NOT_A_COUNTER_SALE": "Le ticket de caisse est réservé aux ventes comptoir.",
+    "PRINT_UNAVAILABLE": "L'impression est indisponible pour le moment, réessayez dans un instant."
   },
   "list": {
     "search": "Rechercher…",
@@ -226,7 +243,12 @@
     "stockCard": "Fiche article",
     "valuation": "Valorisation",
     "transfers": "Transferts",
-    "counts": "Inventaires"
+    "counts": "Inventaires",
+    "proformas": "Proformas",
+    "deliveries": "Bons de livraison",
+    "salesInvoices": "Factures",
+    "salesCreditNotes": "Avoirs",
+    "counter": "Vente comptoir"
   },
   "reference": {
     "title": "Référentiels",
@@ -347,7 +369,25 @@
     "currencyHelp": "La devise de la société ne peut pas être modifiée.",
     "stock": "Stock",
     "allowNegativeStock": "Autoriser le stock négatif",
-    "allowNegativeStockHelp": "Désactivé : une sortie qui ferait passer le stock sous zéro est refusée."
+    "allowNegativeStockHelp": "Désactivé : une sortie qui ferait passer le stock sous zéro est refusée.",
+    "capitalSocial": "Capital social",
+    "capitalSocialHelp": "Imprimé sur les documents (« Capital social : … DA »). Vide = non imprimé.",
+    "salesAndPrint": "Ventes et impression",
+    "maxDiscountPct": "Remise maximale sans autorisation",
+    "maxDiscountPctHelp": "Remise ligne ou globale maximale pour un utilisateur sans la permission « changer les prix » (0 = aucune).",
+    "documentLanguage": "Langue des documents imprimés",
+    "documentLanguageHelp": "Langue proposée par défaut par le bouton « Imprimer ».",
+    "logo": "Logo",
+    "noLogo": "Aucun logo.",
+    "logoHelp": "PNG ou JPEG, 500 Ko au maximum. Imprimé en haut des documents.",
+    "logoFile": "Fichier du logo",
+    "logoUpload": "Choisir un logo",
+    "logoReplace": "Remplacer le logo",
+    "logoDelete": "Supprimer le logo",
+    "logoDeleteTitle": "Supprimer le logo ?",
+    "logoSaved": "Logo enregistré",
+    "logoTooLarge": "Logo trop volumineux : 500 Ko au maximum.",
+    "logoFormat": "Format non pris en charge : PNG ou JPEG uniquement."
   },
   "depots": {
     "title": "Dépôts",
@@ -468,7 +508,9 @@
       "lineTotalHt": "Total HT",
       "removeLine": "Supprimer la ligne {{line}}",
       "empty": "Aucune ligne : scannez ou tapez un code ci-dessus.",
-      "inputLabel": "{{field}} ligne {{line}}"
+      "inputLabel": "{{field}} ligne {{line}}",
+      "priceLocked": "Prix du niveau du client : vous ne pouvez pas le modifier.",
+      "maxDiscount": "Remise maximale : {{max}} %"
     },
     "lineField": {
       "productId": "Produit",
@@ -513,7 +555,9 @@
       "supplier": "Fournisseur",
       "depot": "Dépôt",
       "globalDiscountPct": "Remise globale",
-      "chooseSupplier": "Choisir un fournisseur"
+      "chooseSupplier": "Choisir un fournisseur",
+      "customer": "Client",
+      "chooseCustomer": "Choisir un client"
     }
   },
   "purchases": {
@@ -683,6 +727,179 @@
       "initialNeedsCost": "Un stock initial contient des coûts : il faut la permission de voir les coûts.",
       "initialHelp": "Stock d'ouverture : quantité (unité de base) et coût unitaire par ligne ; ce coût devient le CMUP.",
       "countHelp": "Quantités comptées en unité de base. À la validation, l'écart avec le stock du système est ajusté."
+    }
+  },
+  "print": {
+    "print": "Imprimer ({{language}})",
+    "more": "Autres langues d'impression",
+    "withoutPrices": "{{language}} — sans prix",
+    "languages": {
+      "FR": "Français",
+      "AR": "العربية",
+      "BILINGUAL": "Bilingue"
+    }
+  },
+  "sales": {
+    "titles": {
+      "PROFORMA": "Proformas",
+      "DELIVERY": "Bons de livraison",
+      "INVOICE": "Factures",
+      "CREDIT_NOTE": "Avoirs"
+    },
+    "short": {
+      "PROFORMA": "Proforma",
+      "DELIVERY": "BL",
+      "INVOICE": "Facture",
+      "CREDIT_NOTE": "Avoir"
+    },
+    "new": {
+      "PROFORMA": "Nouvelle proforma",
+      "DELIVERY": "Nouveau bon de livraison",
+      "INVOICE": "Nouvelle facture",
+      "CREDIT_NOTE": "Nouvel avoir"
+    },
+    "one": {
+      "PROFORMA": "Facture proforma",
+      "DELIVERY": "Bon de livraison",
+      "INVOICE": "Facture",
+      "CREDIT_NOTE": "Avoir"
+    },
+    "typeFilter": "Type de document",
+    "searchPlaceholder": "Numéro ou nom du client",
+    "allCustomers": "Tous les clients",
+    "allDepots": "Tous les dépôts",
+    "counterFilter": "Vente comptoir",
+    "counterChoice": {
+      "all": "Toutes",
+      "counter": "Comptoir",
+      "notCounter": "Hors comptoir"
+    },
+    "counterSale": "Vente comptoir",
+    "counterCustomer": "Client comptoir",
+    "invoiced": "Facturé",
+    "paymentMethods": {
+      "CASH": "Espèces",
+      "CHEQUE": "Chèque",
+      "TRANSFER": "Virement",
+      "CARD": "Carte",
+      "TERM": "À terme"
+    },
+    "fields": {
+      "paymentMethod": "Mode de paiement",
+      "fromProforma": "Proforma d'origine",
+      "invoicedBy": "Facturé par",
+      "derived": "Documents créés",
+      "creditedInvoice": "Facture corrigée",
+      "creditKind": "Type d'avoir",
+      "deliveries": "Bons de livraison facturés"
+    },
+    "invoiceMode": {
+      "label": "Facture",
+      "direct": "Directe",
+      "fromDeliveries": "Depuis bons de livraison",
+      "switchTitle": "Changer le type de facture ?",
+      "switchText": "Les lignes saisies et les bons de livraison choisis seront retirés."
+    },
+    "creditKind": {
+      "chooseTitle": "Type d'avoir",
+      "returnsGoods": "Retour marchandise",
+      "financial": "Avoir financier"
+    },
+    "actions": {
+      "createDelivery": "Créer BL",
+      "createInvoice": "Créer facture",
+      "bill": "Facturer",
+      "createCreditNote": "Créer un avoir"
+    },
+    "bill": {
+      "title": "Facturer les bons de livraison de {{customer}}",
+      "text": "Cochez les bons de livraison validés et non facturés à mettre sur la facture.",
+      "create": "Créer la facture"
+    },
+    "dueDateHelp": "Vide = date + délai de paiement du client.",
+    "creditDepotHelp": "Vide = le dépôt de la facture.",
+    "maxDiscountHint": "Remise maximale : {{max}} %",
+    "priceLockedHint": "Prix du niveau du client (non modifiable)",
+    "chooseCustomerFirst": "Choisissez d'abord le client",
+    "chooseDeliveries": "Choisir les bons de livraison",
+    "deliveriesHelp": "Bons de livraison validés du client, pas encore facturés.",
+    "deliveryLinesAfterSave": "Les lignes des bons de livraison apparaissent après l'enregistrement.",
+    "stampDutyNoBracket": "Aucune tranche de droit de timbre ne s'applique à ce montant (timbre 0) : vérifiez les tranches dans Paramètres > Droit de timbre.",
+    "nothingToReturn": "Tout a déjà été retourné sur cette facture.",
+    "mentions": {
+      "companyIfu": "Société à l'IFU : pas de TVA facturée",
+      "customerTvaExempt": "Exonéré de TVA",
+      "customerTvaExemptText": "Client exonéré de TVA : vente sans TVA",
+      "customerIfu": "Client à l'IFU",
+      "customerIfuText": "Client à l'IFU : TVA non facturée"
+    },
+    "margin": {
+      "column": "Marge",
+      "document": "Marge du document : {{amount}} ({{pct}} %)",
+      "documentEstimated": "Marge estimée (CMUP actuel) : {{amount}} ({{pct}} %)"
+    },
+    "exposure": {
+      "title": "Situation du client",
+      "chooseCustomer": "Choisissez un client pour voir sa situation.",
+      "priceLevel": "Niveau de prix",
+      "paymentTerms": "Délai de paiement",
+      "days": "{{count}} j",
+      "creditLimit": "Plafond de crédit",
+      "noLimit": "Sans plafond",
+      "balance": "Solde",
+      "openDeliveries": "BL non facturés",
+      "available": "Disponible"
+    },
+    "confirm": {
+      "belowCostTitle": "Vente sous le coût de revient",
+      "belowCostText": "Ces lignes sont vendues sous leur coût moyen (CMUP). Voulez-vous valider quand même ?",
+      "belowCostRefusedTitle": "Vente à perte refusée",
+      "belowCostRefusedText": "Le prix de ces produits est inférieur à leur coût : demandez à un responsable.",
+      "netUnitPrice": "Prix net HT / unité",
+      "unitCost": "Coût (CMUP)",
+      "marginPerUnit": "Marge / unité",
+      "creditTitle": "Plafond de crédit dépassé",
+      "creditText": "Ce document fait dépasser le plafond de crédit du client. Voulez-vous valider quand même ?",
+      "creditRefusedTitle": "Plafond de crédit dépassé",
+      "creditRefusedText": "Ce document fait dépasser le plafond de crédit du client : il ne peut pas être validé.",
+      "thisDocument": "Ce document (TTC)",
+      "exposure": "Encours total",
+      "excess": "Dépassement",
+      "validateAnyway": "Valider quand même"
+    },
+    "counter": {
+      "title": "Vente comptoir",
+      "leave": "Quitter la caisse",
+      "customer": "Client",
+      "changeCustomer": "Autre client (F2)",
+      "chooseCustomer": "Choisir le client",
+      "backToComptoir": "Revenir au client comptoir",
+      "designation": "Désignation",
+      "plus": "Plus",
+      "minus": "Moins",
+      "empty": "Scannez un article pour commencer la vente.",
+      "given": "Montant reçu",
+      "changeToGive": "À rendre",
+      "checkout": "Encaisser (F9)",
+      "saved": "Vente {{number}} enregistrée — {{total}}",
+      "openTicket": "Ouvrir le ticket",
+      "ticket": "Ticket de caisse",
+      "notEnoughGiven": "Le montant reçu est inférieur au total.",
+      "chooseDepot": "Choisissez le dépôt de cette caisse",
+      "chooseDepotFirst": "Choisissez d'abord le dépôt.",
+      "noDepot": "Vous n'avez accès à aucun dépôt.",
+      "clear": "Vider la vente",
+      "clearTitle": "Annuler cette vente ?",
+      "clearText": "Les articles scannés seront retirés.",
+      "keys": {
+        "enter": "Entrée",
+        "enterText": "ajouter / +1",
+        "customer": "client",
+        "payment": "mode de paiement",
+        "checkout": "encaisser",
+        "esc": "Échap",
+        "clear": "vider la vente"
+      }
     }
   }
 }

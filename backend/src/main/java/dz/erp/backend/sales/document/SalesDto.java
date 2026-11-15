@@ -76,11 +76,20 @@ public final class SalesDto {
 			@Positive Long sourceLineId) {
 	}
 
-	/** @param acceptBelowCost the user saw BELOW_COST_CONFIRMATION_REQUIRED and confirms (needs masterdata.cost.view) */
-	public record ValidateRequest(Boolean acceptBelowCost) {
+	/**
+	 * @param acceptBelowCost           the user saw BELOW_COST_CONFIRMATION_REQUIRED and confirms (needs
+	 *                                  masterdata.cost.view)
+	 * @param acceptCreditLimitOverride the user saw CREDIT_LIMIT_CONFIRMATION_REQUIRED and confirms (needs
+	 *                                  sales.credit_override)
+	 */
+	public record ValidateRequest(Boolean acceptBelowCost, Boolean acceptCreditLimitOverride) {
 
 		boolean accepts() {
 			return Boolean.TRUE.equals(acceptBelowCost);
+		}
+
+		boolean acceptsCreditOverride() {
+			return Boolean.TRUE.equals(acceptCreditLimitOverride);
 		}
 
 	}
@@ -103,11 +112,12 @@ public final class SalesDto {
 	 *
 	 * @param customerId    null = the COMPTOIR customer
 	 * @param paymentMethod null = CASH
+	 * @param acceptBelowCost the confirmations, as for a validation (and {@code acceptCreditLimitOverride})
 	 */
 	public record CounterRequest(@Positive Long customerId, @NotNull @Positive Long depotId,
 			@Pattern(regexp = PAYMENT_METHODS) String paymentMethod,
 			@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal globalDiscountPct,
-			@Size(max = FieldLimits.NOTES) String notes, Boolean acceptBelowCost,
+			@Size(max = FieldLimits.NOTES) String notes, Boolean acceptBelowCost, Boolean acceptCreditLimitOverride,
 			@NotNull @Size(min = 1, max = MAX_LINES) List<@Valid @NotNull LineRequest> lines) {
 
 		public CounterRequest {
@@ -124,6 +134,8 @@ public final class SalesDto {
 	}
 
 	/**
+	 * @param companyTaxRegime   OUR regime for this document: the validation snapshot, or the current one on a draft
+	 *                           (NORMAL / IFU: IFU = no TVA, "non assujetti" mention)
 	 * @param stampDutyNoBracket INVOICE paid CASH only: true = no stamp duty bracket applies to this amount at the
 	 *                           document date (stamp duty 0); the screen warns. Absent otherwise.
 	 * @param invoicedBy         DELIVERY: the invoice that bills it (even a draft one)
@@ -131,7 +143,8 @@ public final class SalesDto {
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record Detail(long id, String docType, String status, String number, LocalDate docDate, LocalDate dueDate,
-			String currency, long depotId, String depotCode, Customer customer, long priceLevelId, boolean movesStock,
+			String currency, long depotId, String depotCode, Customer customer, String companyTaxRegime,
+			long priceLevelId, boolean movesStock,
 			boolean counterSale, String paymentMethod, Totals totals, List<TaxLine> taxes, Boolean stampDutyNoBracket,
 			List<Line> lines, Long sourceDocumentId, String sourceDocumentType, String sourceDocumentNumber,
 			List<DocumentRef> deliveries, DocumentRef invoicedBy, List<DocumentRef> derived, String notes,
@@ -152,11 +165,13 @@ public final class SalesDto {
 	}
 
 	/**
+	 * @param descriptionAr   the Arabic designation (snapshot), absent when the product has none
 	 * @param unitCost        per base unit (CMUP the goods left with, or came back at); only with masterdata.cost.view
 	 * @param returnedQtyBase INVOICE lines: brought back by validated credit notes
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record Line(long id, int lineNo, long productId, String productCode, String description, Long packagingId,
+	public record Line(long id, int lineNo, long productId, String productCode, String description,
+			String descriptionAr, Long packagingId,
 			String packagingName, Long lotId, String lotNumber, LocalDate expiryDate, BigDecimal quantity,
 			BigDecimal qtyBase, String baseUnitCode, BigDecimal unitPriceHt, BigDecimal discountPct, long taxRateId,
 			BigDecimal taxRatePct, BigDecimal lineTotalHt, BigDecimal unitCost, Long sourceLineId,
@@ -164,6 +179,37 @@ public final class SalesDto {
 	}
 
 	public record DocumentRef(long id, String docType, String status, String number) {
+	}
+
+	/**
+	 * GET /settings: what the sales screens need of the company settings.
+	 *
+	 * @param maxDiscountPct   highest line / global discount % without sales.price_override
+	 * @param documentLanguage default print language: FR, AR, BILINGUAL
+	 * @param taxRegime        the company's current regime: NORMAL / IFU (IFU = no TVA on its sales)
+	 * @param stampDutyBrackets the brackets that apply today (for the live preview of a cash invoice)
+	 */
+	public record Settings(BigDecimal maxDiscountPct, String documentLanguage, String taxRegime,
+			List<StampBracket> stampDutyBrackets) {
+	}
+
+	/** @param amountTo null = no upper limit */
+	public record StampBracket(BigDecimal amountFrom, BigDecimal amountTo, BigDecimal ratePct, BigDecimal minAmount) {
+	}
+
+	/**
+	 * GET /customers/{id}/exposure: the customer's credit position (computed, never stored).
+	 *
+	 * @param balance        openingBalance + invoices - creditNotes - paymentsIn
+	 * @param openDeliveries validated deliveries not on a validated invoice yet (TTC)
+	 * @param creditLimit    null = no limit (always null for COMPTOIR, never limited)
+	 * @param available      creditLimit - balance - openDeliveries (negative = already over); null without limit
+	 */
+	public record Exposure(long customerId, String customerCode, String customerName, boolean counterCustomer,
+			boolean active, long priceLevelId, String priceLevelName, int paymentTermsDays, String taxRegime,
+			boolean tvaExempt, BigDecimal openingBalance, BigDecimal invoices, BigDecimal creditNotes,
+			BigDecimal paymentsIn, BigDecimal balance, BigDecimal openDeliveries, BigDecimal creditLimit,
+			BigDecimal available) {
 	}
 
 	/**

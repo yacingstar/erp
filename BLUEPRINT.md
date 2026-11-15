@@ -66,7 +66,7 @@ Confirmed project reference. Change it only by explicit decision.
 | UI library | Ant Design (RTL + fr_FR / ar locales) |
 | Frontend data | TanStack Query |
 | i18n | react-i18next |
-| PDF | Thymeleaf HTML templates → Gotenberg (headless Chromium), module `printing`. Image `gotenberg/gotenberg:8.40.0-chromium` (exact tag, same in compose.yaml and the tests), reachable only by the backend. A4 documents + 80 mm counter ticket, FR / AR (right to left) / bilingual, Latin digits, Noto Sans + Noto Naskh Arabic embedded (OFL). Legal texts in `printing.LegalMentions` only |
+| PDF | Thymeleaf HTML templates → Gotenberg (headless Chromium), module `printing`. Image `gotenberg/gotenberg:8.40.0-chromium` (exact tag, same in compose.yaml and the tests), reachable only by the backend. A4 documents + 80 mm counter ticket, FR / AR (right to left) / bilingual, Latin digits, drafts with a « BROUILLON » watermark, cancelled documents with their number and an « ANNULÉ / ملغى » watermark, Noto Sans + Noto Naskh Arabic embedded (OFL). Legal texts in `printing.LegalMentions` only |
 | Tests | JUnit + Testcontainers |
 | Deployment | Docker Compose (Nginx, Spring Boot, PostgreSQL, Gotenberg), GitHub Actions CI/CD |
 | Hosting | EU VPS (Hetzner/OVH) for dev/test/demo; Algerian host for production before first paying client. Start size 4 vCPU / 8 GB |
@@ -88,7 +88,7 @@ Confirmed project reference. Change it only by explicit decision.
 | Topic | Decision |
 |---|---|
 | Hierarchy | Tenant (pays) → Company (legal entity, RC/NIF/NIS/AI, tax regime NORMAL/IFU) → Depot (store or warehouse, holds stock) |
-| Company print settings | `company.logo` (BYTEA, PNG / JPEG ≤ 500 KB, own endpoints) and `company.document_language` (FR / AR / BILINGUAL, default FR) (V14) |
+| Company print settings | `company.logo` (BYTEA, PNG / JPEG ≤ 500 KB, own endpoints) and `company.document_language` (FR / AR / BILINGUAL, default FR) (V14); `company.capital_social` (NUMERIC(18,2), printed « Capital social : … DA » in the header when set) (V15) |
 | Tables | `tenant`, `company`, `depot`, `app_user`, `role`, `role_permission`, `user_access`, `document_sequence`, `audit_log` |
 | Login | Phone OR email (unique system-wide) + password |
 | Roles | Ready-made roles per new tenant + owner can create custom roles; permission codes fixed in Java |
@@ -119,7 +119,7 @@ Confirmed project reference. Change it only by explicit decision.
 | Two sales paths | (1) BL → invoice: one invoice groups several BLs of the same customer (`sales_invoice_delivery`, a BL can be invoiced only once). (2) Direct invoice. Stock leaves exactly once: with the BL, or with the direct invoice (`moves_stock = true`); an invoice created from BLs has `moves_stock = false`. A proforma never moves stock |
 | Discounts | Line discount % + one global discount % on the document |
 | Counter sale | A direct invoice, paid immediately (`is_counter_sale = true`), for a default customer "Client comptoir" |
-| Snapshot | At validation the customer data (name, address, wilaya, RC/NIF/NIS/AI, tax regime, TVA exemption) and our company's tax regime (`company_tax_regime`, V14) are copied onto the document; lines keep description, unit price HT and TVA rate. Later changes to the customer, the company or the product never alter a validated document. Printed documents use these snapshot columns, never the live master data |
+| Snapshot | At validation the customer data (name, address, wilaya, RC/NIF/NIS/AI, tax regime, TVA exemption) and our company's tax regime (`company_tax_regime`, V14) are copied onto the document; lines keep description, unit price HT and TVA rate, and `description_ar` (the product's Arabic name, V15: set at save, taken again at validation; a line copied from another document's line keeps that line's; Arabic documents print it, else the French description; same column on purchase lines). Later changes to the customer, the company or the product never alter a validated document. Printed documents use these snapshot columns, never the live master data |
 | Life cycle | `DRAFT` → `VALIDATED` → `CANCELLED`. Only proforma and BL can be cancelled (reason required); an invoice is never cancelled, it is corrected by a credit note (`source_document_id` required) |
 | Numbering | The legal number is assigned at validation, from `document_sequence`, inside the validating transaction; drafts have no number |
 | Stamp duty | Brackets in `stamp_duty_bracket`, entered by the company from the current Loi de Finances (never hard-coded); applied only on an `INVOICE` paid in `CASH` |
@@ -155,10 +155,10 @@ purchases: no TVA exemption (the supplier's TVA is on its bill); stamp duty = th
 |---|---|
 | Default price | A line without unit price takes the customer's price level price (lookup rules: packaging price, else base price x qty per package, else none → `PRICE_NOT_DEFINED`), or the source line's price (proforma → BL / invoice, invoice → credit note) |
 | Price control | Without `sales.price_override`: unit price = level price (`PRICE_CHANGE_NOT_ALLOWED`), each line discount and the global discount <= `company.max_discount_pct` (`DISCOUNT_EXCEEDS_MAX`). With it: free. Checked at save (saving user) and again at validation (validating user). Credit notes are not price-controlled; returned lines keep the invoiced price unless the user has `sales.price_override` |
-| Proforma prices honoured | A line of a BL / direct invoice whose source is a line of a VALIDATED proforma may keep that line's unit price AND discount (both unchanged) for a user without `sales.price_override`, even if the level price changed or the discount is above the maximum (the customer was promised them). Changing either one = the normal price control. The document's global discount is NOT covered (normal rule) |
+| Proforma prices honoured | A line of a BL / direct invoice whose source is a line of a VALIDATED proforma may keep that line's unit price AND discount (both unchanged) for a user without `sales.price_override`, even if the level price changed or the discount is above the maximum (the customer was promised them). Changing either one = the normal price control. The document's global discount is honoured the same way (kept unchanged = allowed, changed = normal rule) (prompt 19) |
 | Proforma converted once | A validated proforma gives at most one BL / direct invoice (`PROFORMA_ALREADY_CONVERTED`, with the documents made from it), unless every document made from it is cancelled (a draft blocks until it is deleted). Checked at save and again at validation under the proforma's lock |
 | Below cost | At validation of a BL or direct invoice, per line: net HT per base unit (line total - its share of the global discount, / qty_base) < current CMUP. With `masterdata.cost.view`: `BELOW_COST_CONFIRMATION_REQUIRED` (lines, price, cost, margin) unless `acceptBelowCost`; without: `BELOW_COST_NOT_ALLOWED` (products only, never the cost). CMUP 0 (never received) = not checked |
-| Credit limit | At validation of a BL or a DIRECT invoice (the documents that let goods leave): exposure = customer balance (Group 6 formula) + validated BLs not on a validated invoice (TTC) + this document's TTC; refused (`CREDIT_LIMIT_EXCEEDED`) when the customer has a limit and exposure > limit, unless `sales.credit_override`. An invoice made from BLs is NOT checked (its goods are already out and were checked with the BLs; refusing it would not lower the risk). Proformas and credit notes are never checked. COMPTOIR is never limited |
+| Credit limit | At validation of a BL or a DIRECT invoice (the documents that let goods leave): exposure = customer balance (Group 6 formula) + validated BLs not on a validated invoice (TTC) + this document's TTC; refused (`CREDIT_LIMIT_EXCEEDED`) when the customer has a limit and exposure > limit. A user with `sales.credit_override` may go over it only after an explicit confirmation: without `acceptCreditLimitOverride: true` the answer is `CREDIT_LIMIT_CONFIRMATION_REQUIRED` (same numbers). The same numbers are shown by `GET /api/sales/customers/{id}/exposure` (balance parts, open deliveries, limit, available). An invoice made from BLs is NOT checked (its goods are already out and were checked with the BLs; refusing it would not lower the risk). Proformas and credit notes are never checked. COMPTOIR is never limited |
 | Lots | A BL / direct invoice line of a tracked product without lot gets its lots FEFO at validation (expired lots never), split into one line per lot if needed; not enough non-expired stock → `INSUFFICIENT_STOCK`. No goods leave from an expired lot (expiry before today, Algiers), typed by the user or not: `EXPIRED_LOT` (lot + expiry) at validation |
 | Invoice from BLs | Lines copied with their lot and cost; global discount = the BLs' one (if they differ, the user must give it) |
 | Stamp duty brackets | The active brackets with the latest `valid_from` on or before the document date; none → duty 0 and the document says `stampDutyNoBracket` |
@@ -346,7 +346,26 @@ Tick a line when the accountant has answered, and change the rule above if neede
   « Mode de règlement » ; ligne « Droit de timbre » seulement si le timbre est > 0 ; avoir : « Avoir sur la facture
   N° … » ; montant en lettres : « Arrêtée la présente facture à la somme de : … dinars et … centimes » (et l'arabe
   « أوقفت هذه الفاتورة على مبلغ: … ») ; en-tête : raison sociale, forme juridique, adresse, téléphone, RC, NIF, NIS, AI,
-  RIB / banque. « Faut-il aussi le capital social et d'autres mentions ? »
+  RIB / banque, capital social (printed when entered in Paramètres > Société). « Faut-il d'autres mentions ? »
+
+## Arabic review (native speaker)
+
+Every Arabic text was written by the developer tools, not by a native speaker. Before the first real client, an
+Arabic-speaking accountant or translator checks the points below (tick a line when done, change the text where it is).
+
+- [ ] **Screen texts**: every key of `frontend/src/i18n/ar.json` (menus, documents, sales, counter screen, settings,
+  error messages `errors.*`). In particular the business words: proforma (فاتورة شكلية), bon de livraison (وصل التسليم),
+  avoir (إشعار دائن), vente comptoir, encaisser, remise, plafond de crédit, droit de timbre (حق الطابع).
+- [ ] **Legal mentions on the documents** (`printing.LegalMentions`, Arabic part): IFU company, TVA-exempt customer, IFU
+  customer, « Mode de règlement », « Droit de timbre », « Avoir sur la facture N° », the amount-in-words sentences per
+  document type (« أوقفت هذه الفاتورة على مبلغ: »…), the draft and cancelled watermarks (مسودة، ملغى) and notices.
+- [ ] **Labels of the printed documents** (`printing.internal.PrintLabels`, Arabic part): column titles, totals,
+  « Capital social » (رأس المال الاجتماعي), RC / NIF / NIS / AI names, ticket texts.
+- [ ] **Amount in words, Arabic grammar** (`printing.AmountInWords.arabic`): today 101 is written « مائة وواحد دينار »
+  and 1001 « ألف وواحد دينار » (simple form); the strict grammar may want « مائة دينار ودينار » / « ألف دينار ودينار »
+  (report 18 remark 4). Also check the counted noun after 3–10 (دنانير), 11–99 (دينارا), 100+ (دينار), the duals
+  (ديناران، مائتا دينار، ألفا دينار) and the centimes (سنتيم / سنتيما).
+- [ ] **Arabic product names** (`product.name_ar`, entered by each client): printed on Arabic documents since V15.
 
 ## 5. Non-code tasks
 

@@ -45,7 +45,8 @@ public class SalesCounterService {
 				r.globalDiscountPct(), r.paymentMethod() == null ? SalesDocument.CASH : r.paymentMethod(), null,
 				List.of(), null, r.notes(), r.lines());
 		SalesDocument doc = drafts.createDraft(invoice, true);
-		validation.validateLocked(doc, Boolean.TRUE.equals(r.acceptBelowCost()));
+		validation.validateLocked(doc, Boolean.TRUE.equals(r.acceptBelowCost()),
+				Boolean.TRUE.equals(r.acceptCreditLimitOverride()));
 		return read.detail(doc);
 	}
 

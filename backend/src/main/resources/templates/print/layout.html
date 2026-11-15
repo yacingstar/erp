@@ -18,9 +18,9 @@
 <th:block th:fragment="txt(text)"><span class="fr" th:if="${v.lang().fr()}" th:text="${text.fr()}">Texte</span><span
     class="ar" lang="ar" th:if="${v.lang().ar()}" th:text="${text.ar()}">نص</span></th:block>
 
-<!-- Big diagonal "BROUILLON / مسودة" on every page of a draft. -->
-<div th:fragment="watermark" class="watermark" th:if="${v.draft()}"><th:block
-    th:replace="~{print/layout :: txt(${mentions.draft()})}"></th:block></div>
+<!-- Big diagonal "BROUILLON / مسودة" on every page of a draft, "ANNULÉ / ملغى" on a cancelled document. -->
+<div th:fragment="watermark" class="watermark" th:if="${v.draft() or v.cancelled()}"><th:block
+    th:replace="~{print/layout :: txt(${v.cancelled() ? mentions.cancelled() : mentions.draft()})}"></th:block></div>
 
 <!-- Our company: logo, legal name, trade name, address, phone, e-mail, RC, NIF, NIS, AI, RIB / bank. -->
 <div th:fragment="company" class="company" th:with="c=${v.company()}">
@@ -46,6 +46,10 @@
       <span class="item" th:if="${c.ai() != null}"><th:block th:replace="~{print/layout :: lbl('ai')}"></th:block> :
         <span class="num" th:text="${c.ai()}">AI</span></span>
     </div>
+    <div class="ids" th:if="${c.capitalSocial() != null}">
+      <span class="item"><th:block th:replace="~{print/layout :: lbl('capitalSocial')}"></th:block> :
+        <span class="num" th:text="${c.capitalSocial()}">1 000 000,00 DA</span></span>
+    </div>
     <div class="ids" th:if="${c.rib() != null or c.bank() != null}">
       <span class="item" th:if="${c.rib() != null}"><th:block th:replace="~{print/layout :: lbl('rib')}"></th:block> :
         <span class="num" th:text="${c.rib()}">RIB</span></span>
@@ -61,6 +65,7 @@
   <div class="doc-number" th:if="${v.number() != null}"><th:block th:replace="~{print/layout :: lbl('number')}"></th:block>
     <span class="num" th:text="${v.number()}">FA-2026-000001</span></div>
   <div class="draft-tag" th:if="${v.draft()}"><th:block th:replace="~{print/layout :: txt(${mentions.draft()})}"></th:block></div>
+  <div class="draft-tag" th:if="${v.cancelled()}"><th:block th:replace="~{print/layout :: txt(${mentions.cancelled()})}"></th:block></div>
   <table>
     <tr><td class="k"><th:block th:replace="~{print/layout :: lbl('date')}"></th:block></td>
       <td><span class="num" th:text="${v.date()}">01/01/2026</span></td></tr>
@@ -112,7 +117,8 @@
   <tr th:each="l : ${v.lines()}">
     <td class="c"><span class="num" th:text="${l.no()}">1</span></td>
     <td><span class="num" th:text="${l.code()}">A</span></td>
-    <td><span dir="auto" th:text="${l.description()}">Produit</span><div class="lot" th:if="${l.lot() != null}"><th:block
+    <td><span dir="auto" th:text="${l.description()}">Produit</span><div class="desc-ar" lang="ar" dir="rtl"
+        th:if="${l.descriptionAr() != null}" th:text="${l.descriptionAr()}">منتج</div><div class="lot" th:if="${l.lot() != null}"><th:block
         th:replace="~{print/layout :: lbl('lot')}"></th:block> <span class="num" th:text="${l.lot()}">L1</span><th:block
         th:if="${l.expiry() != null}"> · <th:block th:replace="~{print/layout :: lbl('expiry')}"></th:block>
         <span class="num" th:text="${l.expiry()}">31/12/2027</span></th:block></div></td>

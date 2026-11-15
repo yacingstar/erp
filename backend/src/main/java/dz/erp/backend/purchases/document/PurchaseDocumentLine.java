@@ -36,6 +36,10 @@ public class PurchaseDocumentLine extends CompanyScopedEntity {
 	@Column(name = "description", nullable = false)
 	private String description;
 
+	/** The product's Arabic name (snapshot, taken again at validation); null = Arabic documents print description. */
+	@Column(name = "description_ar")
+	private String descriptionAr;
+
 	@Column(name = "quantity", nullable = false, precision = 18, scale = 3)
 	private BigDecimal quantity;
 
@@ -95,6 +99,16 @@ public class PurchaseDocumentLine extends CompanyScopedEntity {
 
 	void unitCost(BigDecimal unitCost) {
 		this.unitCost = unitCost;
+	}
+
+	/** Sets the Arabic designation snapshot (blank = none). */
+	PurchaseDocumentLine descriptionAr(String nameAr) {
+		this.descriptionAr = nameAr == null || nameAr.isBlank() ? null : nameAr.trim();
+		return this;
+	}
+
+	String getDescriptionAr() {
+		return descriptionAr;
 	}
 
 	long getDocumentId() {

@@ -18,8 +18,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * PDF of a purchase ORDER (bon de commande, sent to the supplier). The order is read like GET /documents/{id} (this
  * company's, a depot of the user, else 404) in one read-only transaction; the PDF is made after it. The supplier
- * block comes from the order's snapshot columns. DRAFT = "BROUILLON" watermark and no number; receptions, invoices
- * and credit notes, and cancelled orders: 409 NOT_PRINTABLE.
+ * block comes from the order's snapshot columns. DRAFT = "BROUILLON" watermark and no number; CANCELLED = its number
+ * and an "ANNULÉ / ملغى" watermark; receptions, invoices and credit notes: 409 NOT_PRINTABLE.
  */
 @Service
 public class PurchasePrintService {
@@ -52,15 +52,16 @@ public class PurchasePrintService {
 
 	private PrintDocument build(long id, boolean prices) {
 		PurchaseDto.Detail d = read.get(id);
-		if (!PurchaseDocument.ORDER.equals(d.docType()) || PurchaseDocument.CANCELLED.equals(d.status())) {
-			throw Errors.conflict("NOT_PRINTABLE", "Seul un bon de commande (non annulé) s'imprime.",
+		if (!PurchaseDocument.ORDER.equals(d.docType())) {
+			throw Errors.conflict("NOT_PRINTABLE", "Seul un bon de commande s'imprime.",
 					Map.of("docType", d.docType(), "status", d.status()));
 		}
 		PurchaseDto.Supplier s = d.supplier();
 		PrintDocument.Party party = new PrintDocument.Party(s.name(), s.address(), s.wilaya(), s.rc(), s.nif(), s.nis(),
 				s.ai(), null, false);
 		List<PrintDocument.Line> lines = d.lines().stream()
-			.map(l -> new PrintDocument.Line(l.lineNo(), l.productCode(), l.description(), l.lotNumber(), l.expiryDate(),
+			.map(l -> new PrintDocument.Line(l.lineNo(), l.productCode(), l.description(), l.descriptionAr(),
+					l.lotNumber(), l.expiryDate(),
 					l.quantity(), l.packagingName() != null ? l.packagingName() : l.baseUnitCode(), l.unitPriceHt(),
 					l.discountPct(), l.taxRatePct(), l.lineTotalHt()))
 			.toList();
@@ -70,7 +71,8 @@ public class PurchasePrintService {
 				d.taxes().stream().map(x -> new PrintDocument.TaxLine(x.ratePct(), x.baseHt(), x.tva())).toList(),
 				t.totalTva(), t.stampDuty(), t.totalTtc());
 		String depot = companies.depots(Set.of(d.depotId())).get(d.depotId()).name();
-		return new PrintDocument(Kind.PURCHASE_ORDER, "DRAFT".equals(d.status()), d.number(), d.docDate(), null,
+		return new PrintDocument(Kind.PURCHASE_ORDER, "DRAFT".equals(d.status()),
+				PurchaseDocument.CANCELLED.equals(d.status()), d.number(), d.docDate(), null,
 				d.validatedAt(), d.currency(), party, List.of(), lines, prices, totals,
 				prices ? d.paymentMethod() : null, d.companyTaxRegime(), depot, null, d.notes());
 	}

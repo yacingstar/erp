@@ -50,14 +50,16 @@ public class CompanyDirectory {
 	 */
 	public record PrintHeader(String legalName, String tradeName, String legalForm, String address, String wilaya,
 			String commune, String phone, String email, String rc, String nif, String nis, String ai, String rib,
-			String bankName, String taxRegime, String documentLanguage, byte[] logo, String logoContentType) {
+			String bankName, String taxRegime, String documentLanguage, byte[] logo, String logoContentType,
+			BigDecimal capitalSocial) {
 	}
 
 	/** The current company's header for printed documents (with the logo bytes). */
 	public PrintHeader currentPrintHeader() {
 		return jdbc.sql("""
 				SELECT legal_name, trade_name, legal_form, address, wilaya, commune, phone, email::text AS email, rc,
-				       nif, nis, ai, rib, bank_name, tax_regime, document_language, logo, logo_content_type
+				       nif, nis, ai, rib, bank_name, tax_regime, document_language, logo, logo_content_type,
+				       capital_social
 				  FROM company WHERE id = ?""")
 			.param(CompanyScope.current().companyId())
 			.query((rs, i) -> new PrintHeader(rs.getString("legal_name"), rs.getString("trade_name"),
@@ -65,7 +67,15 @@ public class CompanyDirectory {
 					rs.getString("phone"), rs.getString("email"), rs.getString("rc"), rs.getString("nif"),
 					rs.getString("nis"), rs.getString("ai"), rs.getString("rib"), rs.getString("bank_name"),
 					rs.getString("tax_regime"), rs.getString("document_language"), rs.getBytes("logo"),
-					rs.getString("logo_content_type")))
+					rs.getString("logo_content_type"), rs.getBigDecimal("capital_social")))
+			.single();
+	}
+
+	/** The default language of the current company's printed documents: FR, AR or BILINGUAL. */
+	public String currentDocumentLanguage() {
+		return jdbc.sql("SELECT document_language FROM company WHERE id = ?")
+			.param(CompanyScope.current().companyId())
+			.query(String.class)
 			.single();
 	}
 

@@ -200,10 +200,10 @@ class PrintingIntegrationTests extends SalesTestBase {
 		assertThat(pdf(s.owner(), "/api/purchases/documents/" + receipt.at("/id").asLong() + "/pdf").code())
 			.isEqualTo("NOT_PRINTABLE");
 
-		// a cancelled delivery note does not print
+		// a cancelled delivery note prints with its number and the "ANNULÉ" watermark (prompt 19)
 		assertThat(s.owner().post(SALES + "/" + bl.at("/id").asLong() + "/cancel", body("reason", "erreur")).status())
 			.isEqualTo(200);
-		assertThat(pdf(s.owner(), url).code()).isEqualTo("NOT_PRINTABLE");
+		assertThat(pdf(s.owner(), url).assertPdf().text()).contains("ANNULÉ", bl.at("/number").asString());
 	}
 
 	@Test

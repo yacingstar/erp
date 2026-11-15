@@ -67,6 +67,14 @@ public class CustomerDirectory {
 		return customer(id).filter(CustomerInfo::active).orElseThrow(() -> Errors.invalidReference(field, id));
 	}
 
+	/** The name of a price level of the current company (Gros, Demi-gros...), if it exists. */
+	public Optional<String> priceLevelName(long priceLevelId) {
+		return jdbc.sql("SELECT name FROM price_level WHERE company_id = ? AND id = ?")
+			.params(CompanyScope.current().companyId(), priceLevelId)
+			.query(String.class)
+			.optional();
+	}
+
 	/** The company's counter-sale customer (code COMPTOIR); it can't be archived nor renamed (report 13). */
 	public CustomerInfo counterCustomer() {
 		long id = jdbc.sql("SELECT id FROM customer WHERE company_id = ? AND code = ?")

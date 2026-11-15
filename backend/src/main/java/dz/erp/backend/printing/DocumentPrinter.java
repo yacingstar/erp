@@ -58,7 +58,7 @@ public class DocumentPrinter {
 	private static final PrintLabels LABELS = new PrintLabels();
 
 	private static final PrintView.Mentions MENTIONS = new PrintView.Mentions(LegalMentions.DRAFT,
-			LegalMentions.PAYMENT_METHOD, LegalMentions.STAMP_DUTY);
+			LegalMentions.CANCELLED, LegalMentions.PAYMENT_METHOD, LegalMentions.STAMP_DUTY);
 
 	private final CompanyDirectory companies;
 
@@ -125,7 +125,8 @@ public class DocumentPrinter {
 		String logoFile = h.logo() == null ? null : "image/jpeg".equals(h.logoContentType()) ? "logo.jpg" : "logo.png";
 		String address = join(", ", h.address(), h.commune(), h.wilaya());
 		PrintView.Company company = new PrintView.Company(h.legalName(), legalForm(h), h.tradeName(), address,
-				h.phone(), h.email(), h.rc(), h.nif(), h.nis(), h.ai(), h.rib(), h.bankName(), logoFile);
+				h.phone(), h.email(), h.rc(), h.nif(), h.nis(), h.ai(), h.rib(), h.bankName(), logoFile,
+				h.capitalSocial() == null ? null : FORMAT.amount(h.capitalSocial()) + (fr ? " DA" : " دج"));
 
 		PrintDocument.Party p = d.party();
 		PrintView.Party party = new PrintView.Party(d.kind().isSales() ? "customer" : "supplier", p.name(),
@@ -138,7 +139,11 @@ public class DocumentPrinter {
 		boolean showDiscount = d.showPrices() && d.lines().stream().anyMatch(l -> FORMAT.nonZero(l.discountPct()));
 		boolean showLots = d.lines().stream().anyMatch(l -> l.lotNumber() != null);
 		List<PrintView.Line> lines = d.lines().stream()
-			.map(l -> new PrintView.Line(String.valueOf(l.lineNo()), l.productCode(), l.description(), l.lotNumber(),
+			.map(l -> new PrintView.Line(String.valueOf(l.lineNo()), l.productCode(),
+					fr || blank(l.descriptionAr()) ? l.description() : l.descriptionAr(),
+					lang.bilingual() && !blank(l.descriptionAr()) && !l.descriptionAr().equals(l.description())
+							? l.descriptionAr() : null,
+					l.lotNumber(),
 					l.expiryDate() == null ? null : FORMAT.date(l.expiryDate()),
 					FORMAT.quantity(l.quantity()), l.unit(), FORMAT.price(l.unitPriceHt()), FORMAT.pct(l.discountPct()),
 					FORMAT.pct(l.taxRatePct()), FORMAT.amount(l.lineTotalHt())))
@@ -175,6 +180,9 @@ public class DocumentPrinter {
 		if (d.draft()) {
 			mentions.add(LegalMentions.DRAFT_NOTICE);
 		}
+		if (d.cancelled()) {
+			mentions.add(LegalMentions.CANCELLED_NOTICE);
+		}
 
 		Text payment = d.paymentMethod() == null ? null : LegalMentions.PAYMENT_METHODS.get(d.paymentMethod());
 		BigDecimal words = d.showPrices() ? t.totalTtc() : null;
@@ -185,7 +193,7 @@ public class DocumentPrinter {
 		// bilingual: "Page 1 / 2" (mixing both words around the numbers reads badly in either direction)
 		String page = fr ? LABELS.fr("page") : LABELS.ar("page");
 
-		return new PrintView(lang, company, d.kind().name(), d.draft(), d.draft() ? null : d.number(),
+		return new PrintView(lang, company, d.kind().name(), d.draft(), d.cancelled(), d.draft() ? null : d.number(),
 				FORMAT.date(d.docDate()),
 				d.validatedAt() == null ? null : TIME.format(d.validatedAt().atZone(AlgeriaTime.ZONE)),
 				d.dueDate() == null ? null : FORMAT.date(d.dueDate()), d.depotName(), party, refs, d.showPrices(),
@@ -204,6 +212,10 @@ public class DocumentPrinter {
 		String name = h.legalName().trim().toUpperCase(Locale.ROOT);
 		String upper = form.trim().toUpperCase(Locale.ROOT);
 		return name.equals(upper) || name.endsWith(" " + upper) || name.startsWith(upper + " ") ? null : form;
+	}
+
+	private static boolean blank(String value) {
+		return value == null || value.isBlank();
 	}
 
 	/** The non-blank values joined, or null when there are none. */

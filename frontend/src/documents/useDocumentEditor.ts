@@ -19,6 +19,9 @@ import { mapDocumentError, NO_ERRORS, type DocumentErrors } from './documentErro
 import type { EditorLine } from './types'
 import { useLeaveGuard } from './useLeaveGuard'
 
+/** Confirmations sent with a validation (sales: { acceptBelowCost: true }...). */
+export type ValidateFlags = Record<string, boolean>
+
 export interface EditorState<Header> {
   header: Header
   lines: EditorLine[]
@@ -35,7 +38,8 @@ export interface DocumentEditorConfig<Detail, Header, Request> {
   create: (body: Request) => Promise<Detail>
   update: (id: number, body: Request) => Promise<Detail>
   remove: (id: number) => Promise<unknown>
-  validate: (id: number) => Promise<Detail>
+  /** `flags`: the confirmations the user gave (sales: acceptBelowCost, acceptCreditLimitOverride) */
+  validate: (id: number, flags?: ValidateFlags) => Promise<Detail>
   cancel?: (id: number, reason: string) => Promise<Detail>
   idOf: (detail: Detail) => number
   /** server version → what the screen edits */
@@ -74,7 +78,11 @@ export interface DocumentEditor<Detail, Header> {
   /** the server answered a new version (landed cost added...): show it */
   showDetail: (detail: Detail) => void
   save: () => Promise<Detail | null>
-  validate: () => Promise<Detail | null>
+  /**
+   * Validates the saved draft. `intercept`: called with a server error first; true = the caller handles it (a
+   * confirmation dialog), so it is not shown in the editor.
+   */
+  validate: (flags?: ValidateFlags, intercept?: (error: unknown) => boolean) => Promise<Detail | null>
   cancel: (reason: string) => Promise<boolean>
   remove: () => Promise<boolean>
 }
@@ -156,13 +164,13 @@ export function useDocumentEditor<Detail, Header extends object, Request>(
     refreshLists()
   }
 
-  async function run<T>(work: () => Promise<T>): Promise<T | null> {
+  async function run<T>(work: () => Promise<T>, intercept?: (error: unknown) => boolean): Promise<T | null> {
     setBusy(true)
     setErrors(NO_ERRORS)
     try {
       return await work()
     } catch (error) {
-      showError(error)
+      if (intercept?.(error) !== true) showError(error)
       return null
     } finally {
       setBusy(false)
@@ -189,10 +197,10 @@ export function useDocumentEditor<Detail, Header extends object, Request>(
     return saved
   }
 
-  async function validate(): Promise<Detail | null> {
+  async function validate(flags?: ValidateFlags, intercept?: (error: unknown) => boolean): Promise<Detail | null> {
     const id = idRef.current
     if (id === null) return null
-    const done = await run(() => config.validate(id))
+    const done = await run(() => config.validate(id, flags), intercept)
     if (done !== null) showDetail(done)
     return done
   }

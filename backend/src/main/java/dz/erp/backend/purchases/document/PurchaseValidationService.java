@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import dz.erp.backend.masterdata.ProductCatalog;
+import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
 import dz.erp.backend.masterdata.SupplierDirectory;
 import dz.erp.backend.masterdata.SupplierDirectory.SupplierInfo;
 import dz.erp.backend.platform.CompanyDirectory;
@@ -65,10 +67,12 @@ public class PurchaseValidationService {
 
 	private final StockLedger ledger;
 
+	private final ProductCatalog catalog;
+
 	PurchaseValidationService(PurchaseDocumentRepository documents, PurchaseDocumentLineRepository lines,
 			PurchaseLandedCostRepository landedCosts, PurchaseInvoiceReceiptRepository invoiceReceipts,
 			PurchaseRules rules, PurchaseReadService read, SupplierDirectory suppliers, CompanyDirectory companies,
-			DocumentNumbering numbering, StockLedger ledger) {
+			DocumentNumbering numbering, StockLedger ledger, ProductCatalog catalog) {
 		this.documents = documents;
 		this.lines = lines;
 		this.landedCosts = landedCosts;
@@ -79,6 +83,7 @@ public class PurchaseValidationService {
 		this.companies = companies;
 		this.numbering = numbering;
 		this.ledger = ledger;
+		this.catalog = catalog;
 	}
 
 	public PurchaseDto.Detail validate(long id) {
@@ -121,6 +126,13 @@ public class PurchaseValidationService {
 
 		// ---------- snapshot, totals, number ----------
 		doc.snapshot(supplier, companies.currentTaxRegime());
+		// the product's current Arabic name on the typed lines (copied lines keep their source line's snapshot)
+		List<PurchaseDocumentLine> typed = docLines.stream().filter(l -> l.getSourceLineId() == null).toList();
+		if (!typed.isEmpty()) {
+			Map<Long, ProductInfo> products = catalog
+				.products(typed.stream().map(PurchaseDocumentLine::getProductId).toList());
+			typed.forEach(l -> l.descriptionAr(products.get(l.getProductId()).nameAr()));
+		}
 		PurchaseCalculations.apply(doc, docLines,
 				landedCosts.findByCompanyIdAndDocumentIdOrderByIdAsc(companyId, doc.getId()));
 		String number = numbering.nextNumber(NUMBERING.get(doc.getDocType()), doc.getDepotId(), doc.getDocDate());

@@ -29,7 +29,9 @@ import org.springframework.stereotype.Component;
  * <p>
  * Proforma prices are honoured: a line of a delivery / direct invoice whose source is a line of a VALIDATED proforma
  * may keep that line's unit price AND discount (both unchanged), even if they differ from today's level price or
- * exceed the maximum discount — the customer was promised them. Changing either one = the normal rules again. Proformas, deliveries and direct invoices are
+ * exceed the maximum discount — the customer was promised them. Changing either one = the normal rules again. The
+ * same for the document's GLOBAL discount: a delivery / direct invoice made from a validated proforma may keep the
+ * proforma's global discount (unchanged). Proformas, deliveries and direct invoices are
  * checked line by line; an invoice from deliveries only for its global discount (its lines were checked on the
  * deliveries); credit notes are not price-controlled (sales.credit_note is the permission that matters there).
  */
@@ -42,10 +44,14 @@ class SalesPricing {
 
 	private final SalesDocumentLineRepository lines;
 
-	SalesPricing(ProductCatalog catalog, CompanyDirectory companies, SalesDocumentLineRepository lines) {
+	private final SalesDocumentRepository documents;
+
+	SalesPricing(ProductCatalog catalog, CompanyDirectory companies, SalesDocumentLineRepository lines,
+			SalesDocumentRepository documents) {
 		this.catalog = catalog;
 		this.companies = companies;
 		this.lines = lines;
+		this.documents = documents;
 	}
 
 	/** Documents whose lines are sold at the price level (not a credit note, not an invoice from deliveries). */
@@ -59,9 +65,12 @@ class SalesPricing {
 		return catalog.levelPrice(productId, packagingId, doc.getPriceLevelId());
 	}
 
-	/** The global discount of a (non credit-note) document. */
+	/**
+	 * The global discount of a (non credit-note) document. A delivery / direct invoice from a validated proforma may
+	 * keep the proforma's global discount unchanged (the customer was promised it).
+	 */
 	void checkGlobal(SalesDocument doc) {
-		if (doc.is(SalesDocument.CREDIT_NOTE) || SalesAccess.canOverridePrice()) {
+		if (doc.is(SalesDocument.CREDIT_NOTE) || SalesAccess.canOverridePrice() || keepsProformaGlobal(doc)) {
 			return;
 		}
 		requireDiscountAllowed("globalDiscountPct", doc.getGlobalDiscountPct(), companies.currentMaxDiscountPct());
@@ -123,6 +132,17 @@ class SalesPricing {
 			}
 		}
 		return result;
+	}
+
+	/** A delivery / direct invoice whose global discount is the one of the validated proforma it comes from. */
+	private boolean keepsProformaGlobal(SalesDocument doc) {
+		if (doc.getSourceDocumentId() == null || !linesControlled(doc) || doc.is(SalesDocument.PROFORMA)) {
+			return false;
+		}
+		return documents.findByIdAndCompanyId(doc.getSourceDocumentId(), doc.getCompanyId())
+			.filter(p -> p.is(SalesDocument.PROFORMA) && p.isValidated())
+			.map(p -> p.getGlobalDiscountPct().compareTo(doc.getGlobalDiscountPct()) == 0)
+			.orElse(false);
 	}
 
 	/** The line keeps the proforma line's unit price AND discount, both unchanged. */

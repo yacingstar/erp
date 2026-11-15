@@ -39,6 +39,7 @@ public final class PrintLabels {
 			entry("ai", new Label("AI", "رقم المادة")),
 			entry("rib", new Label("RIB", "الهوية البنكية")),
 			entry("bank", new Label("Banque", "البنك")),
+			entry("capitalSocial", new Label("Capital social", "رأس المال الاجتماعي")),
 			// lines
 			entry("lineNo", new Label("N°", "رقم")),
 			entry("code", new Label("Code", "الرمز")),

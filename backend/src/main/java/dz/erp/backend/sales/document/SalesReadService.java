@@ -209,7 +209,7 @@ public class SalesReadService {
 			ProductInfo p = products.get(l.getProductId());
 			LotInfo lot = l.getLotId() == null ? null : lotInfos.get(l.getLotId());
 			return new SalesDto.Line(l.getId(), l.getLineNo(), l.getProductId(), p.code(), l.getDescription(),
-					l.getPackagingId(), l.getPackagingId() == null ? null : packagingNames.get(l.getPackagingId()),
+					l.getDescriptionAr(), l.getPackagingId(), l.getPackagingId() == null ? null : packagingNames.get(l.getPackagingId()),
 					l.getLotId(), lot == null ? null : lot.lotNumber(), lot == null ? null : lot.expiryDate(),
 					l.getQuantity(), l.getQtyBase(), p.baseUnitCode(), l.getUnitPriceHt(), l.getDiscountPct(),
 					l.getTaxRateId(), l.getTaxRatePct(), l.getLineTotalHt(), showCost ? l.getUnitCost() : null,
@@ -258,7 +258,7 @@ public class SalesReadService {
 				new SalesDto.Customer(d.getCustomerId(), d.getCustomerName(), d.getCustomerAddress(),
 						d.getCustomerWilaya(), d.getCustomerRc(), d.getCustomerNif(), d.getCustomerNis(),
 						d.getCustomerAi(), d.getCustomerTaxRegime(), d.isCustomerTvaExempt()),
-				d.getPriceLevelId(), d.isMovesStock(), d.isCounterSale(), d.getPaymentMethod(),
+				companyTaxRegime(d), d.getPriceLevelId(), d.isMovesStock(), d.isCounterSale(), d.getPaymentMethod(),
 				new SalesDto.Totals(d.getGlobalDiscountPct(), d.getSubtotalHt(), d.getGlobalDiscountAmount(),
 						d.getTotalHt(), d.getTotalTva(), d.getStampDuty(), d.getTotalTtc()),
 				taxes, noBracket, outLines, d.getSourceDocumentId(), source == null ? null : source.getDocType(),

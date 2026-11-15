@@ -34,7 +34,19 @@ export interface MenuEntry {
 
 export const MENU_AREAS: readonly MenuArea[] = [
   { key: 'dashboard', path: '/app', labelKey: 'menu.dashboard', permissionPrefixes: [] },
-  { key: 'sales', path: '/app/sales', labelKey: 'menu.sales', permissionPrefixes: ['sales.'] },
+  {
+    key: 'sales',
+    path: '/app/sales',
+    labelKey: 'menu.sales',
+    permissionPrefixes: ['sales.'],
+    children: [
+      { key: 'proformas', path: '/app/sales/proformas', labelKey: 'menuEntries.proformas', permission: 'sales.view' },
+      { key: 'deliveries', path: '/app/sales/deliveries', labelKey: 'menuEntries.deliveries', permission: 'sales.view' },
+      { key: 'sales-invoices', path: '/app/sales/invoices', labelKey: 'menuEntries.salesInvoices', permission: 'sales.view' },
+      { key: 'sales-credit-notes', path: '/app/sales/credit-notes', labelKey: 'menuEntries.salesCreditNotes', permission: 'sales.view' },
+      { key: 'counter', path: '/app/sales/counter', labelKey: 'menuEntries.counter', permission: 'sales.counter' },
+    ],
+  },
   {
     key: 'purchases',
     path: '/app/purchases',
