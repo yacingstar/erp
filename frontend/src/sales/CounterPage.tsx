@@ -15,7 +15,8 @@
  *    clear banner and « Ouvrir la caisse » (treasury.cash_session) instead of the Encaisser button (NO_OPEN_CASH_SESSION
  *    from the server shows the same banner); after each sale the session's expected cash is refreshed;
  *  - Chèque: number, bank and due date required (drawer optional); Carte / Virement: the bank account to choose when
- *    there are several (users who may list the accounts); À terme: only for a chosen customer, never Client comptoir.
+ *    there are several (GET /treasury/counter-bank-accounts, readable with sales.counter); À terme: only for a chosen
+ *    customer, never Client comptoir.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Col, DatePicker, Flex, Input, Layout, Modal, Result, Row, Segmented, Select, Table, Tag, Typography, theme } from 'antd'
@@ -35,8 +36,7 @@ import { ScanField, type ScanFieldHandle } from '../documents/ScanField'
 import type { EditorLine } from '../documents/types'
 import { formatMoney, formatPrice, formatQuantity } from '../format/number'
 import type { PartnerListItem, PriceGrid } from '../masterdata/types'
-import { useAccountOptions } from '../payments/accountOptions'
-import { CASH_ACCOUNTS_KEY, useCashAccounts } from '../payments/api'
+import { CASH_ACCOUNTS_KEY, useCashAccounts, useCounterBankAccounts } from '../payments/api'
 import { OpenSessionModal } from '../payments/OpenSessionModal'
 import type { CashAccount } from '../payments/types'
 import { useSalesSettings, salesApi } from './api'
@@ -125,7 +125,8 @@ export default function CounterPage() {
   const sessionClosed = cashBoxes.data !== undefined && openBox === undefined
   const [serverSaysClosed, setServerSaysClosed] = useState(false)
   const cashBlocked = sessionClosed || (serverSaysClosed && openBox === undefined)
-  const bankOptions = useAccountOptions().options.filter((o) => o.kind === 'BANK' || o.kind === 'CCP')
+  // CARD / TRANSFER: the active BANK / CCP accounts (sales.counter endpoint: a cashier can read them too)
+  const bankOptions = (useCounterBankAccounts().data ?? []).map((a) => ({ value: a.id, label: `${a.code} — ${a.name}` }))
   const canOverridePrice = hasPermission('sales.price_override')
   const confirmations = useSaleConfirmations({
     currency: me.currentCompany?.currency,

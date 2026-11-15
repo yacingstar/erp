@@ -367,6 +367,29 @@ describe('counter screen: payment and cash session (prompt 21)', () => {
     })
   })
 
+  it('card: a cashier without treasury.view chooses among the counter bank accounts (prompt 22) and it is sent', async () => {
+    const calls = backend((method, url) => {
+      if (url === '/api/treasury/cash-accounts') return [200, [box(true)]]
+      if (url === '/api/treasury/counter-bank-accounts') {
+        return [200, [{ id: 12, code: 'BNA', name: 'BNA Blida' }, { id: 13, code: 'CCP', name: 'CCP Alger' }]]
+      }
+      if (method === 'POST' && url === '/api/sales/counter') return [201, { ...soldInvoice(178.5), paymentMethod: 'CARD' }]
+      return undefined
+    })
+    await open({ permissions: CAISSIER })
+    await scan('RIZ5')
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    fireEvent.click(screen.getByText('Carte'))
+    fireEvent.mouseDown(await screen.findByLabelText('Compte'))
+    await waitFor(() => expect([...document.querySelectorAll('.ant-select-item-option')].map((o) => o.textContent)).toEqual(['BNA — BNA Blida', 'CCP — CCP Alger']))
+    fireEvent.click([...document.querySelectorAll<HTMLElement>('.ant-select-item-option')].find((o) => o.textContent === 'CCP — CCP Alger')!)
+    await key('F9')
+    await waitFor(() => expect(counterCalls(calls)).toHaveLength(1))
+    expect(counterCalls(calls)[0].body).toMatchObject({ paymentMethod: 'CARD', treasuryAccountId: 13 })
+    // the full account list (treasury.view) is never asked for
+    expect(calls.some((c) => c.url.startsWith('/api/treasury/accounts'))).toBe(false)
+  })
+
   it('« À terme » is offered only for a chosen customer, never for the Client comptoir', async () => {
     backend()
     await open()

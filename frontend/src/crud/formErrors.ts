@@ -6,6 +6,7 @@
  *  - DUPLICATE_BARCODE                                       -> under the `barcode` field
  *  - DUPLICATE_NAME                                          -> under the `name` field
  *  - INVALID_REFERENCE (details.field)                       -> under that field (familyId, priceLevelId...)
+ *  - LOGIN_TAKEN (details.field = phone | email)             -> under that field (user form)
  *  - anything else (IN_USE, LAST_ACTIVE_DEPOT, FORBIDDEN, no network...) -> an alert at the top of the form
  *
  * The form fields are named like the fields of the request body (the backend's field names), so the names in the
@@ -49,7 +50,7 @@ export function mapServerError(t: TFunction, error: unknown, fieldMap: FieldMap 
       const name = fieldMap[error.code] ?? DEFAULT_FIELD[error.code]
       return { fieldErrors: [{ name, message: errorMessage(t, error) }], alert: null }
     }
-    if (error.code === 'INVALID_REFERENCE' && typeof error.details.field === 'string') {
+    if ((error.code === 'INVALID_REFERENCE' || error.code === 'LOGIN_TAKEN') && typeof error.details.field === 'string') {
       return { fieldErrors: [{ name: error.details.field, message: errorMessage(t, error) }], alert: null }
     }
   }

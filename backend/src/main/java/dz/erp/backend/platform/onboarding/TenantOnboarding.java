@@ -1,7 +1,6 @@
 package dz.erp.backend.platform.onboarding;
 
 import java.math.BigDecimal;
-import java.security.SecureRandom;
 import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,6 +8,7 @@ import java.util.List;
 import dz.erp.backend.platform.DocumentType;
 import dz.erp.backend.platform.Permission;
 import dz.erp.backend.platform.access.SystemRole;
+import dz.erp.backend.platform.auth.TemporaryPasswords;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
@@ -37,13 +37,6 @@ class TenantOnboarding {
 	/** Legal numbering series created for the current year: all of them ({@link DocumentType}). */
 	static final List<DocumentType> DOCUMENT_SEQUENCES = List.of(DocumentType.values());
 
-	/** No 0/O, 1/l/I: the password is read on a screen and typed by hand. */
-	private static final String PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-
-	private static final int PASSWORD_LENGTH = 12;
-
-	private static final SecureRandom RANDOM = new SecureRandom();
-
 	record Result(long tenantId, long companyId, long depotId, long ownerUserId, String ownerPhone, String ownerEmail,
 			String ownerPassword, int year, List<String> roles) {
 	}
@@ -66,6 +59,10 @@ class TenantOnboarding {
 			.param(request.subscriptionUntil())
 			.query(Long.class)
 			.single();
+		// plan limits (NULL = unlimited): erp_admin may update these columns of the current tenant only (V18)
+		jdbc.sql("UPDATE tenant SET max_users = ?, max_depots = ? WHERE id = ?")
+			.params(request.maxUsers(), request.maxDepots(), tenantId)
+			.update();
 
 		// ---------- company + main depot ----------
 		long companyId = insertReturningId("INSERT INTO company (tenant_id, legal_name) VALUES (?, ?) RETURNING id",
@@ -183,11 +180,7 @@ class TenantOnboarding {
 	}
 
 	static String randomPassword() {
-		StringBuilder password = new StringBuilder(PASSWORD_LENGTH);
-		for (int i = 0; i < PASSWORD_LENGTH; i++) {
-			password.append(PASSWORD_ALPHABET.charAt(RANDOM.nextInt(PASSWORD_ALPHABET.length())));
-		}
-		return password.toString();
+		return TemporaryPasswords.generate();
 	}
 
 }

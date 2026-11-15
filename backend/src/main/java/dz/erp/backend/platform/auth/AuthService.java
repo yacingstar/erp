@@ -27,8 +27,6 @@ import dz.erp.backend.shared.web.ApiException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.session.FindByIndexNameSessionRepository;
-import org.springframework.session.Session;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -70,11 +68,11 @@ class AuthService {
 	/** Checked against when the login is unknown, so that case takes as long as a wrong password. */
 	private final String dummyPasswordHash;
 
-	/** Spring Session's store (spring_session table), to find and delete the sessions of one user. */
-	private final FindByIndexNameSessionRepository<? extends Session> sessions;
+	/** Finds and deletes the sessions of one user (spring_session table). */
+	private final UserSessions sessions;
 
 	AuthService(AuthRepository repository, PasswordEncoder passwordEncoder, PlatformTransactionManager transactionManager,
-			FindByIndexNameSessionRepository<? extends Session> sessions) {
+			UserSessions sessions) {
 		this.repository = repository;
 		this.sessions = sessions;
 		this.passwordEncoder = passwordEncoder;
@@ -221,20 +219,29 @@ class AuthService {
 	}
 
 	/**
+	 * @param passwordChangeRequired the user still has a temporary password (must_change_password): the session may
+	 *                               only change it, read "me" and log out (never true with INVALID)
+	 */
+	record SessionStatus(SessionCheck check, boolean passwordChangeRequired) {
+	}
+
+	/**
 	 * Cheap check done on every authenticated request (one indexed query): the user is still active, the tenant
 	 * still ACTIVE and its subscription not expired, and the current company (if one is selected) is still active
-	 * and accessible to the user. INVALID also if the user no longer exists in that tenant.
+	 * and accessible to the user. INVALID also if the user no longer exists in that tenant. Also says whether the
+	 * user must still replace a temporary password.
 	 */
-	SessionCheck checkSession(CurrentUser user) {
+	SessionStatus checkSession(CurrentUser user) {
 		Optional<StatusRow> status = TenantContext.callAs(user.tenantId(),
 				() -> readOnlyTx.execute(s -> repository.status(user.userId(), user.companyId())));
 		if (status.isEmpty()
 				|| !status.get().userActive()
 				|| !TENANT_ACTIVE.equals(status.get().tenantStatus())
 				|| status.get().subscriptionEndsOn().isBefore(AlgeriaTime.today())) {
-			return SessionCheck.INVALID;
+			return new SessionStatus(SessionCheck.INVALID, false);
 		}
-		return status.get().companyOk() ? SessionCheck.VALID : SessionCheck.COMPANY_LOST;
+		return new SessionStatus(status.get().companyOk() ? SessionCheck.VALID : SessionCheck.COMPANY_LOST,
+				status.get().mustChangePassword());
 	}
 
 	// ---------- own account: password, language ----------
@@ -303,14 +310,9 @@ class AuthService {
 				"Le mot de passe actuel est incorrect.");
 	}
 
-	/**
-	 * Deletes every session of this user except {@code keepSessionId} ({@code null} = delete them all). Spring Session stores the principal name
-	 * (= the user id, see {@link CurrentUser#getName()}) in spring_session.principal_name, so they are found by it.
-	 */
+	/** Deletes every session of this user except {@code keepSessionId} ({@code null} = delete them all). */
 	void endOtherSessions(CurrentUser user, String keepSessionId) {
-		sessions.findByPrincipalName(user.getName()).keySet().stream()
-			.filter(id -> !id.equals(keepSessionId))
-			.forEach(sessions::deleteById);
+		sessions.endAllExcept(user.userId(), keepSessionId);
 	}
 
 	/** Must run inside the user's scope (tenant set). */
@@ -340,7 +342,8 @@ class AuthService {
 				.map(d -> new MeResponse.Depot(d.id(), d.code(), d.name()))
 				.toList();
 			return new MeResponse(
-					new MeResponse.User(u.id(), u.fullName(), u.phone(), u.email(), u.language(), u.owner()),
+					new MeResponse.User(u.id(), u.fullName(), u.phone(), u.email(), u.language(), u.owner(),
+							u.mustChangePassword()),
 					new MeResponse.Tenant(t.id(), t.name(), t.subscriptionEndsOn()),
 					current, companies, depots,
 					user.permissions().stream().sorted().toList());

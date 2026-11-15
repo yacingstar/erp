@@ -11,7 +11,15 @@ import { LocaleProvider } from '../i18n/LocaleProvider'
 /** A logged-in owner of one company (all the permissions the master-data screens look at). */
 export function makeMe(permissions: string[], language: Language = 'fr'): Me {
   return {
-    user: { id: 1, fullName: 'Propriétaire Démo', phone: '+213550000001', email: null, language, owner: false },
+    user: {
+      id: 1,
+      fullName: 'Propriétaire Démo',
+      phone: '+213550000001',
+      email: null,
+      language,
+      owner: false,
+      mustChangePassword: false,
+    },
     tenant: { id: 10, name: 'Démo Grossiste', subscriptionEndsOn: '2027-12-31' },
     currentCompany: { id: 9, legalName: 'Démo Grossiste SARL', tradeName: null, currency: 'DZD' },
     companies: [{ id: 9, legalName: 'Démo Grossiste SARL', tradeName: null, currency: 'DZD' }],

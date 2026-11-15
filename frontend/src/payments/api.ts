@@ -77,6 +77,9 @@ export const treasuryApi = {
   transfer: (body: { fromAccountId: number; toAccountId: number; amount: number; label?: string | null }) =>
     api.post<{ out: Movement; in: Movement }>('/treasury/transfers', body),
   cashAccounts: (signal?: AbortSignal) => api.get<CashAccount[]>('/treasury/cash-accounts', { signal }),
+  /** active BANK / CCP accounts {id, code, name} for a CARD / TRANSFER counter sale (sales.counter is enough) */
+  counterBankAccounts: (signal?: AbortSignal) =>
+    api.get<{ id: number; code: string; name: string }[]>('/treasury/counter-bank-accounts', { signal }),
   /** openingAmount null = the box balance (no adjustment) */
   openSession: (accountId: number, openingAmount: number | null, notes?: string | null) =>
     api.post<CashSession>('/treasury/cash-sessions', { accountId, openingAmount, notes }),
@@ -115,6 +118,19 @@ export function useCashAccounts(enabled = true) {
     queryFn: ({ signal }) => treasuryApi.cashAccounts(signal),
     enabled,
     staleTime: 5_000,
+  })
+}
+
+/**
+ * The bank accounts the counter screen offers for a card / transfer sale. Its own endpoint (sales.counter): a cashier
+ * has no treasury.view, so the full account list is not readable for them (report 21).
+ */
+export function useCounterBankAccounts(enabled = true) {
+  return useQuery({
+    queryKey: ['treasury', 'counter-bank-accounts'],
+    queryFn: ({ signal }) => treasuryApi.counterBankAccounts(signal),
+    enabled,
+    staleTime: 30_000,
   })
 }
 

@@ -24,6 +24,8 @@ export interface Me {
     email: string | null
     language: Language
     owner: boolean
+    /** logged in with a temporary password (created / reset by a manager): only the "choose your password" page */
+    mustChangePassword: boolean
   }
   tenant: { id: number; name: string; subscriptionEndsOn: string }
   /** null until the user has picked a company */

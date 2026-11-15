@@ -97,6 +97,20 @@ Confirmed project reference. Change it only by explicit decision.
 | Numbering | Gapless, per company + doc type + year; optional per-depot series with prefix (confirm with accountant) |
 | Isolation | RLS on every table via `SET LOCAL app.tenant_id`; app connects with a non-superuser role; login lookup via SECURITY DEFINER function |
 
+**Users & roles rules** (prompt 22, V18; implemented in `platform.users`, `platform.plan`, `platform.auth`):
+
+| Topic | Rule |
+|---|---|
+| Who manages | `platform.users.manage` in the current company. An owner manages every company; anyone else only the companies where one of their roles has `platform.users.manage` (`COMPANY_NOT_MANAGEABLE`). They see the users with an access in those companies (or without any access) and only those accesses; another tenant's or company's user is "not found" |
+| New user / reset | A random temporary password (12 characters) returned ONCE by the API (only its bcrypt hash is stored); `app_user.must_change_password = true`. Reset also clears the lock and ends the user's sessions |
+| Forced change | While `must_change_password`, login works but the session may only call `me`, `change-password`, `logout` (+ csrf, `me/language`); everything else → 403 `PASSWORD_CHANGE_REQUIRED` (read from the database at each request). The SPA shows only « Choisissez votre mot de passe » |
+| Safety | Only an owner creates / edits / deactivates an owner or gives / takes `is_owner` (`OWNER_ONLY`); the last active owner can't be deactivated nor lose `is_owner` (`LAST_OWNER`); nobody deactivates themself, resets their own password here or removes their own last access; identity / password / active of a user with accesses in a company the manager doesn't manage → `USER_NOT_MANAGEABLE` |
+| No privilege escalation | A non-owner can't give a role whose permissions they don't all have in that company, nor add to a role a permission they don't have in the current company (`PERMISSION_ESCALATION`), nor change a role given in a company they don't manage (`ROLE_USED_ELSEWHERE`) |
+| Roles | System roles are read-only (copied by « Dupliquer »). Custom roles: name unique per tenant, known permission codes only, archived (`role.active`) only when nobody has them (`ROLE_IN_USE`); an archived role can't be given |
+| Sessions | Permissions and depots live in the session, so after a change of a user's accesses, owner flag, deactivation or password reset, ALL their sessions are ended (by `principal_name`, after the commit); a role's permission change ends the sessions of every user who has it |
+| Audit | Every change writes an `audit_log` row (`USER_*`, `ACCESS_*`, `ROLE_*`, CLI `TENANT_UPDATE`: who, what, old → new), never a password, hash or session id |
+| Plan limits | `tenant.max_users` / `max_depots` (NULL = unlimited), set by the CLI (`onboard-tenant` / `update-tenant`). Creating / reactivating a user over the limit, creating / unarchiving a depot over it → 409 `PLAN_LIMIT_REACHED` (`resource`, `current`, `max`). Active users = active `app_user` rows of the tenant; active depots = active depots of all its companies |
+
 ### Group 2 — Master data (`backend/src/main/resources/db/migration/V2__master_data.sql`)
 
 | Topic | Decision |
@@ -315,7 +329,9 @@ treasury balance = sum of the account's treasury movements
    production owner role with CREATEROLE but not superuser; re-test owner_login_lookup there.
 - [ ] Reversal rows must keep the original's move_type / kind and source; transfer legs must be TRANSFER_OUT/TRANSFER_IN,
    opposite amounts, different accounts.
-- [ ] User management: when roles/access of a user change, invalidate that user's sessions (by principal_name).
+- [x] User management: when roles/access of a user change, invalidate that user's sessions (by principal_name).
+   Done in prompt 22 (`platform.auth.UserSessions`, called after the commit): accesses, owner flag, deactivation,
+   password reset, and a role's permission change (every user of that role).
 - [ ] Deployment: Secure cookies (prod profile, forward headers behind Nginx), Nginx rate limit on /api/auth/login.
 - [x] Numbering: create next year's document_sequence rows on demand; public DocumentType enum in platform
    (`platform.DocumentNumbering` + `platform.DocumentType`; prefix of the new year derived from the previous one).
@@ -368,6 +384,10 @@ Tick a line when the accountant has answered, and change the rule above if neede
   à la clôture diffèrent du solde théorique, nous enregistrons un mouvement « Écart de caisse » (entrée ou sortie) pour
   que le solde de la caisse soit toujours égal aux espèces réelles. Est-ce la bonne pratique ? Dans quel compte (SCF)
   ces écarts doivent-ils aller plus tard (charges / produits divers, compte d'attente, imputation au caissier) ? »
+- [ ] **Écart de caisse: a dedicated movement type** (Group 6, prompt 22): today the « Écart de caisse » rows are
+  OTHER_IN / OTHER_OUT movements, recognised only through the cash session's links (V17). « Pour la comptabilité
+  (v2.0), faut-il un type de mouvement distinct pour les écarts de caisse (par exemple CASH_DIFFERENCE), afin de les
+  imputer automatiquement à un compte précis, séparément des autres entrées / sorties diverses ? »
 - [ ] **Check the legal mentions printed on invoices** (printing, texts in `printing.LegalMentions`): « Les mentions
   suivantes sont-elles exactes et suffisantes sur nos factures, en français et en arabe ? » — société à l'IFU :
   « Non assujetti à la TVA – régime de l'impôt forfaitaire unique (IFU) » ; client exonéré : « Client exonéré de TVA :

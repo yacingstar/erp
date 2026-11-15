@@ -21,9 +21,9 @@ describe('menu sub-entries', () => {
     expect(entries('masterdata', ['sales.view'])).toEqual([])
   })
 
-  it('Paramètres: Société, Dépôts and Droit de timbre need platform.settings.edit', () => {
+  it('Paramètres: Société, Dépôts and Droit de timbre need platform.settings.edit; Utilisateurs and Rôles platform.users.manage', () => {
     expect(entries('settings', ['platform.settings.edit'])).toEqual(['company', 'depots', 'stamp-duty'])
-    expect(entries('settings', ['platform.users.manage'])).toEqual([])
+    expect(entries('settings', ['platform.users.manage'])).toEqual(['users', 'roles'])
     expect(entries('settings', ['masterdata.view'])).toEqual([])
   })
 
@@ -56,20 +56,20 @@ describe('menu sub-entries', () => {
     expect(visibleMenuAreas(['reports.finance']).map((a) => a.key)).toContain('payments')
   })
 
-  it('a user with both permissions sees both folders; a manager of users sees Paramètres but no screen in it', () => {
+  it('a user with both permissions sees both folders; a manager of users sees Paramètres with Utilisateurs and Rôles', () => {
     const both = ['masterdata.view', 'platform.settings.edit']
     expect(visibleMenuAreas(both).map((a) => a.key)).toEqual(['dashboard', 'masterdata', 'settings'])
     expect(entries('masterdata', both)).toHaveLength(5)
     expect(entries('settings', both)).toHaveLength(3)
 
     const usersOnly = ['platform.users.manage']
-    expect(visibleMenuAreas(usersOnly).map((a) => a.key)).toContain('settings') // the area stays (users screen to come)
-    expect(entries('settings', usersOnly)).toEqual([])
+    expect(visibleMenuAreas(usersOnly).map((a) => a.key)).toContain('settings')
+    expect(entries('settings', usersOnly)).toEqual(['users', 'roles'])
   })
 
   it('every sub-entry lives under the URL of its area and has its own path', () => {
     const paths = MENU_AREAS.flatMap((a) => (a.children ?? []).map((entry) => ({ area: a.path, path: entry.path })))
-    expect(paths.length).toBe(30) // 5 sales + 5 master data + 3 settings + 4 purchases + 5 stock + 8 payments
+    expect(paths.length).toBe(32) // 5 sales + 5 master data + 5 settings + 4 purchases + 5 stock + 8 payments
     for (const { area: areaPath, path } of paths) expect(path.startsWith(areaPath + '/')).toBe(true)
     expect(new Set(paths.map((p) => p.path)).size).toBe(paths.length)
   })

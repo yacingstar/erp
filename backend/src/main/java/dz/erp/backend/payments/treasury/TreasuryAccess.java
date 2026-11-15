@@ -17,6 +17,9 @@ final class TreasuryAccess {
 
 	static final String VIEW_OR_CASH_SESSION = "hasAuthority('treasury.view') or hasAuthority('treasury.cash_session')";
 
+	/** The counter screen's bank accounts (CARD / TRANSFER sale): sales.counter, no treasury permission needed. */
+	static final String COUNTER_SALE = "hasAuthority('sales.counter')";
+
 	/** Expenses / other movements: treasury.edit, or treasury.cash_session for a cash box (checked on the account). */
 	static final String MOVEMENT = "hasAuthority('treasury.edit') or hasAuthority('treasury.cash_session')";
 

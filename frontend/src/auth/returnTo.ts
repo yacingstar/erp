@@ -5,6 +5,9 @@
  * Only paths inside /app are accepted: a `from` that could send the user to another site ("//evil.com",
  * "https://...") or to a page outside the app is ignored.
  */
+/** The page of the first login with a temporary password (see RequireSession). */
+export const CHOOSE_PASSWORD_PATH = '/choose-password'
+
 export interface ReturnState {
   from: string
 }

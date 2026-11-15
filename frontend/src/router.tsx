@@ -17,8 +17,10 @@ function page(load: () => Promise<{ default: ComponentType }>) {
  * URLs of the app:
  *   /login            public
  *   /select-company   needs a session
+ *   /choose-password  needs a session; the ONLY page while me.user.mustChangePassword (temporary password)
  *   /app/...          needs a session AND a current company (frame: AppLayout)
- *   /app/masterdata/* needs masterdata.view; /app/settings/* needs platform.settings.edit (RequirePermission)
+ *   /app/masterdata/* needs masterdata.view; /app/settings/* needs platform.settings.edit (RequirePermission),
+ *   except /app/settings/users and /roles: platform.users.manage
  * A new screen = one line here (lazy) + one entry in layout/menu.ts + its texts in fr.json / ar.json.
  */
 export const router = createBrowserRouter([
@@ -31,6 +33,8 @@ export const router = createBrowserRouter([
         element: <RequireSession />,
         children: [
           { path: 'select-company', lazy: page(() => import('./pages/SelectCompanyPage')) },
+          // first login with a temporary password: the only page until it is changed (RequireSession)
+          { path: 'choose-password', lazy: page(() => import('./pages/ChoosePasswordPage')) },
           {
             element: <RequireCompany />,
             children: [
@@ -73,6 +77,13 @@ export const router = createBrowserRouter([
                           { path: 'company', lazy: page(() => import('./settings/CompanyPage')) },
                           { path: 'depots', lazy: page(() => import('./settings/DepotsPage')) },
                           { path: 'stamp-duty', lazy: page(() => import('./settings/StampDutyPage')) },
+                        ],
+                      },
+                      {
+                        element: <RequirePermission code="platform.users.manage" />,
+                        children: [
+                          { path: 'users', lazy: page(() => import('./settings/UsersPage')) },
+                          { path: 'roles', lazy: page(() => import('./settings/RolesPage')) },
                         ],
                       },
                     ],

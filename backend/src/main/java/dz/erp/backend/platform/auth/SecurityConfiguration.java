@@ -97,7 +97,8 @@ class SecurityConfiguration {
 						HttpStatus.FORBIDDEN, ex instanceof CsrfException
 								? ApiError.of("CSRF_INVALID", "Jeton CSRF manquant ou invalide. Rechargez la page.")
 								: ApiError.of("FORBIDDEN", "Vous n'avez pas la permission de faire cette action."))))
-			.addFilterBefore(new SessionValidationFilter(authService, securityContextRepository),
+			.addFilterBefore(new SessionValidationFilter(authService, securityContextRepository,
+					(response, status, error) -> writeError(jsonMapper, response, HttpStatus.valueOf(status), error)),
 					AnonymousAuthenticationFilter.class);
 		return http.build();
 	}

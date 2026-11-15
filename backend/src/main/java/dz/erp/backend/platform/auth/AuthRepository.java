@@ -30,10 +30,12 @@ class AuthRepository {
 	 * @param companyOk the session's current company is still active and still accessible to the user (always
 	 *                  true when no company is selected)
 	 */
-	record StatusRow(boolean userActive, String tenantStatus, LocalDate subscriptionEndsOn, boolean companyOk) {
+	record StatusRow(boolean userActive, String tenantStatus, LocalDate subscriptionEndsOn, boolean companyOk,
+			boolean mustChangePassword) {
 	}
 
-	record UserRow(long id, String fullName, String phone, String email, String language, boolean owner) {
+	record UserRow(long id, String fullName, String phone, String email, String language, boolean owner,
+			boolean mustChangePassword) {
 	}
 
 	record TenantRow(long id, String name, LocalDate subscriptionEndsOn) {
@@ -84,7 +86,7 @@ class AuthRepository {
 	 */
 	Optional<StatusRow> status(long userId, Long companyId) {
 		return jdbc.sql("""
-				SELECT u.active, t.status, t.subscription_ends_on,
+				SELECT u.active, t.status, t.subscription_ends_on, u.must_change_password,
 				       (:companyId IS NULL OR EXISTS (
 				           SELECT 1 FROM company c
 				            WHERE c.id = :companyId
@@ -99,7 +101,8 @@ class AuthRepository {
 			.param("userId", userId)
 			.param("companyId", companyId, Types.BIGINT)       // typed, so a NULL is sent as a bigint NULL
 			.query((rs, rowNum) -> new StatusRow(rs.getBoolean("active"), rs.getString("status"),
-					rs.getObject("subscription_ends_on", LocalDate.class), rs.getBoolean("company_ok")))
+					rs.getObject("subscription_ends_on", LocalDate.class), rs.getBoolean("company_ok"),
+					rs.getBoolean("must_change_password")))
 			.optional();
 	}
 
@@ -116,9 +119,14 @@ class AuthRepository {
 			.single();
 	}
 
-	/** The user changes their own password: they are also the author of the change (updated_by). */
+	/**
+	 * The user changes their own password: they are also the author of the change (updated_by). A temporary password
+	 * (must_change_password, set by a manager) is now replaced by their own: the flag goes back to FALSE.
+	 */
 	void updatePassword(long userId, String passwordHash) {
-		jdbc.sql("UPDATE app_user SET password_hash = ?, updated_at = now(), updated_by = ? WHERE id = ?")
+		jdbc.sql("""
+				UPDATE app_user SET password_hash = ?, must_change_password = FALSE, updated_at = now(), updated_by = ?
+				 WHERE id = ?""")
 			.params(passwordHash, userId, userId)
 			.update();
 	}
@@ -134,10 +142,12 @@ class AuthRepository {
 	}
 
 	Optional<UserRow> user(long userId) {
-		return jdbc.sql("SELECT id, full_name, phone, email, language, is_owner FROM app_user WHERE id = ?")
+		return jdbc.sql("""
+				SELECT id, full_name, phone, email, language, is_owner, must_change_password FROM app_user WHERE id = ?""")
 			.param(userId)
 			.query((rs, rowNum) -> new UserRow(rs.getLong("id"), rs.getString("full_name"), rs.getString("phone"),
-					rs.getString("email"), rs.getString("language"), rs.getBoolean("is_owner")))
+					rs.getString("email"), rs.getString("language"), rs.getBoolean("is_owner"),
+					rs.getBoolean("must_change_password")))
 			.optional();
 	}
 

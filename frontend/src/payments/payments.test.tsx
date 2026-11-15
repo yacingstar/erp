@@ -155,6 +155,25 @@ describe('payment editor: allocation table', () => {
     expect(screen.getByTestId('unallocated').textContent).toBe(formatMoney(0))
   })
 
+  it('a payment only prefilled by "Encaisser" is not "unsaved": leaving asks nothing (prompt 22, report 21 remark 6)', async () => {
+    backend()
+    const { router } = await renderRoutes(paymentRoutes, '/app/payments/receipts/new?partnerId=3&invoiceId=4', { permissions: OWNER })
+    await waitFor(() => expect(amountInput(2).value).toBe('2000'))
+    await router.navigate('/app/payments/receipts')
+    expect(await screen.findByText('Liste')).toBeTruthy()
+    expect(document.querySelector('.ant-modal-confirm')).toBeNull()
+  })
+
+  it('once the user changes something in the prefilled payment, leaving asks for confirmation', async () => {
+    backend()
+    const { router } = await renderRoutes(paymentRoutes, '/app/payments/receipts/new?partnerId=3&invoiceId=4', { permissions: OWNER })
+    await waitFor(() => expect(amountInput(2).value).toBe('2000'))
+    fireEvent.change(amountInput(2), { target: { value: '1500' } })
+    void router.navigate('/app/payments/receipts')
+    await waitFor(() => expect(document.querySelector('.ant-modal-confirm')).not.toBeNull())
+    expect(router.state.location.pathname).toBe('/app/payments/receipts/new')
+  })
+
   it('a validated payment with an advance: allocate it later, unallocate a row', async () => {
     const validated = detail({
       status: 'VALIDATED', number: 'RC-2026-00009', counts: true, allocated: 1000, unallocated: 500, amount: 1500,
