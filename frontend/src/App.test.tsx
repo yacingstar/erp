@@ -4,7 +4,7 @@ import type { Me } from './api/auth'
 
 /** A cashier with one company (selected automatically at login by the backend). */
 const cashier: Me = {
-  user: { id: 3, fullName: 'Caissier Démo', phone: '+213550000002', email: null, language: 'fr', owner: false },
+  user: { id: 3, fullName: 'Caissier Démo', phone: '+213550000002', email: null, language: 'fr', owner: false, mustChangePassword: false },
   tenant: { id: 10, name: 'Démo Grossiste', subscriptionEndsOn: '2027-12-31' },
   currentCompany: { id: 9, legalName: 'Démo Grossiste SARL', tradeName: null, currency: 'DZD' },
   companies: [{ id: 9, legalName: 'Démo Grossiste SARL', tradeName: null, currency: 'DZD' }],

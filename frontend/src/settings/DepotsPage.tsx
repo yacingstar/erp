@@ -9,6 +9,9 @@ import { useDrawerSelection } from '../crud/useDrawerSelection'
 import { depots } from '../masterdata/api'
 import type { DepotRow } from '../masterdata/types'
 import { WILAYA_OPTIONS } from '../masterdata/wilayas'
+import { PlanUsageNote } from './PlanUsageNote'
+import { PLAN_KEY } from './usersApi'
+import { useQueryClient } from '@tanstack/react-query'
 
 interface DepotForm {
   code: string
@@ -20,13 +23,29 @@ interface DepotForm {
 
 /**
  * Dépôts: the stores / warehouses of the company (they hold the stock). The last active depot can't be archived
- * (LAST_ACTIVE_DEPOT, shown by the list). Needs platform.settings.edit.
+ * (LAST_ACTIVE_DEPOT, shown by the list). The plan usage (« Dépôts : 2 / 3 », all companies of the tenant) is shown
+ * above the list; creating or unarchiving a depot over the limit is refused (PLAN_LIMIT_REACHED). Needs
+ * platform.settings.edit.
  */
 export default function DepotsPage() {
   const { t } = useTranslation()
   const { hasPermission } = useSession()
   const drawer = useDrawerSelection(depots)
-  const archive = depots.useArchiveActions()
+  const queryClient = useQueryClient()
+  const depotArchive = depots.useArchiveActions()
+  // the plan usage counts active depots: refresh it after every change
+  const refreshPlan = () => void queryClient.invalidateQueries({ queryKey: PLAN_KEY })
+  const archive = {
+    ...depotArchive,
+    archive: async (id: number) => {
+      await depotArchive.archive(id)
+      refreshPlan()
+    },
+    unarchive: async (id: number) => {
+      await depotArchive.unarchive(id)
+      refreshPlan()
+    },
+  }
 
   return (
     <>
@@ -41,6 +60,7 @@ export default function DepotsPage() {
         onOpen={(row) => drawer.openEdit(row.id)}
         archive={archive}
         rowLabel={(row) => row.name}
+        note={<PlanUsageNote resource="depots" />}
         columns={[
           { key: 'code', title: t('fields.code'), dataIndex: 'code' },
           { key: 'name', title: t('fields.name'), dataIndex: 'name' },
@@ -61,6 +81,7 @@ export default function DepotsPage() {
         save={(values) => (drawer.detail ? depots.update(drawer.detail.id, values) : depots.create(values))}
         onSaved={() => {
           void archive.refresh()
+          refreshPlan()
           drawer.close()
         }}
       >

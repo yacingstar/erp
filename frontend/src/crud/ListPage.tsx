@@ -67,6 +67,8 @@ export interface ListPageProps<Row extends ListRow> {
   rowLabel: (row: Row) => string
   /** something above the table (a note) */
   note?: ReactNode
+  /** translation keys of the status filter: `${statusLabelKey}.active|archived|all` (users: Actifs / Inactifs). */
+  statusLabelKey?: string
 }
 
 /**
@@ -187,7 +189,7 @@ export function ListPage<Row extends ListRow>(props: ListPageProps<Row>) {
             aria-label={t('list.statusLabel')}
             value={status}
             onChange={setStatus}
-            options={STATUS_FILTERS.map((value) => ({ value, label: t(`list.status.${value}`) }))}
+            options={STATUS_FILTERS.map((value) => ({ value, label: t(`${props.statusLabelKey ?? 'list.status'}.${value}`) }))}
           />
           {props.filtersNode}
         </Flex>

@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/treasury/movements/{id}/cancel  {reason}   reversal(s): both legs of a transfer   treasury.edit
  * POST /api/treasury/transfers  {fromAccountId, toAccountId, amount, label} → 201             treasury.edit
  * GET  /api/treasury/cash-accounts         the user's cash boxes + their open session  treasury.view or .cash_session
+ * GET  /api/treasury/counter-bank-accounts active BANK / CCP {id, code, name} for CARD / TRANSFER   sales.counter
  * POST /api/treasury/cash-sessions  {accountId, openingAmount, notes} → 201                   treasury.cash_session
  * GET  /api/treasury/cash-sessions?accountId=&status=OPEN|CLOSED&page=&size=        treasury.view or .cash_session
  * GET  /api/treasury/cash-sessions/current?accountId=   404 NO_OPEN_CASH_SESSION     treasury.view or .cash_session
@@ -133,6 +134,14 @@ class TreasuryController {
 	@PreAuthorize(TreasuryAccess.VIEW_OR_CASH_SESSION)
 	List<TreasuryDto.CashAccount> cashAccounts() {
 		return sessions.cashAccounts();
+	}
+
+	@GetMapping("/counter-bank-accounts")
+	@PreAuthorize(TreasuryAccess.COUNTER_SALE)
+	List<TreasuryDto.CounterBankAccount> counterBankAccounts() {
+		return accounts.activeBankAccounts().stream()
+			.map(a -> new TreasuryDto.CounterBankAccount(a.getId(), a.getCode(), a.getName()))
+			.toList();
 	}
 
 	@PostMapping("/cash-sessions")

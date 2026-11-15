@@ -170,4 +170,11 @@ public final class TreasuryDto {
 			Session openSession) {
 	}
 
+	/**
+	 * An active BANK / CCP account the counter screen may offer for a CARD / TRANSFER sale: only what the choice
+	 * needs (no balance, no kind detail), so it can be shown to a cashier who has sales.counter but not treasury.view.
+	 */
+	public record CounterBankAccount(long id, String code, String name) {
+	}
+
 }

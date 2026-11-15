@@ -121,9 +121,9 @@ function PaymentEditor({ direction, id }: { direction: Direction; id: number | n
     setPrefillDone(true)
     const item = openItems.data.items.find((i) => i.type === 'INVOICE' && i.id === prefillInvoice)
     if (item !== undefined) {
+      // prefilled by « Encaisser » / « Payer »: not "unsaved work" until the user changes something (report 21)
       setPrefillAmount(item.remaining)
       setAllocations({ [itemKey(item)]: item.remaining })
-      setDirty(true)
     }
   }
   useEffect(() => {

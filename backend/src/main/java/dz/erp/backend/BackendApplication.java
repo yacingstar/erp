@@ -1,8 +1,6 @@
 package dz.erp.backend;
 
-import java.util.Arrays;
-
-import dz.erp.backend.platform.OnboardingCommand;
+import dz.erp.backend.platform.PlatformCommands;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -13,16 +11,16 @@ import org.springframework.modulith.Modulithic;
  * shared) is a Spring Modulith application module. "shared" is the shared kernel, always loaded in module tests.
  * <p>
  * {@code java -jar backend.jar} starts the web application;
- * {@code java -jar backend.jar onboard-tenant ...} runs the onboarding command-line tool instead (no Spring
- * context, no web server), see {@link OnboardingCommand}.
+ * {@code java -jar backend.jar onboard-tenant | update-tenant | list-tenants ...} runs a platform command-line tool
+ * instead (no Spring context, no web server), see {@link PlatformCommands}.
  */
 @SpringBootApplication
 @Modulithic(sharedModules = "shared")
 public class BackendApplication {
 
 	public static void main(String[] args) {
-		if (OnboardingCommand.isRequested(args)) {
-			OnboardingCommand.run(Arrays.copyOfRange(args, 1, args.length));
+		if (PlatformCommands.isRequested(args)) {
+			PlatformCommands.run(args);
 			return;
 		}
 		SpringApplication.run(BackendApplication.class, args);

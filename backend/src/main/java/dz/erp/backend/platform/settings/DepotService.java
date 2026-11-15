@@ -2,6 +2,7 @@ package dz.erp.backend.platform.settings;
 
 import java.util.List;
 
+import dz.erp.backend.platform.plan.PlanLimits;
 import dz.erp.backend.shared.persistence.ArchiveFilter;
 import dz.erp.backend.shared.persistence.CompanyLocks;
 import dz.erp.backend.shared.persistence.Specs;
@@ -16,6 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
  * (LAST_ACTIVE_DEPOT): a company always needs somewhere to keep its stock. A per-company lock makes two
  * simultaneous archives of the last two depots run one after the other, so the second one sees the first.
  * <p>
+ * Plan limit: creating or unarchiving a depot when the tenant's active depots (all companies) already reach
+ * tenant.max_depots → 409 PLAN_LIMIT_REACHED ({@link PlanLimits}).
+ * <p>
  * Note: a user's depots are computed at login / company switch; a newly archived depot leaves their list at the
  * next login (same as other permission changes, see BLUEPRINT pending items).
  */
@@ -29,9 +33,12 @@ class DepotService {
 
 	private final CompanyLocks locks;
 
-	DepotService(DepotRepository depots, CompanyLocks locks) {
+	private final PlanLimits planLimits;
+
+	DepotService(DepotRepository depots, CompanyLocks locks, PlanLimits planLimits) {
 		this.depots = depots;
 		this.locks = locks;
+		this.planLimits = planLimits;
 	}
 
 	@Transactional(readOnly = true)
@@ -52,6 +59,7 @@ class DepotService {
 		if (depots.existsByCompanyIdAndCode(scope.companyId(), request.code())) {
 			throw Errors.duplicateCode(request.code());
 		}
+		planLimits.requireDepotSlot();
 		return depots.save(new Depot(scope, request));
 	}
 
@@ -79,7 +87,10 @@ class DepotService {
 
 	Depot unarchive(long id) {
 		Depot depot = find(id);
-		depot.unarchive();
+		if (!depot.isActive()) {
+			planLimits.requireDepotSlot();
+			depot.unarchive();
+		}
 		return depot;
 	}
 

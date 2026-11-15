@@ -51,7 +51,23 @@ java -jar target\backend-0.0.1-SNAPSHOT.jar onboard-tenant --name "Démo Grossis
 ```
 - `--owner-email` is optional; `--option=value` also works. One transaction: all or nothing. Exit code 0 = OK,
   1 = failed (nothing created), 2 = wrong options.
+- Optional plan limits: `--max-users 5` / `--max-depots 2` (a number > 0, or `unlimited`; left out = unlimited).
+  Active users = active users of the tenant; active depots = active depots of ALL its companies. The app refuses to
+  create / reactivate a user or create / unarchive a depot over the limit (`PLAN_LIMIT_REACHED`).
 - It prints the owner's random password ONCE (only the bcrypt hash is stored).
+
+Changing an existing tenant (same path: owner connection, then `SET LOCAL ROLE erp_admin`, one transaction; prints
+old -> new and writes an `audit_log` row `TENANT_UPDATE`; at least one change option):
+```
+java -jar target\backend-0.0.1-SNAPSHOT.jar update-tenant --tenant-id 10 --subscription-until 2028-12-31
+java -jar target\backend-0.0.1-SNAPSHOT.jar update-tenant --tenant-id 10 --status SUSPENDED
+java -jar target\backend-0.0.1-SNAPSHOT.jar update-tenant --tenant-id 10 --max-users 5 --max-depots unlimited --plan PRO
+java -jar target\backend-0.0.1-SNAPSHOT.jar list-tenants
+```
+- `--status ACTIVE|SUSPENDED` (suspended: every session ends at its next request, login refused). A limit below the
+  current usage is accepted with a WARNING (nobody is deactivated; nothing more can be added).
+- `list-tenants` (read-only): id, name, status, plan, subscription end (`EXPIRED` when past), users/max, depots/max.
+- Exit codes as above (1 = e.g. unknown tenant id, nothing changed).
 - Database: env `ERP_DB_URL` (default `jdbc:postgresql://localhost:5432/erp`) + the owner credentials
   `ERP_DB_OWNER_USER` / `ERP_DB_OWNER_PASSWORD` (dev defaults `erp`/`erp`). The schema must be migrated (start
   the app once first).

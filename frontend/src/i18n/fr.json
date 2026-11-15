@@ -173,7 +173,22 @@
     "OPENING_BALANCE_EXISTS": "Ce partenaire a déjà un solde initial.",
     "OPENING_BALANCE_BELOW_ALLOCATED": "Le solde initial ne peut pas être inférieur à ce qui est déjà réglé dessus.",
     "OPENING_BALANCE_ALLOCATED": "Ce solde initial est déjà réglé en partie : il ne peut pas être supprimé.",
-    "INSUFFICIENT_CASH": "La caisse {{accountCode}} ne contient que {{balance}} : impossible de sortir {{requested}}."
+    "INSUFFICIENT_CASH": "La caisse {{accountCode}} ne contient que {{balance}} : impossible de sortir {{requested}}.",
+    "PLAN_LIMIT_REACHED": "Limite de votre abonnement atteinte ({{current}} / {{max}}). Désactivez ou archivez d'abord un élément, ou contactez le support pour augmenter votre forfait.",
+    "PASSWORD_CHANGE_REQUIRED": "Choisissez d'abord votre mot de passe.",
+    "OWNER_ONLY": "Seul un propriétaire peut modifier un propriétaire ou donner ce statut.",
+    "LAST_OWNER": "Il doit toujours rester au moins un propriétaire actif.",
+    "SELF_DEACTIVATION": "Vous ne pouvez pas désactiver votre propre compte.",
+    "SELF_PASSWORD_RESET": "Pour votre propre compte, utilisez « Changer le mot de passe ».",
+    "LAST_OWN_ACCESS": "Vous ne pouvez pas retirer votre dernier accès.",
+    "PERMISSION_ESCALATION": "Vous ne pouvez pas donner des permissions que vous n'avez pas vous-même.",
+    "COMPANY_NOT_MANAGEABLE": "Vous ne gérez pas les utilisateurs de cette société.",
+    "USER_NOT_MANAGEABLE": "Cet utilisateur a aussi des accès dans une société que vous ne gérez pas.",
+    "LOGIN_TAKEN": "Ce téléphone ou cet e-mail est déjà utilisé par un autre compte.",
+    "ACCESS_EXISTS": "Cet utilisateur a déjà un accès à ce dépôt (ou à tous les dépôts) de cette société.",
+    "SYSTEM_ROLE_READ_ONLY": "Un rôle prédéfini ne peut pas être modifié : dupliquez-le.",
+    "ROLE_IN_USE": "Ce rôle est encore donné à {{users}} utilisateur(s) : retirez-le d'abord.",
+    "ROLE_USED_ELSEWHERE": "Ce rôle est utilisé dans une société que vous ne gérez pas."
   },
   "list": {
     "search": "Rechercher…",
@@ -272,7 +287,9 @@
     "treasuryAccounts": "Comptes de trésorerie",
     "statements": "Relevés",
     "receivables": "Créances clients",
-    "payables": "Dettes fournisseurs"
+    "payables": "Dettes fournisseurs",
+    "users": "Utilisateurs",
+    "roles": "Rôles"
   },
   "reference": {
     "title": "Référentiels",
@@ -1182,5 +1199,110 @@
       "delete": "Supprimer le solde initial",
       "deleted": "Solde initial supprimé."
     }
+  },
+  "choosePassword": {
+    "title": "Choisissez votre mot de passe",
+    "subtitle": "Bienvenue {{name}}. Vous vous êtes connecté avec un mot de passe temporaire : choisissez maintenant votre propre mot de passe pour continuer.",
+    "temporary": "Mot de passe temporaire",
+    "submit": "Enregistrer et continuer"
+  },
+  "users": {
+    "title": "Utilisateurs",
+    "new": "Nouvel utilisateur",
+    "search": "Nom, téléphone ou e-mail…",
+    "allCompanies": "Toutes les sociétés",
+    "inactive": "Inactif",
+    "identity": "Identité",
+    "notManageable": "Lecture seule : cet utilisateur a aussi des accès dans une société que vous ne gérez pas.",
+    "status": {
+      "active": "Actifs",
+      "archived": "Inactifs",
+      "all": "Tous"
+    },
+    "tags": {
+      "owner": "Propriétaire",
+      "locked": "Bloqué",
+      "mustChangePassword": "Mot de passe à choisir"
+    },
+    "fields": {
+      "fullName": "Nom complet",
+      "phone": "Téléphone",
+      "email": "E-mail",
+      "language": "Langue",
+      "owner": "Propriétaire",
+      "ownerHelp": "Un propriétaire a tous les droits dans toutes les sociétés. Seul un propriétaire peut donner ce statut.",
+      "active": "Actif",
+      "activeHelp": "Un utilisateur inactif ne peut plus se connecter ; ses sessions ouvertes sont fermées.",
+      "activeSelf": "Vous ne pouvez pas désactiver votre propre compte.",
+      "lastLoginAt": "Dernière connexion",
+      "loginHelp": "Le téléphone ou l'e-mail sert d'identifiant de connexion.",
+      "loginRequired": "Saisissez un téléphone ou un e-mail."
+    },
+    "accesses": {
+      "tab": "Accès",
+      "none": "Aucun accès",
+      "empty": "Aucun accès : ajoutez une société, un dépôt et un rôle.",
+      "company": "Société",
+      "depot": "Dépôt",
+      "role": "Rôle",
+      "allDepots": "Tous les dépôts",
+      "add": "Ajouter un accès",
+      "edit": "Modifier",
+      "remove": "Retirer",
+      "removeTitle": "Retirer cet accès ?",
+      "removeText": "{{role}} dans {{company}} : l'utilisateur perdra ces droits.",
+      "saved": "Accès enregistré. L'utilisateur devra se reconnecter.",
+      "ownerNote": "Propriétaire : il a tous les droits dans toutes les sociétés, quels que soient ses accès.",
+      "sessionsNote": "Après chaque changement d'accès, les sessions de l'utilisateur sont fermées : il se reconnecte et obtient ses nouveaux droits."
+    },
+    "actions": {
+      "reset": "Réinitialiser le mot de passe",
+      "resetTitle": "Réinitialiser le mot de passe de {{name}} ?",
+      "resetText": "Un nouveau mot de passe temporaire sera créé. L'ancien ne marchera plus, ses sessions ouvertes seront fermées et il devra choisir son mot de passe à la prochaine connexion. Son compte sera aussi débloqué.",
+      "unlock": "Débloquer",
+      "unlocked": "Compte débloqué."
+    },
+    "password": {
+      "createdTitle": "Utilisateur créé",
+      "resetTitle": "Nouveau mot de passe temporaire",
+      "intro": "Mot de passe temporaire de {{name}} :",
+      "login": "Identifiant",
+      "copy": "Copier",
+      "copied": "Mot de passe copié.",
+      "copyFailed": "Copie impossible : recopiez-le à la main.",
+      "warning": "Notez ce mot de passe et donnez-le à l'utilisateur maintenant : il ne sera plus jamais affiché. À sa première connexion, il devra choisir son propre mot de passe.",
+      "done": "J'ai noté le mot de passe"
+    }
+  },
+  "roles": {
+    "title": "Rôles",
+    "new": "Nouveau rôle",
+    "note": "Les rôles prédéfinis (Propriétaire, Gérant, Caissier…) ne se modifient pas : « Dupliquer » en fait une copie modifiable. Modifier les permissions d'un rôle déconnecte les utilisateurs qui l'ont.",
+    "system": "Prédéfini",
+    "custom": "Personnalisé",
+    "systemShort": "prédéfini",
+    "permissions": "Permissions",
+    "users": "Utilisateurs",
+    "duplicate": "Dupliquer",
+    "copyName": "{{name}} (copie)",
+    "systemReadOnly": "Rôle prédéfini : lecture seule. Dupliquez-le pour créer un rôle personnalisé.",
+    "usersWarning": "{{count}} utilisateur(s) ont ce rôle : si vous changez ses permissions, ils seront déconnectés."
+  },
+  "permissionGroups": {
+    "MASTERDATA": "Données de base",
+    "SALES": "Ventes",
+    "PURCHASES": "Achats",
+    "STOCK": "Stock",
+    "PAYMENTS": "Paiements & trésorerie",
+    "PLATFORM": "Paramètres",
+    "REPORTS": "Rapports"
+  },
+  "plan": {
+    "users": "Utilisateurs : {{current}} / {{max}}",
+    "usersUnlimited": "Utilisateurs : {{current}} (illimité)",
+    "usersFull": "Votre abonnement permet {{max}} utilisateurs actifs. Pour en ajouter ou en réactiver un, désactivez d'abord un utilisateur ou contactez le support pour augmenter votre forfait.",
+    "depots": "Dépôts : {{current}} / {{max}}",
+    "depotsUnlimited": "Dépôts : {{current}} (illimité)",
+    "depotsFull": "Votre abonnement permet {{max}} dépôts actifs (toutes sociétés). Pour en ajouter ou en désarchiver un, archivez d'abord un dépôt ou contactez le support pour augmenter votre forfait."
   }
 }

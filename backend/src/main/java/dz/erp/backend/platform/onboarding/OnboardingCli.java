@@ -12,7 +12,7 @@ import dz.erp.backend.shared.time.AlgeriaTime;
  * Command-line tool run by the ERP owner (platform operator) on the server to create a new client tenant:
  * <pre>
  * java -jar backend.jar onboard-tenant --name "Démo Grossiste" --company "Démo Grossiste SARL" \
- *      --owner-name "Karim B." --owner-phone 0550000001 [--owner-email k@example.dz] --subscription-until 2027-12-31
+ *      --owner-name "Karim B." --owner-phone 0550000001 [--owner-email k@example.dz] --subscription-until 2027-12-31  *      [--max-users 5] [--max-depots 2]
  * </pre>
  * <ul>
  *   <li>No Spring context: no web server, no Flyway, no Hibernate. Plain JDBC, ONE transaction (all or nothing).</li>
@@ -82,6 +82,8 @@ public final class OnboardingCli {
 		out.println("Onboarding OK (one transaction, committed).");
 		out.println("  Tenant  : " + request.tenantName() + " (id " + result.tenantId() + "), subscription until "
 				+ request.subscriptionUntil());
+		out.println("  Limits  : users " + OnboardingRequest.limitText(request.maxUsers()) + ", depots "
+				+ OnboardingRequest.limitText(request.maxDepots()));
 		out.println("  Company : " + request.companyName() + " (id " + result.companyId() + ")");
 		out.println("  Depot   : " + TenantOnboarding.MAIN_DEPOT_CODE + " - Dépôt principal (id " + result.depotId() + ")");
 		out.println("  Roles   : " + String.join(", ", result.roles()));
@@ -95,7 +97,7 @@ public final class OnboardingCli {
 		out.println("  Password: " + result.ownerPassword());
 	}
 
-	private static String rootMessage(Throwable ex) {
+	static String rootMessage(Throwable ex) {
 		Throwable root = ex;
 		while (root.getCause() != null && root.getCause() != root) {
 			root = root.getCause();

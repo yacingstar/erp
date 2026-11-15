@@ -2,6 +2,7 @@ package dz.erp.backend.platform.auth;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -9,7 +10,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
+import dz.erp.backend.platform.auth.AuthService.SessionStatus;
 import dz.erp.backend.shared.security.CurrentUser;
+import dz.erp.backend.shared.web.ApiError;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -28,20 +31,43 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *       still works so the person can log in again;</li>
  *   <li>the current company (if one is selected) still active and still accessible to the user. If not, the user
  *       stays logged in but WITHOUT a current company (no company = no permission): the SPA sees
- *       {@code currentCompany: null} in /me and asks the user to pick a company again.</li>
+ *       {@code currentCompany: null} in /me and asks the user to pick a company again;</li>
+ *   <li>the user has a temporary password (must_change_password, set when a manager created the user or reset the
+ *       password): only {@link #ALLOWED_DURING_PASSWORD_CHANGE} may be called; any other request gets
+ *       403 PASSWORD_CHANGE_REQUIRED (read from the database at each request, so it ends the moment the password is
+ *       changed).</li>
  * </ul>
  * Effect: deactivating a user or suspending a tenant kills their sessions at their very next request.
  * Not a Spring bean on purpose (Spring Boot would also register it as a plain servlet filter).
  */
 class SessionValidationFilter extends OncePerRequestFilter {
 
+	/**
+	 * "METHOD path" a user with a temporary password may call: change it, who am I, log out (handled earlier in the
+	 * chain by the logout filter, listed for clarity), the CSRF token and the interface language (the page's language
+	 * switch).
+	 */
+	static final Set<String> ALLOWED_DURING_PASSWORD_CHANGE = Set.of("GET /api/auth/me", "POST /api/auth/change-password",
+			"POST /api/auth/logout", "GET /api/auth/csrf", "PUT /api/auth/me/language");
+
+	/** Writes a JSON error answer (the same writer as the security configuration's 401 / 403). */
+	interface ErrorWriter {
+
+		void write(HttpServletResponse response, int status, ApiError error) throws IOException;
+
+	}
+
 	private final AuthService authService;
 
 	private final SecurityContextRepository securityContextRepository;
 
-	SessionValidationFilter(AuthService authService, SecurityContextRepository securityContextRepository) {
+	private final ErrorWriter errorWriter;
+
+	SessionValidationFilter(AuthService authService, SecurityContextRepository securityContextRepository,
+			ErrorWriter errorWriter) {
 		this.authService = authService;
 		this.securityContextRepository = securityContextRepository;
+		this.errorWriter = errorWriter;
 	}
 
 	@Override
@@ -49,14 +75,25 @@ class SessionValidationFilter extends OncePerRequestFilter {
 			throws ServletException, IOException {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication != null && authentication.getPrincipal() instanceof CurrentUser user) {
-			switch (authService.checkSession(user)) {
+			SessionStatus status = authService.checkSession(user);
+			switch (status.check()) {
 				case VALID -> {
 				}
 				case COMPANY_LOST -> dropCurrentCompany(user, request, response);
 				case INVALID -> endSession(request);
 			}
+			if (status.passwordChangeRequired() && !allowedDuringPasswordChange(request)) {
+				errorWriter.write(response, HttpServletResponse.SC_FORBIDDEN, ApiError.of("PASSWORD_CHANGE_REQUIRED",
+						"Choisissez d'abord votre mot de passe (mot de passe temporaire)."));
+				return;
+			}
 		}
 		chain.doFilter(request, response);
+	}
+
+	static boolean allowedDuringPasswordChange(HttpServletRequest request) {
+		String path = request.getRequestURI().substring(request.getContextPath().length());
+		return ALLOWED_DURING_PASSWORD_CHANGE.contains(request.getMethod() + " " + path);
 	}
 
 	private static void endSession(HttpServletRequest request) {
