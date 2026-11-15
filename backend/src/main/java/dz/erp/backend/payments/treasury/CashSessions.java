@@ -39,10 +39,23 @@ import org.springframework.transaction.annotation.Transactional;
  *       {@code difference = counted - expected} is computed by the database; notes;</li>
  *   <li>report: the session's movements by kind and the counter sales paid in it.</li>
  * </ul>
+ * A cash box = real cash (prompt 21): its balance (sum of its movements) is the cash in the box.
+ * <ul>
+ *   <li>open: the opening amount proposed is the balance (no amount in the request = the balance); another amount
+ *       writes an "Écart de caisse (ouverture)" OTHER_IN / OTHER_OUT of the gap, so the balance = the opening amount;</li>
+ *   <li>close: a non-zero difference writes an "Écart de caisse (clôture)" of the difference, so the balance = the
+ *       cash counted;</li>
+ *   <li>both adjustments are linked to the session (V17) and are NOT part of
+ *       {@code expected = opening + the session's other movements} (nor of the report's totals by kind).</li>
+ * </ul>
  */
 @Service
 @Transactional
 public class CashSessions {
+
+	static final String OPENING_LABEL = "Écart de caisse (ouverture)";
+
+	static final String CLOSING_LABEL = "Écart de caisse (clôture)";
 
 	private final CashSessionRepository sessions;
 
@@ -56,8 +69,11 @@ public class CashSessions {
 
 	private final JdbcClient jdbc;
 
+	private final TreasuryLedger ledger;
+
 	CashSessions(CashSessionRepository sessions, TreasuryAccounts accounts, CompanyDirectory companies,
-			SalesReceivables receivables, EntityManager entityManager, JdbcClient jdbc) {
+			SalesReceivables receivables, EntityManager entityManager, JdbcClient jdbc, TreasuryLedger ledger) {
+		this.ledger = ledger;
 		this.sessions = sessions;
 		this.accounts = accounts;
 		this.companies = companies;
@@ -75,8 +91,16 @@ public class CashSessions {
 			.ifPresent(open -> {
 				throw alreadyOpen(open.getId());
 			});
+		// the box balance = the cash that should be in it; another amount typed → an adjustment, so balance = opening
+		BigDecimal balance = ledger.balance(account.getId());
+		BigDecimal opening = r.openingAmount() != null ? r.openingAmount() : balance.max(BigDecimal.ZERO);
 		CashSession session = sessions.saveAndFlush(new CashSession(CompanyScope.current(), account.getId(),
-				r.openingAmount(), currentUserId(), r.notes()));
+				opening, currentUserId(), r.notes()));
+		BigDecimal gap = opening.subtract(balance);
+		if (gap.signum() != 0) {
+			session.openingAdjustment(ledger.postAdjustment(account, gap, OPENING_LABEL).id());
+			sessions.flush();
+		}
 		return dto(session, account);
 	}
 
@@ -127,13 +151,15 @@ public class CashSessions {
 			.param("company", session.getCompanyId()).param("session", id)
 			.query(TreasuryMovements::row).list();
 
+		// the cash adjustments are listed, but not part of the totals (expected = opening + the other movements)
 		Map<String, List<TreasuryDto.Movement>> byKind = movements.stream()
+			.filter(m -> m.adjustment() == null)
 			.collect(Collectors.groupingBy(TreasuryDto.Movement::kind, java.util.TreeMap::new, Collectors.toList()));
 		List<TreasuryDto.KindTotal> kinds = new ArrayList<>();
 		byKind.forEach((kind, list) -> kinds.add(new TreasuryDto.KindTotal(kind, list.size(),
 				list.stream().map(TreasuryDto.Movement::amount).reduce(BigDecimal.ZERO, BigDecimal::add))));
-		BigDecimal total = movements.stream().map(TreasuryDto.Movement::amount).reduce(BigDecimal.ZERO,
-				BigDecimal::add);
+		BigDecimal total = movements.stream().filter(m -> m.adjustment() == null).map(TreasuryDto.Movement::amount)
+			.reduce(BigDecimal.ZERO, BigDecimal::add);
 		return new TreasuryDto.SessionReport(dto(session, account), kinds, total, cashSales(id), movements);
 	}
 
@@ -150,6 +176,11 @@ public class CashSessions {
 		}
 		// FOR UPDATE above waits for the movements being written in the session (they hold FOR SHARE on it)
 		BigDecimal expected = session.getOpeningAmount().add(movementsTotal(id));
+		BigDecimal difference = r.countedAmount().subtract(expected);
+		if (difference.signum() != 0) {
+			// written while the session is still open (the ledger needs it): balance = the cash counted
+			session.closingAdjustment(ledger.postAdjustment(account, difference, CLOSING_LABEL).id());
+		}
 		session.close(expected, r.countedAmount(), currentUserId(), r.notes());
 		sessions.flush();
 		entityManager.refresh(session);                      // difference is computed by the database
@@ -165,7 +196,7 @@ public class CashSessions {
 		Map<Long, CompanyDirectory.DepotInfo> depotInfos = companies.depots(depots);
 		Map<Long, TreasuryAccount> byId = accounts.byIds(list.stream().map(TreasuryDto.Account::id).toList());
 		return list.stream().map(a -> new TreasuryDto.CashAccount(a.id(), a.code(), a.name(), a.depotId(),
-				depotInfos.get(a.depotId()).code(), a.openSessionId() == null ? null
+				depotInfos.get(a.depotId()).code(), a.balance(), a.openSessionId() == null ? null
 						: dto(sessions.findByIdAndCompanyId(a.openSessionId(), CompanyScope.current().companyId())
 							.orElseThrow(), byId.get(a.id()))))
 			.toList();
@@ -180,9 +211,23 @@ public class CashSessions {
 		return session;
 	}
 
+	/** The session's movements, without its two cash adjustments (see the class comment). */
 	private BigDecimal movementsTotal(long sessionId) {
-		return jdbc.sql("SELECT COALESCE(SUM(amount), 0) FROM treasury_movement WHERE company_id = ? AND cash_session_id = ?")
+		return jdbc.sql("SELECT COALESCE(SUM(m.amount), 0) FROM treasury_movement m"
+				+ " JOIN cash_session s ON s.company_id = m.company_id AND s.id = m.cash_session_id"
+				+ " WHERE m.company_id = ? AND m.cash_session_id = ?"
+				+ " AND m.id IS DISTINCT FROM s.opening_movement_id AND m.id IS DISTINCT FROM s.closing_movement_id")
 			.params(CompanyScope.current().companyId(), sessionId)
+			.query(BigDecimal.class)
+			.single();
+	}
+
+	private BigDecimal movementAmount(Long movementId) {
+		if (movementId == null) {
+			return null;
+		}
+		return jdbc.sql("SELECT amount FROM treasury_movement WHERE company_id = ? AND id = ?")
+			.params(CompanyScope.current().companyId(), movementId)
 			.query(BigDecimal.class)
 			.single();
 	}
@@ -217,7 +262,8 @@ public class CashSessions {
 		BigDecimal expected = s.isOpen() ? s.getOpeningAmount().add(movementsTotal(s.getId())) : s.getExpectedAmount();
 		return new TreasuryDto.Session(s.getId(), s.getTreasuryAccountId(), account.getCode(), account.getName(),
 				account.getDepotId(), s.getStatus(), s.getOpenedAt(), s.getOpenedBy(), s.getOpeningAmount(), expected,
-				s.getClosedAt(), s.getClosedBy(), s.getCountedAmount(), s.getDifference(), s.getNotes());
+				s.getClosedAt(), s.getClosedBy(), s.getCountedAmount(), s.getDifference(), s.getNotes(),
+				movementAmount(s.getOpeningMovementId()), movementAmount(s.getClosingMovementId()));
 	}
 
 	static ApiException alreadyOpen(Long sessionId) {

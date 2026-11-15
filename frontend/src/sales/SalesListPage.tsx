@@ -8,6 +8,7 @@ import { DocumentStatusTag } from '../documents/DocumentStatusTag'
 import { CustomerSelect, DepotSelect } from '../documents/fields'
 import { formatDate } from '../format/date'
 import { formatMoney } from '../format/number'
+import { PaidStatusTag } from '../payments/InstrumentStatusTag'
 import { KIND_OF_TYPE, SALES_LIST_KEY, salesApi, salesPath, TYPE_OF_KIND } from './api'
 import type { SalesDocType, SalesListItem } from './types'
 
@@ -47,6 +48,7 @@ export default function SalesListPage() {
           {docType === 'INVOICE' && !row.counterSale && row.status !== 'CANCELLED' && (
             <Tag>{t(row.movesStock ? 'sales.invoiceMode.direct' : 'sales.invoiceMode.fromDeliveries')}</Tag>
           )}
+          {docType === 'INVOICE' && <PaidStatusTag status={row.paymentStatus} />}
           {docType === 'CREDIT_NOTE' && <Tag>{t(row.movesStock ? 'sales.creditKind.returnsGoods' : 'sales.creditKind.financial')}</Tag>}
         </>
       ),
@@ -69,6 +71,17 @@ export default function SalesListPage() {
       align: 'end',
       render: (value: number) => formatMoney(value),
     },
+    ...(docType === 'INVOICE'
+      ? [
+          {
+            key: 'remainingTtc',
+            title: t('payments.remaining'),
+            dataIndex: 'remainingTtc',
+            align: 'end' as const,
+            render: (value?: number) => (value === undefined ? '' : formatMoney(value)),
+          },
+        ]
+      : []),
   ]
 
   return (

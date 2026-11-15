@@ -81,18 +81,40 @@ public final class TreasuryDto {
 
 	}
 
+	/**
+	 * @param reversed   true when this movement has been cancelled (its reversal row exists)
+	 * @param adjustment OPENING / CLOSING for the "Écart de caisse" of a cash session, else absent
+	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record Movement(long id, long accountId, String accountCode, Instant movementDate, String kind,
 			BigDecimal amount, String label, Long paymentId, String paymentNumber, Long cashSessionId,
-			Long reversalOfMovementId, Long transferCounterpartId, Long createdBy) {
+			Long reversalOfMovementId, Long transferCounterpartId, Long createdBy, boolean reversed,
+			String adjustment) {
+	}
+
+	/** Cancel an expense / other movement / transfer: the reason is required. */
+	public record CancelRequest(@NotBlank @Size(max = FieldLimits.TEXT) String reason) {
+
+		public CancelRequest {
+			reason = Inputs.clean(reason);
+		}
+
+	}
+
+	/** A cancelled movement: the reversal rows written (two for a transfer: one per leg). */
+	public record Cancelled(List<Movement> reversals) {
 	}
 
 	/** The two legs of a transfer: {@code out} on the source account, {@code in} on the target (linked to out). */
 	public record Transfer(Movement out, Movement in) {
 	}
 
+	/**
+	 * @param openingAmount the cash found in the box; null = the box balance (the amount proposed). Another amount than
+	 *                      the balance writes an "Écart de caisse (ouverture)" movement
+	 */
 	public record OpenSessionRequest(@NotNull @Positive Long accountId,
-			@NotNull @DecimalMin("0") @Digits(integer = 16, fraction = 2) BigDecimal openingAmount,
+			@DecimalMin("0") @Digits(integer = 16, fraction = 2) BigDecimal openingAmount,
 			@Size(max = FieldLimits.NOTES) String notes) {
 
 		public OpenSessionRequest {
@@ -113,17 +135,20 @@ public final class TreasuryDto {
 	/**
 	 * A cash session. While OPEN, {@code expectedAmount} is "so far" (opening + the session's movements up to now);
 	 * once CLOSED it is the frozen value and {@code difference} = counted - expected (computed by the database).
+	 * {@code openingAdjustment} / {@code closingAdjustment}: the "Écart de caisse" movements written (signed), if any.
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record Session(long id, long accountId, String accountCode, String accountName, Long depotId,
 			String status, Instant openedAt, Long openedBy, BigDecimal openingAmount, BigDecimal expectedAmount,
-			Instant closedAt, Long closedBy, BigDecimal countedAmount, BigDecimal difference, String notes) {
+			Instant closedAt, Long closedBy, BigDecimal countedAmount, BigDecimal difference, String notes,
+			BigDecimal openingAdjustment, BigDecimal closingAdjustment) {
 	}
 
 	/**
 	 * The session report: its movements by kind, and the counter sales paid in this session.
 	 *
-	 * @param movementsTotal sum of the session's movements (signed)
+	 * @param movementsTotal sum of the session's movements (signed), without the cash adjustments
+	 * @param movements      every movement of the session, the cash adjustments included (flagged)
 	 * @param cashSales      payments IN of counter-sale invoices made in this session (count, total)
 	 */
 	public record SessionReport(Session session, List<KindTotal> byKind, BigDecimal movementsTotal,
@@ -136,9 +161,13 @@ public final class TreasuryDto {
 	public record CountTotal(long count, BigDecimal total) {
 	}
 
-	/** A cash box a cashier can work on: its open session (if any). */
+	/**
+	 * A cash box a cashier can work on: its balance (= the cash in it, the amount proposed to open) and its open
+	 * session (if any).
+	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record CashAccount(long id, String code, String name, long depotId, String depotCode, Session openSession) {
+	public record CashAccount(long id, String code, String name, long depotId, String depotCode, BigDecimal balance,
+			Session openSession) {
 	}
 
 }

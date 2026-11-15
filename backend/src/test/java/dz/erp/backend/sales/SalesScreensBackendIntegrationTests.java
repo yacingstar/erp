@@ -255,13 +255,13 @@ class SalesScreensBackendIntegrationTests extends SalesTestBase {
 		assertThat(dec(e3.at("/balance"))).isEqualByComparingTo("657.00");
 		assertThat(dec(e3.at("/openDeliveries"))).isEqualByComparingTo("535.50");
 
-		// counter sale for this customer: the same confirmation, by the owner (sales.counter + credit_override)
-		openCashSession(s, "0");
-		Res counter = owner.post("/api/sales/counter", body("customerId", c, "depotId", s.depotId(), "lines",
-				List.of(sale(a, "1"))));
+		// counter sale "à terme" for this customer: the same confirmation, by the owner (sales.counter +
+		// credit_override); paid at once it would not be checked (prompt 21, CashRulesIntegrationTests)
+		Res counter = owner.post("/api/sales/counter", body("customerId", c, "depotId", s.depotId(), "paymentMethod",
+				"TERM", "lines", List.of(sale(a, "1"))));
 		assertThat(counter.code()).isEqualTo("CREDIT_LIMIT_CONFIRMATION_REQUIRED");
 		Res counterOk = owner.post("/api/sales/counter", body("customerId", c, "depotId", s.depotId(),
-				"acceptCreditLimitOverride", true, "lines", List.of(sale(a, "1"))));
+				"paymentMethod", "TERM", "acceptCreditLimitOverride", true, "lines", List.of(sale(a, "1"))));
 		assertThat(counterOk.status()).as("%s", counterOk.body()).isEqualTo(201);
 
 		// COMPTOIR: no limit; a cashier (sales.counter) may read it; another company's customer: 404

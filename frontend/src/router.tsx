@@ -132,7 +132,44 @@ export const router = createBrowserRouter([
                       },
                     ],
                   },
-                  // areas without a screen yet: /app/payments ... (a real screen gets its own route)
+                  {
+                    path: 'payments',
+                    children: [
+                      { index: true, lazy: page(() => import('./pages/AreaPlaceholderPage')) },
+                      {
+                        element: <RequirePermission anyOf={['treasury.view', 'treasury.cash_session']} />,
+                        children: [{ path: 'cash', lazy: page(() => import('./payments/CashBoxesPage')) }],
+                      },
+                      {
+                        element: <RequirePermission code="treasury.view" />,
+                        children: [{ path: 'accounts', lazy: page(() => import('./payments/TreasuryAccountsPage')) }],
+                      },
+                      {
+                        element: <RequirePermission code="reports.finance" />,
+                        children: [
+                          {
+                            path: 'receivables',
+                            lazy: async () => ({ Component: (await import('./payments/AgingPage')).ReceivablesPage }),
+                          },
+                          {
+                            path: 'payables',
+                            lazy: async () => ({ Component: (await import('./payments/AgingPage')).PayablesPage }),
+                          },
+                        ],
+                      },
+                      {
+                        element: <RequirePermission code="payments.view" />,
+                        children: [
+                          { path: 'instruments', lazy: page(() => import('./payments/InstrumentsPage')) },
+                          { path: 'statements', lazy: page(() => import('./payments/StatementPage')) },
+                          // :kind = receipts (IN) | disbursements (OUT); :id = a number or "new"
+                          { path: ':kind', lazy: page(() => import('./payments/PaymentListPage')) },
+                          { path: ':kind/:id', lazy: page(() => import('./payments/PaymentEditorPage')) },
+                        ],
+                      },
+                    ],
+                  },
+                  // areas without a screen yet (a real screen gets its own route)
                   { path: ':area', lazy: page(() => import('./pages/AreaPlaceholderPage')) },
                 ],
               },

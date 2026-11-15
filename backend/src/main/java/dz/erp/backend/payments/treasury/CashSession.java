@@ -57,7 +57,31 @@ public class CashSession extends CompanyScopedEntity {
 	@Column(name = "notes")
 	private String notes;
 
+	/** "Écart de caisse (ouverture)" movement (V17), or null: not part of the expected amount. */
+	@Column(name = "opening_movement_id")
+	private Long openingMovementId;
+
+	/** "Écart de caisse (clôture)" movement (V17) = the difference, or null. */
+	@Column(name = "closing_movement_id")
+	private Long closingMovementId;
+
 	protected CashSession() {
+	}
+
+	void openingAdjustment(long movementId) {
+		this.openingMovementId = movementId;
+	}
+
+	void closingAdjustment(long movementId) {
+		this.closingMovementId = movementId;
+	}
+
+	public Long getOpeningMovementId() {
+		return openingMovementId;
+	}
+
+	public Long getClosingMovementId() {
+		return closingMovementId;
 	}
 
 	CashSession(CompanyScope scope, long treasuryAccountId, BigDecimal openingAmount, Long userId, String notes) {

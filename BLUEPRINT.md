@@ -284,6 +284,11 @@ treasury balance = sum of the account's treasury movements
 | Cancel | Validated payment, reason, `payments.cancel`; the money that moved goes back by a reversal (a cash box: in the session open now); a bounced one can't be cancelled (it already counts for nothing) |
 | Invoice paid status | `UNPAID` / `PARTIAL` / `PAID` from the remaining (formula above), shown on sales and supplier invoices; `shared.totals.InvoiceSettlement` |
 | Cash sessions | One OPEN per cash box; close: expected = opening amount + the session's movements, `difference` by the database; report = movements by kind + counter sales paid in cash |
+| Cash box = real cash | (prompt 21, V17; to be confirmed by the accountant) The balance of a CASH account (sum of its movements) is the cash in the box. Opening proposes the balance as opening amount; another amount typed writes an OTHER_IN / OTHER_OUT « Écart de caisse (ouverture) » of the gap; closing with a difference writes « Écart de caisse (clôture) » (= counted − expected), so the balance equals the counted cash. Both adjustments are linked to the session (`cash_session.opening_movement_id` / `closing_movement_id`), are not part of the expected amount nor of the report totals, and can't be cancelled |
+| Cash never below 0 | Every movement taking money out of a CASH account (expense, other out, transfer out, payment out, reversal of money received) is refused with `INSUFFICIENT_CASH` when the balance is smaller (account row locked while checking). Bank / CCP accounts are not checked |
+| Cancel a movement | An EXPENSE / OTHER_IN / OTHER_OUT gets its exact reversal, a transfer the reversal of BOTH legs (reason, `treasury.edit`); on a cash box only while the session it belongs to is still open (`CASH_SESSION_CLOSED`). Payments are cancelled through the payment |
+| Counter sale credit check | Only when sold « à terme » (TERM): paid at once (cash, cheque, card, transfer) it creates no new debt |
+| Payment snapshot | At validation the partner's name, address, wilaya, RC, NIF, NIS, AI are copied onto the payment (V17, like the documents' snapshot); the receipt prints them. Payments validated before V17 got the partner data of the migration day |
 | Counter sale | CASH: the depot's cash box with an open session; CARD / TRANSFER: the given account, else the only active BANK / CCP; CHEQUE: number + bank in the request; TERM: no payment |
 | Statement | Lines: opening balance, invoices, credit notes, payments (also those later cancelled / bounced), BOUNCE (+, on its date), CANCELLATION (+, on its date); without a date range the closing balance = the customer balance formula = the credit exposure |
 | Aging | Remaining of each invoice (and of the opening balance) by days past due at `asOf`: not due, 0-30, 31-60, 61-90, over 90; advances and over-paid amounts are "credits" outside the buckets; balance = due - credits |
@@ -322,6 +327,8 @@ treasury balance = sum of the account's treasury movements
 - [ ] Cost adjustment when the supplier invoice price differs from the reception.
 - [ ] Minimum stock per depot (today per product).
 - [ ] Refresh a user's depot list and permissions without a new login (user management).
+- [ ] Refunds: pay back a customer advance (OUT to a customer) / receive a supplier refund.
+- [ ] Credit note on an already paid invoice: customer credit handling and refund.
 - [x] Counter sale records its payment and cash movement in the open cash session (phase F). Done in prompt 20:
    `sales.CounterSalePayments` (interface owned by sales, implemented by payments) creates a validated payment IN
    allocated to the invoice + its movement, in the counter-sale transaction (NO_OPEN_CASH_SESSION rolls everything back).
@@ -357,6 +364,10 @@ Tick a line when the accountant has answered, and change the rule above if neede
   en stock à son coût de sortie d'origine (le CMUP du jour de la vente) ? »
 - [ ] **Invoice numbering per depot** (Group 1): « La numérotation des factures peut-elle avoir une série par dépôt
   (préfixe), ou doit-elle être unique pour toute la société ? »
+- [ ] **Cash differences** (Group 6, prompt 21): « Quand le fond de caisse compté à l'ouverture ou les espèces comptées
+  à la clôture diffèrent du solde théorique, nous enregistrons un mouvement « Écart de caisse » (entrée ou sortie) pour
+  que le solde de la caisse soit toujours égal aux espèces réelles. Est-ce la bonne pratique ? Dans quel compte (SCF)
+  ces écarts doivent-ils aller plus tard (charges / produits divers, compte d'attente, imputation au caissier) ? »
 - [ ] **Check the legal mentions printed on invoices** (printing, texts in `printing.LegalMentions`): « Les mentions
   suivantes sont-elles exactes et suffisantes sur nos factures, en français et en arabe ? » — société à l'IFU :
   « Non assujetti à la TVA – régime de l'impôt forfaitaire unique (IFU) » ; client exonéré : « Client exonéré de TVA :

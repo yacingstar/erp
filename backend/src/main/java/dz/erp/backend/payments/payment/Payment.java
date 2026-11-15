@@ -137,7 +137,50 @@ public class Payment extends CompanyScopedEntity {
 	@Column(name = "notes")
 	private String notes;
 
+	// partner snapshot (V17): copied at validation, printed on the receipt, never changed afterwards
+	@Column(name = "partner_name")
+	private String partnerName;
+
+	@Column(name = "partner_address")
+	private String partnerAddress;
+
+	@Column(name = "partner_wilaya")
+	private String partnerWilaya;
+
+	@Column(name = "partner_rc")
+	private String partnerRc;
+
+	@Column(name = "partner_nif")
+	private String partnerNif;
+
+	@Column(name = "partner_nis")
+	private String partnerNis;
+
+	@Column(name = "partner_ai")
+	private String partnerAi;
+
+	/** The customer / supplier data printed on the receipt, as it was at validation. */
+	record PartnerSnapshot(String name, String address, String wilaya, String rc, String nif, String nis, String ai) {
+	}
+
 	protected Payment() {
+	}
+
+	void snapshot(PartnerSnapshot s) {
+		this.partnerName = s.name();
+		this.partnerAddress = s.address();
+		this.partnerWilaya = s.wilaya();
+		this.partnerRc = s.rc();
+		this.partnerNif = s.nif();
+		this.partnerNis = s.nis();
+		this.partnerAi = s.ai();
+	}
+
+	/** The snapshot taken at validation, or empty (a draft). */
+	java.util.Optional<PartnerSnapshot> partnerSnapshot() {
+		return partnerName == null ? java.util.Optional.empty()
+				: java.util.Optional.of(new PartnerSnapshot(partnerName, partnerAddress, partnerWilaya, partnerRc,
+						partnerNif, partnerNis, partnerAi));
 	}
 
 	Payment(CompanyScope scope, String direction, Long customerId, Long supplierId) {

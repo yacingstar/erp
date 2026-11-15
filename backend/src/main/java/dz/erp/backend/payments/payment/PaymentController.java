@@ -88,10 +88,11 @@ class PaymentController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
 			@RequestParam(required = false) @Size(max = FieldLimits.NAME) String q,
 			@RequestParam(required = false) @Pattern(regexp = "IN_HAND|DEPOSITED|CLEARED|BOUNCED") String instrumentStatus,
+			@RequestParam(required = false) @Positive Long treasuryAccountId,
 			@RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
 			@RequestParam(required = false) String sort) {
 		return reads.list(new PaymentReads.Filter(direction, status, method, customerId, supplierId, from, to,
-				Inputs.clean(q), instrumentStatus),
+				Inputs.clean(q), instrumentStatus, treasuryAccountId),
 				PageRequests.of(page, size, sort, PaymentReads.SORTABLE, "paymentDate,desc"));
 	}
 

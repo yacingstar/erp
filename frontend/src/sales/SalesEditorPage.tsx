@@ -38,6 +38,8 @@ import { formatDate } from '../format/date'
 import { formatMoney, formatRate } from '../format/number'
 import { errorMessage } from '../i18n/errorMessage'
 import type { PriceGrid } from '../masterdata/types'
+import { paymentPath } from '../payments/api'
+import { PaidStatusTag } from '../payments/InstrumentStatusTag'
 import { KIND_OF_TYPE, SALES_DETAIL_KEY, SALES_KEY, SALES_LIST_KEY, salesApi, salesPath, TYPE_OF_KIND, useSalesSettings } from './api'
 import { levelPriceOf } from './counterLogic'
 import { EXPOSURE_KEY, useExposure } from './exposure'
@@ -392,6 +394,16 @@ function SalesEditor({ docType, id }: { docType: SalesDocType; id: number | null
           {status !== null && <DocumentStatusTag status={status} />}
           {detail?.counterSale && <Tag color="blue">{t('sales.counterSale')}</Tag>}
           {docType === 'DELIVERY' && detail?.invoicedBy !== undefined && <Tag color="cyan">{t('sales.invoiced')}</Tag>}
+          {detail?.settlement !== undefined && (
+            <>
+              <PaidStatusTag status={detail.settlement.status} />
+              {detail.settlement.status !== 'PAID' && (
+                <Typography.Text data-testid="remaining">
+                  {t('payments.remainingValue', { amount: formatMoney(detail.settlement.remainingTtc, currency) })}
+                </Typography.Text>
+              )}
+            </>
+          )}
         </Flex>
         <DocumentActionBar
           status={status}
@@ -416,6 +428,14 @@ function SalesEditor({ docType, id }: { docType: SalesDocType; id: number | null
                   defaultLanguage={settings.data?.documentLanguage ?? 'FR'}
                   pricesChoice={docType === 'DELIVERY'}
                 />
+              )}
+              {detail?.settlement !== undefined && detail.settlement.remainingTtc > 0 && hasPermission('payments.receive') && (
+                <Button
+                  type="primary"
+                  onClick={() => void navigate(paymentPath('IN', 'new', { partnerId: detail.customer.id, invoiceId: detail.id }))}
+                >
+                  {t('payments.actions.receive')}
+                </Button>
               )}
               {detail?.counterSale && detail.status === 'VALIDATED' && (
                 <Button onClick={() => window.open(`/api/sales/documents/${detail.id}/ticket`, '_blank', 'noopener')}>

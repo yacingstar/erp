@@ -34,7 +34,7 @@ import { TotalsPanel, type TotalsView } from '../documents/TotalsPanel'
 import type { EditorLine } from '../documents/types'
 import { useDocumentEditor } from '../documents/useDocumentEditor'
 import { formatDate } from '../format/date'
-import { formatPrice, formatQuantity } from '../format/number'
+import { formatMoney, formatPrice, formatQuantity } from '../format/number'
 import { errorMessage } from '../i18n/errorMessage'
 import { useSalesSettings } from '../sales/api'
 import { KIND_OF_TYPE, PURCHASE_DETAIL_KEY, PURCHASE_LIST_KEY, purchasePath, purchasesApi, TYPE_OF_KIND } from './api'
@@ -51,6 +51,8 @@ import {
   toRequest,
   type PurchaseHeader,
 } from './purchaseDocument'
+import { paymentPath } from '../payments/api'
+import { PaidStatusTag } from '../payments/InstrumentStatusTag'
 import { ReceptionStatusTag } from './ReceptionStatusTag'
 import type { PaymentMethod, PurchaseDetail, PurchaseDocType, PurchaseRequest } from './types'
 
@@ -282,6 +284,16 @@ function PurchaseEditor({ docType, id }: { docType: PurchaseDocType; id: number 
           </Typography.Title>
           {status !== null && <DocumentStatusTag status={status} />}
           {detail?.receptionStatus !== undefined && <ReceptionStatusTag status={detail.receptionStatus} />}
+          {detail?.settlement !== undefined && (
+            <>
+              <PaidStatusTag status={detail.settlement.status} />
+              {detail.settlement.status !== 'PAID' && (
+                <Typography.Text data-testid="remaining">
+                  {t('payments.remainingValue', { amount: formatMoney(detail.settlement.remainingTtc, currency) })}
+                </Typography.Text>
+              )}
+            </>
+          )}
         </Flex>
         <DocumentActionBar
           status={status}
@@ -310,6 +322,14 @@ function PurchaseEditor({ docType, id }: { docType: PurchaseDocType; id: number 
               {docType === 'ORDER' && status === 'VALIDATED' && detail?.receptionStatus !== 'FULLY_RECEIVED' && hasPermission('purchases.create') && (
                 <Button loading={creating} onClick={() => void createFrom(receptionFromOrder(detail as PurchaseDetail, todayText()))}>
                   {t('purchases.receive')}
+                </Button>
+              )}
+              {detail?.settlement !== undefined && detail.settlement.remainingTtc > 0 && hasPermission('payments.pay') && (
+                <Button
+                  type="primary"
+                  onClick={() => void navigate(paymentPath('OUT', 'new', { partnerId: detail.supplier.id, invoiceId: detail.id }))}
+                >
+                  {t('payments.actions.pay')}
                 </Button>
               )}
               {docType === 'INVOICE' && status === 'VALIDATED' && hasPermission('purchases.credit_note') && (

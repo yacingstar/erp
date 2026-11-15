@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
  * GET  /api/treasury/accounts/{id}/movements?from=&to=&page=&size=     newest first           treasury.view
  * POST /api/treasury/movements  {accountId, kind EXPENSE|OTHER_IN|OTHER_OUT, amount, label} → 201
  *                                         treasury.edit, or treasury.cash_session on a cash box
+ * POST /api/treasury/movements/{id}/cancel  {reason}   reversal(s): both legs of a transfer   treasury.edit
  * POST /api/treasury/transfers  {fromAccountId, toAccountId, amount, label} → 201             treasury.edit
  * GET  /api/treasury/cash-accounts         the user's cash boxes + their open session  treasury.view or .cash_session
  * POST /api/treasury/cash-sessions  {accountId, openingAmount, notes} → 201                   treasury.cash_session
@@ -113,6 +114,12 @@ class TreasuryController {
 	@PreAuthorize(TreasuryAccess.MOVEMENT)
 	TreasuryDto.Movement movement(@Valid @RequestBody TreasuryDto.MovementRequest body) {
 		return movements.record(body);
+	}
+
+	@PostMapping("/movements/{id}/cancel")
+	@PreAuthorize(TreasuryAccess.EDIT)
+	TreasuryDto.Cancelled cancelMovement(@PathVariable long id, @Valid @RequestBody TreasuryDto.CancelRequest body) {
+		return movements.cancel(id, body.reason());
 	}
 
 	@PostMapping("/transfers")

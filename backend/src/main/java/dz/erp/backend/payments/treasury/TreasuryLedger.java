@@ -30,6 +30,12 @@ import org.springframework.transaction.annotation.Transactional;
  * ({@code cash_session_id}), else 409 NO_OPEN_CASH_SESSION. The session row is read with {@code FOR SHARE}: several
  * movements can be written at the same time, but closing the session ({@code FOR UPDATE}) waits for them, so the
  * expected amount computed at closing never misses one; a movement that waited for a closing finds the session closed.
+ * <p>
+ * A cash box holds real cash (prompt 21): its balance never goes below 0. Every movement that takes money OUT of a
+ * CASH account (expense, other out, transfer out, payment out, the reversal of money received) is refused with 409
+ * INSUFFICIENT_CASH when the balance is smaller; the account row is locked ({@code FOR NO KEY UPDATE}) while the
+ * balance is read, so two outflows of the same box are checked one after the other. The cash adjustments of a
+ * session ({@link #postAdjustment}) are not checked: they bring the balance to the cash counted (always >= 0).
  */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
@@ -70,7 +76,46 @@ public class TreasuryLedger {
 	 */
 	public Movement post(TreasuryAccount account, String kind, BigDecimal signedAmount, Long paymentId, String label,
 			Long counterpartId) {
-		return insert(account, kind, signedAmount, paymentId, label, null, counterpartId);
+		return insert(account, kind, signedAmount, paymentId, label, null, counterpartId, true);
+	}
+
+	/**
+	 * A cash adjustment ("Écart de caisse") of a cash session: OTHER_IN when positive, OTHER_OUT when negative, in the
+	 * open session of the box. Never refused for insufficient cash (it sets the balance to the cash counted).
+	 */
+	public Movement postAdjustment(TreasuryAccount account, BigDecimal signedAmount, String label) {
+		return insert(account, signedAmount.signum() > 0 ? OTHER_IN : OTHER_OUT, signedAmount, null, label, null, null,
+				false);
+	}
+
+	/**
+	 * The exact reversal of one movement (same account and kind, opposite amount), in the open session of a cash box;
+	 * money going back out of a cash box is checked like any outflow (INSUFFICIENT_CASH).
+	 */
+	public Movement reverse(TreasuryAccount account, Movement original, String label) {
+		return insert(account, original.kind(), original.amount().negate(), original.paymentId(), label, original.id(),
+				null, true);
+	}
+
+	/** One movement of the current company (any account), or empty. */
+	@Transactional(propagation = Propagation.REQUIRED, readOnly = true)
+	public Optional<Movement> find(long id) {
+		return jdbc.sql("""
+				SELECT id, treasury_account_id, kind, amount, payment_id, cash_session_id, reversal_of_movement_id
+				  FROM treasury_movement WHERE company_id = ? AND id = ?""")
+			.params(CompanyScope.current().companyId(), id)
+			.query((rs, i) -> new Movement(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getBigDecimal(4),
+					rs.getObject(5, Long.class), rs.getObject(6, Long.class), rs.getObject(7, Long.class)))
+			.optional();
+	}
+
+	/** True when the movement already has its reversal row. */
+	@Transactional(propagation = Propagation.REQUIRED, readOnly = true)
+	public boolean isReversed(long movementId) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM treasury_movement WHERE company_id = ? AND reversal_of_movement_id = ?)")
+			.params(CompanyScope.current().companyId(), movementId)
+			.query(Boolean.class)
+			.single();
 	}
 
 	/**
@@ -97,7 +142,7 @@ public class TreasuryLedger {
 		List<Movement> written = new ArrayList<>();
 		for (Movement original : originals) {
 			written.add(insert(accounts.apply(original.accountId()), original.kind(), original.amount().negate(),
-					paymentId, label, original.id(), null));
+					paymentId, label, original.id(), null, true));
 		}
 		return written;
 	}
@@ -134,11 +179,26 @@ public class TreasuryLedger {
 				"Aucune session de caisse ouverte sur " + account.getCode() + " : ouvrez la caisse d'abord.", details);
 	}
 
+	/** 409 INSUFFICIENT_CASH: the cash box does not hold the amount asked. */
+	public static ApiException insufficientCash(TreasuryAccount account, BigDecimal balance, BigDecimal requested) {
+		Map<String, Object> details = new LinkedHashMap<>();
+		details.put("treasuryAccountId", account.getId());
+		details.put("accountCode", account.getCode());
+		details.put("balance", balance);
+		details.put("requested", requested);
+		return new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_CASH", "La caisse " + account.getCode()
+				+ " ne contient que " + balance.toPlainString() + " : impossible de sortir " + requested.toPlainString()
+				+ ".", details);
+	}
+
 	private Movement insert(TreasuryAccount account, String kind, BigDecimal signedAmount, Long paymentId,
-			String label, Long reversalOf, Long counterpartId) {
+			String label, Long reversalOf, Long counterpartId, boolean checkCash) {
 		Long sessionId = null;
 		if (account.isCash()) {
 			sessionId = openSessionLocked(account.getId()).orElseThrow(() -> noOpenSession(account));
+			if (checkCash && signedAmount.signum() < 0) {
+				requireCash(account, signedAmount.negate());
+			}
 		}
 		CompanyScope scope = CompanyScope.current();
 		Long userId = CurrentUserContext.current().map(CurrentUser::userId).orElse(null);
@@ -153,6 +213,18 @@ public class TreasuryLedger {
 			.query(Long.class)
 			.single();
 		return new Movement(id, account.getId(), kind, signedAmount, paymentId, sessionId, reversalOf);
+	}
+
+	/** The cash box holds at least {@code amount} (account row locked, see the class comment). */
+	private void requireCash(TreasuryAccount account, BigDecimal amount) {
+		jdbc.sql("SELECT id FROM treasury_account WHERE company_id = ? AND id = ? FOR NO KEY UPDATE")
+			.params(CompanyScope.current().companyId(), account.getId())
+			.query(Long.class)
+			.single();
+		BigDecimal balance = balance(account.getId());
+		if (balance.compareTo(amount) < 0) {
+			throw insufficientCash(account, balance, amount);
+		}
 	}
 
 }

@@ -108,6 +108,15 @@ function WizardBody({ type, onClose }: { type: ImportType; onClose: () => void }
       {step === 0 && (
         <Flex vertical gap={16}>
           <Alert type="warning" showIcon title={t('import.templateWarning')} />
+          {(type === 'customers' || type === 'suppliers') && (
+            <Alert
+              type="info"
+              showIcon
+              data-testid="opening-columns-help"
+              title={t('import.openingColumnsTitle')}
+              description={t(type === 'customers' ? 'import.openingColumnsCustomers' : 'import.openingColumnsSuppliers')}
+            />
+          )}
           <div>
             <Button href={templateUrl(type)} download>
               {t('import.downloadTemplate')}

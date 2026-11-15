@@ -20,5 +20,8 @@ export default defineConfig({
     // The first test of a file that renders antd (Table, Drawer, Tabs...) is slow in jsdom, and slower when all the
     // test files run in parallel: 5 s (the default) was sometimes not enough.
     testTimeout: 30_000,
+    // With one worker per CPU (12 here) the 25 antd-heavy files starve each other and the first test of many files
+    // took 30 to 140 s (timeouts, report 21). Two workers run the whole suite green in a few minutes.
+    maxWorkers: 2,
   },
 })

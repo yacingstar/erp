@@ -3,6 +3,7 @@
  * without masterdata.cost.view. Amounts come as JSON numbers.
  */
 import type { DocumentStatus } from '../documents/types'
+import type { PaidStatus, Settlement } from '../payments/types'
 
 export type { DocumentStatus }
 export type SalesDocType = 'PROFORMA' | 'DELIVERY' | 'INVOICE' | 'CREDIT_NOTE'
@@ -26,6 +27,9 @@ export interface SalesListItem {
   totalHt: number
   totalTtc: number
   createdAt: string
+  /** validated invoices only (report 20) */
+  paymentStatus?: PaidStatus
+  remainingTtc?: number
 }
 
 export interface SalesTotals {
@@ -110,6 +114,8 @@ export interface SalesDetail {
   counterSale: boolean
   paymentMethod?: PaymentMethod
   totals: SalesTotals
+  /** validated invoices only: credit notes, payments, remaining, UNPAID / PARTIAL / PAID */
+  settlement?: Settlement
   taxes: SalesTaxLine[]
   /** INVOICE paid CASH: no stamp duty bracket applies (duty 0) */
   stampDutyNoBracket?: boolean
@@ -173,6 +179,13 @@ export interface CounterRequest extends SalesConfirmations {
   globalDiscountPct?: number | null
   notes?: string | null
   lines: SalesLineRequest[]
+  /** CARD / TRANSFER: the BANK / CCP account (null = the only one) */
+  treasuryAccountId?: number | null
+  /** CHEQUE: number and bank required */
+  instrumentNumber?: string | null
+  instrumentBank?: string | null
+  instrumentDueDate?: string | null
+  drawerName?: string | null
 }
 
 /** GET /sales/customers/{id}/exposure (report 19). */

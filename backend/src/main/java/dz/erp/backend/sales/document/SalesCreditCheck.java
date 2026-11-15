@@ -47,10 +47,19 @@ class SalesCreditCheck {
 		this.locks = locks;
 	}
 
-	/** A delivery, or a direct invoice (it moves stock); never a proforma, an invoice from deliveries, a credit note. */
+	/**
+	 * A delivery, or a direct invoice (it moves stock); never a proforma, an invoice from deliveries, a credit note.
+	 * A counter sale only when it is sold "à terme" (TERM): paid at once (cash, cheque, card, transfer), it creates no
+	 * new debt (prompt 21).
+	 */
 	static boolean applies(SalesDocument doc) {
+		if (doc.isCounterSale() && !TERM.equals(doc.getPaymentMethod())) {
+			return false;
+		}
 		return doc.is(SalesDocument.DELIVERY) || (doc.is(SalesDocument.INVOICE) && doc.isMovesStock());
 	}
+
+	private static final String TERM = "TERM";
 
 	/** @param acceptOverride the user saw CREDIT_LIMIT_CONFIRMATION_REQUIRED and confirms (needs sales.credit_override) */
 	void check(SalesDocument doc, boolean acceptOverride) {

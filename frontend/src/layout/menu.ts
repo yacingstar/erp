@@ -30,6 +30,8 @@ export interface MenuEntry {
   permission: string
   /** more permissions needed too (Valorisation: stock.view AND masterdata.cost.view) */
   alsoRequires?: readonly string[]
+  /** other permissions that are enough instead of `permission` (Caisses: treasury.view OR treasury.cash_session) */
+  orPermissions?: readonly string[]
 }
 
 export const MENU_AREAS: readonly MenuArea[] = [
@@ -82,7 +84,17 @@ export const MENU_AREAS: readonly MenuArea[] = [
     key: 'payments',
     path: '/app/payments',
     labelKey: 'menu.payments',
-    permissionPrefixes: ['payments.', 'treasury.'],
+    permissionPrefixes: ['payments.', 'treasury.', 'reports.finance'],
+    children: [
+      { key: 'payment-receipts', path: '/app/payments/receipts', labelKey: 'menuEntries.paymentReceipts', permission: 'payments.view' },
+      { key: 'payment-disbursements', path: '/app/payments/disbursements', labelKey: 'menuEntries.paymentDisbursements', permission: 'payments.view' },
+      { key: 'instruments', path: '/app/payments/instruments', labelKey: 'menuEntries.instruments', permission: 'payments.view' },
+      { key: 'cash', path: '/app/payments/cash', labelKey: 'menuEntries.cash', permission: 'treasury.view', orPermissions: ['treasury.cash_session'] },
+      { key: 'treasury-accounts', path: '/app/payments/accounts', labelKey: 'menuEntries.treasuryAccounts', permission: 'treasury.view' },
+      { key: 'statements', path: '/app/payments/statements', labelKey: 'menuEntries.statements', permission: 'payments.view' },
+      { key: 'receivables', path: '/app/payments/receivables', labelKey: 'menuEntries.receivables', permission: 'reports.finance' },
+      { key: 'payables', path: '/app/payments/payables', labelKey: 'menuEntries.payables', permission: 'reports.finance' },
+    ],
   },
   {
     key: 'masterdata',
@@ -129,7 +141,9 @@ export function areaOfPath(pathname: string): MenuArea | undefined {
 /** The sub-entries of an area this user may see (empty for an area without sub-entries or without permission). */
 export function visibleEntries(area: MenuArea, permissions: readonly string[]): MenuEntry[] {
   return (area.children ?? []).filter(
-    (entry) => permissions.includes(entry.permission) && (entry.alsoRequires ?? []).every((code) => permissions.includes(code)),
+    (entry) =>
+      (permissions.includes(entry.permission) || (entry.orPermissions ?? []).some((code) => permissions.includes(code))) &&
+      (entry.alsoRequires ?? []).every((code) => permissions.includes(code)),
   )
 }
 

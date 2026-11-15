@@ -45,9 +45,12 @@ public class PaymentReads {
 	public static final Map<String, String> INSTRUMENT_SORTABLE = Map.of("instrumentDueDate", "instrumentDueDate",
 			"paymentDate", "paymentDate", "amount", "amount");
 
-	/** All optional. {@code q}: our number or the cheque / traite number contains it. */
+	/**
+	 * All optional. {@code q}: our number or the cheque / traite number contains it. {@code treasuryAccountId}: the
+	 * account of the payment (cash box, bank account, account a cheque was deposited on).
+	 */
 	public record Filter(String direction, String status, String method, Long customerId, Long supplierId,
-			LocalDate from, LocalDate to, String q, String instrumentStatus) {
+			LocalDate from, LocalDate to, String q, String instrumentStatus, Long treasuryAccountId) {
 	}
 
 	private final PaymentRepository payments;
@@ -94,6 +97,7 @@ public class PaymentReads {
 		spec = eq(spec, "customerId", f.customerId());
 		spec = eq(spec, "supplierId", f.supplierId());
 		spec = eq(spec, "instrumentStatus", f.instrumentStatus());
+		spec = eq(spec, "treasuryAccountId", f.treasuryAccountId());
 		if (f.from() != null) {
 			spec = spec.and((root, q, cb) -> cb.greaterThanOrEqualTo(root.get("paymentDate"), f.from()));
 		}
@@ -212,6 +216,16 @@ public class PaymentReads {
 		}
 		SupplierDirectory.SupplierInfo s = suppliers.supplier(p.getSupplierId()).orElseThrow();
 		return new PaymentDto.Partner(OpeningBalances.SUPPLIER, s.id(), s.code(), s.name());
+	}
+
+	/** The CURRENT customer / supplier data, as copied onto the payment at validation. */
+	Payment.PartnerSnapshot snapshot(Payment p) {
+		if (p.isIn()) {
+			CustomerDirectory.CustomerInfo c = customers.customer(p.getCustomerId()).orElseThrow();
+			return new Payment.PartnerSnapshot(c.name(), c.address(), c.wilaya(), c.rc(), c.nif(), c.nis(), c.ai());
+		}
+		SupplierDirectory.SupplierInfo s = suppliers.supplier(p.getSupplierId()).orElseThrow();
+		return new Payment.PartnerSnapshot(s.name(), s.address(), s.wilaya(), s.rc(), s.nif(), s.nis(), s.ai());
 	}
 
 	/** The allocations of the payment with the number / dates of their targets. */
