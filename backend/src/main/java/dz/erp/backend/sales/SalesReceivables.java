@@ -163,6 +163,30 @@ public class SalesReceivables {
 			.list();
 	}
 
+	/**
+	 * A VALIDATED credit note and the invoice it corrects (refunds, prompt 24: the money of a credit note on an
+	 * invoice already paid can be paid back to the customer).
+	 */
+	public record CreditNoteInfo(long id, long customerId, String number, LocalDate docDate, BigDecimal totalTtc,
+			long invoiceId) {
+	}
+
+	/** The VALIDATED credit notes of one customer ({@code customerId} null = every customer), by date then id. */
+	public List<CreditNoteInfo> customerCreditNotes(Long customerId) {
+		return jdbc.sql("""
+				SELECT d.id, d.customer_id, d.number, d.doc_date, d.total_ttc, d.source_document_id
+				  FROM sales_document d
+				 WHERE d.company_id = :company AND d.doc_type = 'CREDIT_NOTE' AND d.status = 'VALIDATED'
+				   AND (CAST(:customer AS bigint) IS NULL OR d.customer_id = CAST(:customer AS bigint))
+				 ORDER BY d.doc_date, d.id""")
+			.param("company", CompanyScope.current().companyId())
+			.param("customer", customerId)
+			.query((rs, i) -> new CreditNoteInfo(rs.getLong("id"), rs.getLong("customer_id"), rs.getString("number"),
+					rs.getObject("doc_date", LocalDate.class), rs.getBigDecimal("total_ttc"),
+					rs.getLong("source_document_id")))
+			.list();
+	}
+
 	private static InvoiceInfo invoice(ResultSet rs, int row) throws SQLException {
 		return new InvoiceInfo(rs.getLong("id"), rs.getLong("customer_id"), rs.getString("number"),
 				rs.getObject("doc_date", LocalDate.class), rs.getObject("due_date", LocalDate.class),

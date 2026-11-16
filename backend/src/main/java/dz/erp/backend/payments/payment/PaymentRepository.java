@@ -23,6 +23,9 @@ interface PaymentRepository extends CompanyScopedRepository<Payment> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	List<Payment> findForUpdateByCompanyIdAndIdInOrderByIdAsc(long companyId, Collection<Long> ids);
 
+	/** Payments of the company among {@code ids} (numbers of the payments a refund pays back). */
+	List<Payment> findByCompanyIdAndIdIn(long companyId, Collection<Long> ids);
+
 	/** Drafts only (the service checks it). */
 	void delete(Payment payment);
 

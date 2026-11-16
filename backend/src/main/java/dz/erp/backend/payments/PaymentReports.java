@@ -16,6 +16,7 @@ import dz.erp.backend.payments.treasury.TreasuryAccount;
 import dz.erp.backend.payments.treasury.TreasuryAccounts;
 import dz.erp.backend.purchases.PurchasePayables;
 import dz.erp.backend.sales.SalesReceivables;
+import dz.erp.backend.shared.persistence.ArchiveFilter;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.DepotAccess;
 import dz.erp.backend.shared.time.Period;
@@ -274,6 +275,20 @@ public class PaymentReports {
 		return new CashJournal(account.getId(), account.getCode(), account.getName(), account.getCurrency(),
 				period.from(), period.to(), opening,
 				new ReportPage<>(List.of(), 0, 1, count[0], 1, totals));
+	}
+
+	/** A cash box offered by the cash journal's select (prompt 24: only reports.finance needed, not treasury.view). */
+	public record CashBox(long id, String code, String name, boolean active) {
+	}
+
+	/**
+	 * The company's cash boxes the user may see (those of the user's depots, archived ones too: an old journal can still
+	 * be read), by code. Only what the select needs: no balance.
+	 */
+	public List<CashBox> cashBoxes() {
+		return accounts.list(TreasuryAccount.CASH, ArchiveFilter.ALL).stream()
+			.map(a -> new CashBox(a.id(), a.code(), a.name(), a.active()))
+			.toList();
 	}
 
 	private TreasuryAccount cashBox(long accountId) {

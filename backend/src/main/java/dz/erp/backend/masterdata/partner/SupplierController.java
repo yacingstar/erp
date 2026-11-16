@@ -57,7 +57,7 @@ class SupplierController {
 	@PutMapping("/{id}")
 	@PreAuthorize(MasterDataAccess.EDIT)
 	PartnerDto.SupplierDetail update(@PathVariable long id, @Valid @RequestBody PartnerDto.SupplierRequest body) {
-		return PartnerDto.SupplierDetail.of(service.update(id, body.fields()));
+		return PartnerDto.SupplierDetail.of(service.update(id, body.fields(), body.version()));
 	}
 
 	@PostMapping("/{id}/archive")

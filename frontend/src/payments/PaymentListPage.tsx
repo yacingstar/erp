@@ -1,4 +1,4 @@
-import { Select, Tag, type TableColumnsType } from 'antd'
+import { Button, Select, Tag, type TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router'
@@ -8,7 +8,7 @@ import { DocumentStatusTag } from '../documents/DocumentStatusTag'
 import { CustomerSelect, SupplierSelect } from '../documents/fields'
 import { formatDate } from '../format/date'
 import { formatMoney } from '../format/number'
-import { DIRECTION_OF_KIND, PAYMENT_LIST_KEY, paymentPath, paymentsApi, useActiveAccounts, writePermission } from './api'
+import { DIRECTION_OF_KIND, PAYMENT_LIST_KEY, paymentPath, paymentsApi, refundPath, useActiveAccounts, writePermission } from './api'
 import { InstrumentStatusTag } from './InstrumentStatusTag'
 import { PAYMENT_METHOD_CODES, type PaymentListItem, type PaymentMethodCode } from './types'
 
@@ -102,6 +102,14 @@ export default function PaymentListPage() {
             />
           )}
         </>
+      }
+      toolbarExtra={
+        hasPermission(writePermission(direction)) ? (
+          // OUT to a customer (on « Décaissements ») / IN from a supplier (on « Encaissements »): refunds, prompt 24
+          <Button onClick={() => void navigate(refundPath(isIn ? 'SUPPLIER' : 'CUSTOMER'))}>
+            {t(isIn ? 'payments.refunds.new.SUPPLIER' : 'payments.refunds.new.CUSTOMER')}
+          </Button>
+        ) : undefined
       }
       onNew={hasPermission(writePermission(direction)) ? () => void navigate(paymentPath(direction, 'new')) : undefined}
       newLabel={t(isIn ? 'payments.new.IN' : 'payments.new.OUT')}

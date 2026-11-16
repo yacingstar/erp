@@ -19,6 +19,7 @@ import dz.erp.backend.masterdata.ProductCatalog;
 import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.platform.UserDirectory;
+import dz.erp.backend.sales.document.SalesTaxes;
 import dz.erp.backend.shared.persistence.SqlArrays;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.DepotScope;
@@ -176,8 +177,11 @@ public class SalesReports {
 
 	private final UserDirectory users;
 
+	private final SalesTaxes taxes;
+
 	SalesReports(JdbcClient jdbc, ProductCatalog catalog, CustomerDirectory customers, CompanyDirectory companies,
-			UserDirectory users) {
+			UserDirectory users, SalesTaxes taxes) {
+		this.taxes = taxes;
 		this.jdbc = jdbc;
 		this.catalog = catalog;
 		this.customers = customers;
@@ -451,8 +455,8 @@ public class SalesReports {
 	public List<BigDecimal> taxRates(Period period) {
 		Query q = docs(Filter.of(period));
 		return jdbc.sql("WITH d AS (" + q.sql + ")" + """
-				SELECT DISTINCT l.tax_rate_pct FROM d
-				  JOIN sales_document_line l ON l.company_id = :company AND l.document_id = d.doc_id
+				SELECT DISTINCT t.tax_rate_pct FROM d
+				  JOIN sales_document_tax t ON t.company_id = :company AND t.document_id = d.doc_id
 				 ORDER BY 1""")
 			.params(q.params)
 			.query(BigDecimal.class)
@@ -462,8 +466,8 @@ public class SalesReports {
 	/**
 	 * The sales journal of the period, in date then number order, given to {@code sink} one document at a time. Read
 	 * by chunks of 500 documents (keyset on date, number, id), so a long period never sits in memory.
-	 * TVA per rate as on the invoice (BLUEPRINT Group 3): base = line totals of the rate - their share of the global
-	 * discount (largest remainder, to the cent), TVA = round(base x rate, 2); 0 when the document had no TVA.
+	 * TVA per rate as on the invoice: the breakdown STORED at validation (sales_document_tax, V21: base after the
+	 * global discount, largest remainder, TVA rounded per rate; 0 when the document had no TVA), never recomputed.
 	 */
 	public void journal(Period period, Consumer<JournalDocument> sink) {
 		Map<String, Object> base = new HashMap<>();
@@ -511,20 +515,12 @@ public class SalesReports {
 			if (heads.isEmpty()) {
 				return;
 			}
-			Map<Long, TreeMap<BigDecimal, BigDecimal>> rateTotals = new HashMap<>();
-			jdbc.sql("""
-					SELECT document_id, tax_rate_pct, SUM(line_total_ht) AS total FROM sales_document_line
-					 WHERE company_id = :company AND document_id IN (:ids) GROUP BY document_id, tax_rate_pct""")
-				.param("company", base.get("company"))
-				.param("ids", heads.stream().map(Head::id).toList())
-				.query(rs -> {
-					rateTotals.computeIfAbsent(rs.getLong("document_id"), k -> new TreeMap<>())
-						.put(rs.getBigDecimal("tax_rate_pct").setScale(2), rs.getBigDecimal("total"));
-				});
+			Map<Long, List<SalesTaxes.Row>> stored = taxes.of(heads.stream().map(Head::id).toList());
 			for (Head h : heads) {
 				BigDecimal sign = "CREDIT_NOTE".equals(h.docType()) ? BigDecimal.ONE.negate() : BigDecimal.ONE;
-				List<RateAmount> rates = rateAmounts(rateTotals.getOrDefault(h.id(), new TreeMap<>()), h.globalDiscount(),
-						h.noTva(), sign);
+				List<RateAmount> rates = stored.getOrDefault(h.id(), List.of()).stream()
+					.map(t -> new RateAmount(t.ratePct(), t.baseHt().multiply(sign), t.tva().multiply(sign)))
+					.toList();
 				sink.accept(new JournalDocument(h.id(), h.docType(), h.number(), h.docDate(), h.sourceNumber(), h.name(),
 						h.nif(), h.rc(), h.ai(), h.paymentMethod(), rates, h.ht().multiply(sign), h.tva().multiply(sign),
 						h.stamp().multiply(sign), h.ttc().multiply(sign), h.currency()));
@@ -534,22 +530,6 @@ public class SalesReports {
 			lastNumber = last.number();
 			lastId = last.id();
 		}
-	}
-
-	/** Per-rate bases and TVA of one document (same rule as {@code DocumentTotals}), multiplied by {@code sign}. */
-	static List<RateAmount> rateAmounts(TreeMap<BigDecimal, BigDecimal> totalsByRate, BigDecimal globalDiscount,
-			boolean noTva, BigDecimal sign) {
-		List<BigDecimal> rates = new ArrayList<>(totalsByRate.keySet());
-		List<BigDecimal> sums = rates.stream().map(totalsByRate::get).toList();
-		boolean nothing = sums.stream().allMatch(v -> v.signum() == 0) || globalDiscount.signum() == 0;
-		List<BigDecimal> shares = nothing ? sums.stream().map(v -> ZERO).toList() : Allocation.spread(globalDiscount, sums);
-		List<RateAmount> out = new ArrayList<>(rates.size());
-		for (int i = 0; i < rates.size(); i++) {
-			BigDecimal baseHt = sums.get(i).subtract(shares.get(i));
-			BigDecimal tva = noTva ? ZERO : round2(baseHt.multiply(rates.get(i)).divide(HUNDRED));
-			out.add(new RateAmount(rates.get(i), baseHt.multiply(sign), tva.multiply(sign)));
-		}
-		return out;
 	}
 
 	/** TVA collected in the period per rate (the sales journal added up: invoices - credit notes). */

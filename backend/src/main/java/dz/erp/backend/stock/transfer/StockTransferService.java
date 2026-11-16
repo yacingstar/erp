@@ -13,11 +13,13 @@ import java.util.stream.Stream;
 import dz.erp.backend.masterdata.ProductCatalog;
 import dz.erp.backend.masterdata.ProductCatalog.PackagingInfo;
 import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
+import dz.erp.backend.platform.AuditTrail;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.platform.CompanyDirectory.DepotInfo;
 import dz.erp.backend.platform.DocumentNumbering;
 import dz.erp.backend.platform.DocumentType;
 import dz.erp.backend.shared.persistence.Specs;
+import dz.erp.backend.shared.persistence.Versions;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
@@ -73,8 +75,11 @@ public class StockTransferService {
 
 	private final DocumentNumbering numbering;
 
+	private final AuditTrail audit;
+
 	StockTransferService(StockTransferRepository transfers, StockTransferLineRepository lines, ProductCatalog catalog,
-			CompanyDirectory companies, StockLots lots, StockLedger ledger, DocumentNumbering numbering) {
+			CompanyDirectory companies, StockLots lots, StockLedger ledger, DocumentNumbering numbering, AuditTrail audit) {
+		this.audit = audit;
 		this.transfers = transfers;
 		this.lines = lines;
 		this.catalog = catalog;
@@ -136,9 +141,12 @@ public class StockTransferService {
 		return detail(transfer);
 	}
 
+	/** PUT = the whole draft; locked, {@code request.version} must be the current one (409 STALE_VERSION). */
 	public StockTransferDto.Detail update(long id, StockTransferDto.Request request) {
-		StockTransfer transfer = find(id);
+		StockTransfer transfer = lock(id);
+		Versions.check(transfer.getVersion(), request.version());
 		requireDraft(transfer);
+		transfer.touch();
 		apply(transfer, request);
 		lines.deleteLines(transfer.getCompanyId(), transfer.getId());
 		saveLines(CompanyScope.current(), transfer.getId(), request.lines());
@@ -214,6 +222,9 @@ public class StockTransferService {
 		ledger.record(moves);
 		transfer.validate(number, currentUserId());
 		transfers.flush();
+		audit.record("stock_transfer", transfer.getId(), "TRANSFER_VALIDATE", null, AuditTrail.values("number", number,
+				"docDate", transfer.getDocDate(), "fromDepotId", transfer.getFromDepotId(), "toDepotId",
+				transfer.getToDepotId(), "lines", transferLines.size(), "status", transfer.getStatus()));
 		return detail(transfer);
 	}
 
@@ -227,6 +238,8 @@ public class StockTransferService {
 		ledger.reverse(MoveSource.TRANSFER_LINE, lineIds);
 		transfer.cancel(reason, currentUserId());
 		transfers.flush();
+		audit.record("stock_transfer", transfer.getId(), "TRANSFER_CANCEL", AuditTrail.values("status", "VALIDATED"),
+				AuditTrail.values("number", transfer.getNumber(), "status", transfer.getStatus(), "cancelReason", reason));
 		return detail(transfer);
 	}
 
@@ -278,7 +291,8 @@ public class StockTransferService {
 		return new StockTransferDto.Detail(t.getId(), t.getNumber(), t.getStatus(), t.getDocDate(),
 				t.getFromDepotId(), depots.get(t.getFromDepotId()).code(), t.getToDepotId(),
 				depots.get(t.getToDepotId()).code(), t.getNotes(), out, t.getValidatedAt(), t.getValidatedBy(),
-				t.getCancelledAt(), t.getCancelledBy(), t.getCancelReason(), t.getCreatedAt(), t.getUpdatedAt());
+				t.getCancelledAt(), t.getCancelledBy(), t.getCancelReason(), t.getCreatedAt(), t.getUpdatedAt(),
+				t.getVersion());
 	}
 
 }

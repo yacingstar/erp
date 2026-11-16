@@ -72,12 +72,17 @@ export const router = createBrowserRouter([
                     children: [
                       { index: true, lazy: page(() => import('./pages/AreaPlaceholderPage')) },
                       {
-                        element: <RequirePermission code="platform.settings.edit" />,
+                        // reading needs platform.settings.view (a Gérant: read-only screens) or .edit (V22)
+                        element: <RequirePermission anyOf={['platform.settings.view', 'platform.settings.edit']} />,
                         children: [
                           { path: 'company', lazy: page(() => import('./settings/CompanyPage')) },
                           { path: 'depots', lazy: page(() => import('./settings/DepotsPage')) },
                           { path: 'stamp-duty', lazy: page(() => import('./settings/StampDutyPage')) },
                         ],
+                      },
+                      {
+                        element: <RequirePermission code="platform.audit.view" />,
+                        children: [{ path: 'audit', lazy: page(() => import('./settings/AuditPage')) }],
                       },
                       {
                         element: <RequirePermission code="platform.users.manage" />,

@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Form, type FormInstance } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { askReload, isStaleVersion, withVersion } from '../api/staleVersion'
 import { mapDocumentError, NO_ERRORS, type DocumentErrors } from './documentErrors'
 import type { EditorLine } from './types'
 import { useLeaveGuard } from './useLeaveGuard'
@@ -91,7 +92,7 @@ export function useDocumentEditor<Detail, Header extends object, Request>(
   config: DocumentEditorConfig<Detail, Header, Request>,
 ): DocumentEditor<Detail, Header> {
   const { t } = useTranslation()
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const queryClient = useQueryClient()
   const [form] = Form.useForm<Header>()
 
@@ -113,6 +114,9 @@ export function useDocumentEditor<Detail, Header extends object, Request>(
   const [errors, setErrors] = useState<DocumentErrors>(NO_ERRORS)
   const [busy, setBusy] = useState(false)
   const [formVersion, setFormVersion] = useState(0)
+
+  // the last detail answered by a save / validation (the loaded one is query.data): its version goes with the PUT (V22)
+  const latest = useRef<Detail | undefined>(undefined)
 
   if (source !== undefined && source !== applied.source) {
     const state = source === 'new' ? config.initial() : config.fromDetail(source)
@@ -160,6 +164,7 @@ export function useDocumentEditor<Detail, Header extends object, Request>(
   }
 
   function showDetail(detail: Detail) {
+    latest.current = detail
     queryClient.setQueryData([...config.queryKey, config.idOf(detail)], detail)
     refreshLists()
   }
@@ -170,7 +175,21 @@ export function useDocumentEditor<Detail, Header extends object, Request>(
     try {
       return await work()
     } catch (error) {
-      if (intercept?.(error) !== true) showError(error)
+      if (isStaleVersion(error)) {
+        // someone else saved / validated it meanwhile: offer to reload the server's version
+        askReload(modal, t, () => {
+          // apply the server's version, even when it equals the cached one (same object: nothing re-renders by itself)
+          void query.refetch().then((result) => {
+            if (result.data === undefined) return
+            const state = config.fromDetail(result.data)
+            setApplied({ source: result.data, state })
+            setHeaderState(state.header)
+            setLinesState(state.lines)
+            setErrors(NO_ERRORS)
+            setFormVersion((v) => v + 1)
+          })
+        })
+      } else if (intercept?.(error) !== true) showError(error)
       return null
     } finally {
       setBusy(false)
@@ -185,7 +204,14 @@ export function useDocumentEditor<Detail, Header extends object, Request>(
     }
     const body = config.toRequest(header, lines)
     const id = idRef.current
-    const saved = await run(() => (id === null ? config.create(body) : config.update(id, body)))
+    // versions only go up: the newest of the loaded and the last answered detail
+    const versions = [query.data, latest.current]
+      .map((d) => (d as { version?: number } | undefined)?.version)
+      .filter((v): v is number => typeof v === 'number')
+    const version = versions.length === 0 ? undefined : Math.max(...versions)
+    const saved = await run(() =>
+      id === null ? config.create(body) : config.update(id, withVersion(body as object, version) as Request),
+    )
     if (saved === null) return null
     showDetail(saved)
     void message.success(t('documents.actions.saved'))

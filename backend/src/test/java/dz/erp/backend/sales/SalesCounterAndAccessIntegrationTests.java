@@ -181,7 +181,7 @@ class SalesCounterAndAccessIntegrationTests extends SalesTestBase {
 		// commercial: creates, changes and deletes drafts, never validates / cancels / counter / credit notes
 		Res created = createSale(commercial, salesDoc("DELIVERY", s, c1, List.of(sale(a, "1"))));
 		assertThat(created.status()).isEqualTo(201);
-		assertThat(commercial.put(SALES + "/" + created.id(), salesDoc("DELIVERY", s, c1, List.of(sale(a, "2"))))
+		assertThat(commercial.putCurrent(SALES + "/" + created.id(), salesDoc("DELIVERY", s, c1, List.of(sale(a, "2"))))
 			.status()).isEqualTo(200);
 		assertThat(validateSale(commercial, created.id()).status()).isEqualTo(403);
 		assertThat(commercial.post("/api/sales/counter", body("depotId", s.depotId(), "lines", List.of(sale(a, "1"))))
@@ -218,7 +218,7 @@ class SalesCounterAndAccessIntegrationTests extends SalesTestBase {
 		// ---------- a Commercial limited to PRIN ----------
 		Api limited = login(createUser(s.tenant(), s.companyId(), SystemRole.SALESPERSON, s.depotId()), PASSWORD);
 		for (Res res : List.of(limited.get(SALES + "/" + pfD2Id), limited.get(SALES + "/" + draftD2),
-				limited.put(SALES + "/" + draftD2, salesDoc("DELIVERY", s, c1, List.of(sale(a, "1")))),
+				limited.putCurrent(SALES + "/" + draftD2, salesDoc("DELIVERY", s, c1, List.of(sale(a, "1")))),
 				limited.delete(SALES + "/" + draftD2),
 				limited.post(SALES + "/" + pfD2Id + "/convert", body("targetType", "DELIVERY")))) {
 			assertThat(res.status()).as("%s", res.body()).isEqualTo(404);
@@ -254,7 +254,7 @@ class SalesCounterAndAccessIntegrationTests extends SalesTestBase {
 		long customer2 = owner.post("/api/masterdata/customers", body("code", "K2", "name", "Client 2")).id();
 		long product2 = owner.post("/api/masterdata/products", body("code", "X2", "nameFr", "Produit 2", "baseUnitId",
 				idOf("unit", company2, "code", "PCS"), "taxRateId", idOf("tax_rate", company2, "code", "TVA19"))).id();
-		owner.put("/api/masterdata/products/" + product2 + "/prices", body("prices",
+		owner.putCurrent("/api/masterdata/products/" + product2 + "/prices", body("prices",
 				List.of(body("priceLevelId", level2, "packagingId", null, "priceHt", d("10")))));
 		long proforma2 = owner.post(SALES, body("docType", "PROFORMA", "customerId", customer2, "depotId", depot2,
 				"lines", List.of(sale(product2, "1")))).id();
@@ -266,7 +266,7 @@ class SalesCounterAndAccessIntegrationTests extends SalesTestBase {
 		owner.selectCompany(company1);
 		for (Res res : List.of(owner.get(SALES + "/" + proforma2), owner.post(SALES + "/" + draft2 + "/validate"),
 				owner.post(SALES + "/" + proforma2 + "/cancel", body("reason", "x")), owner.delete(SALES + "/" + draft2),
-				owner.put(SALES + "/" + draft2, salesDoc("PROFORMA", s, c1, List.of(sale(a, "1")))),
+				owner.putCurrent(SALES + "/" + draft2, salesDoc("PROFORMA", s, c1, List.of(sale(a, "1")))),
 				owner.post(SALES + "/" + proforma2 + "/convert", body("targetType", "DELIVERY")),
 				owner.get(SALES + "/" + proforma2 + "/margin"))) {
 			assertThat(res.status()).as("%s", res.body()).isEqualTo(404);

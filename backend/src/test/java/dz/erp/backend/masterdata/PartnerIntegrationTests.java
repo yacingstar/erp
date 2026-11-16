@@ -37,7 +37,7 @@ class PartnerIntegrationTests extends IntegrationTestBase {
 		assertThat(created.at("/counterCustomer").asBoolean()).isFalse();
 		long id = created.id();
 
-		Res updated = owner.put("/api/masterdata/customers/" + id, body("code", "C1", "name", "Supérette El Amel",
+		Res updated = owner.putCurrent("/api/masterdata/customers/" + id, body("code", "C1", "name", "Supérette El Amel",
 				"priceLevelId", detail, "creditLimit", 50000, "taxRegime", "IFU", "tvaExempt", true, "paymentTermsDays", 30));
 		assertThat(updated.at("/priceLevelId").asLong()).isEqualTo(detail);
 		assertThat(updated.at("/creditLimit").decimalValue()).isEqualByComparingTo("50000");
@@ -70,9 +70,9 @@ class PartnerIntegrationTests extends IntegrationTestBase {
 		Res protectedArchive = owner.post("/api/masterdata/customers/" + comptoir + "/archive");
 		assertThat(protectedArchive.status()).isEqualTo(409);
 		assertThat(protectedArchive.code()).isEqualTo("COUNTER_CUSTOMER_PROTECTED");
-		assertThat(owner.put("/api/masterdata/customers/" + comptoir, body("code", "CPT", "name", "Comptoir")).code())
+		assertThat(owner.putCurrent("/api/masterdata/customers/" + comptoir, body("code", "CPT", "name", "Comptoir")).code())
 			.isEqualTo("COUNTER_CUSTOMER_CODE_LOCKED");
-		assertThat(owner.put("/api/masterdata/customers/" + comptoir, body("code", "COMPTOIR", "name", "Vente comptoir"))
+		assertThat(owner.putCurrent("/api/masterdata/customers/" + comptoir, body("code", "COMPTOIR", "name", "Vente comptoir"))
 			.status()).isEqualTo(200);
 
 		assertThat(owner.post("/api/masterdata/customers/" + id + "/archive").at("/active").asBoolean()).isFalse();
@@ -96,7 +96,7 @@ class PartnerIntegrationTests extends IntegrationTestBase {
 		assertThat(owner.post("/api/masterdata/suppliers", body("code", "F1", "name", "x")).code())
 			.isEqualTo("DUPLICATE_CODE");
 		assertThat(codes(owner.get("/api/masterdata/suppliers?q=021 00").body())).containsExactly("F1");
-		assertThat(owner.put("/api/masterdata/suppliers/" + created.id(), body("code", "F1", "name", "Cevital SPA"))
+		assertThat(owner.putCurrent("/api/masterdata/suppliers/" + created.id(), body("code", "F1", "name", "Cevital SPA"))
 			.at("/name").asString()).isEqualTo("Cevital SPA");
 		assertThat(owner.post("/api/masterdata/suppliers/" + created.id() + "/archive").at("/active").asBoolean())
 			.isFalse();

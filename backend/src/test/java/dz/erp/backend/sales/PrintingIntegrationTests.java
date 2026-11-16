@@ -84,7 +84,7 @@ class PrintingIntegrationTests extends SalesTestBase {
 		String number = invoice.at("/number").asString();
 		assertThat(dec(invoice.at("/totals/totalTtc"))).isEqualByComparingTo("1442.28");
 		// the customer is renamed AFTER validation: the PDF keeps the snapshot
-		Res renamed = s.owner().put("/api/masterdata/customers/" + c1, body("code", "C1", "name", "Client Renommé",
+		Res renamed = s.owner().putCurrent("/api/masterdata/customers/" + c1, body("code", "C1", "name", "Client Renommé",
 				"priceLevelId", gros(s), "nif", "NIF-NOUVEAU"));
 		assertThat(renamed.status()).as("%s", renamed.body()).isEqualTo(200);
 
@@ -314,10 +314,10 @@ class PrintingIntegrationTests extends SalesTestBase {
 		assertThat(owner.upload(logoUrl, "logo.jpg", jpeg).at("/contentType").asString()).isEqualTo("image/jpeg");
 		assertThat(pdf(owner, SALES + "/" + pf.at("/id").asLong() + "/pdf?lang=ar").assertPdf().images()).isPositive();
 
-		// platform.settings.edit only (the Gérant has not)
+		// changing it: platform.settings.edit only (the Gérant has not); reading it: platform.settings.view (V22)
 		Api manager = login(createUser(shop.tenant(), shop.companyId(), SystemRole.MANAGER), PASSWORD);
 		assertThat(manager.upload(logoUrl, "logo.png", png).status()).isEqualTo(403);
-		assertThat(manager.get(logoUrl).status()).isEqualTo(403);
+		assertThat(manager.get(logoUrl).status()).isEqualTo(200);
 		assertThat(manager.delete(logoUrl).status()).isEqualTo(403);
 
 		assertThat(owner.delete(logoUrl).status()).isEqualTo(204);

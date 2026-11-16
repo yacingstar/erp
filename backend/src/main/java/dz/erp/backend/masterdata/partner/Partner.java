@@ -61,6 +61,10 @@ public abstract class Partner extends ArchivableEntity {
 	@Column(name = "notes")
 	private String notes;
 
+	/** Optimistic locking (V22, {@code shared.persistence.Versions}): +1 at every save of the form / import. */
+	@Column(name = "version", nullable = false)
+	private long version;
+
 	protected Partner() {
 	}
 
@@ -70,6 +74,7 @@ public abstract class Partner extends ArchivableEntity {
 	}
 
 	protected final void applyFields(PartnerFields f) {
+		this.version++;
 		this.code = f.code();
 		this.name = f.name();
 		this.contactName = f.contactName();
@@ -90,6 +95,10 @@ public abstract class Partner extends ArchivableEntity {
 	public PartnerFields fields() {
 		return new PartnerFields(code, name, contactName, address, wilaya, commune, phone, phone2, email, rc, nif, nis,
 				ai, paymentTermsDays, notes);
+	}
+
+	public long getVersion() {
+		return version;
 	}
 
 	public String getCode() {

@@ -1,6 +1,7 @@
 import { Alert, App, Button, Drawer, Flex, Form, Skeleton, Tabs, type FormInstance } from 'antd'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { askReload, isStaleVersion } from '../api/staleVersion'
 import { directionOf, isLanguage } from '../i18n'
 import { errorMessage } from '../i18n/errorMessage'
 import { applyServerError, type FieldMap } from './formErrors'
@@ -48,6 +49,11 @@ export interface EntityDrawerProps<Values, Saved> {
   extraDirty?: boolean
   /** a text above the buttons (e.g. "save the product first to add packagings") */
   footerNote?: ReactNode
+  /**
+   * The save was refused with 409 STALE_VERSION (someone else saved the row meanwhile, V22): « recharger ? » → this
+   * reloads the row (resolves once it is loaded) and the form starts again from the server's version.
+   */
+  onReload?: () => Promise<unknown>
 }
 
 const FORM_TAB = 'form'
@@ -67,6 +73,7 @@ export function EntityDrawer<Values, Saved>(props: EntityDrawerProps<Values, Sav
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeTab, setActiveTab] = useState(FORM_TAB)
+  const [reloads, setReloads] = useState(0)
   const submitRef = useRef<() => void>(() => {})
 
   const language = isLanguage(i18n.language) ? i18n.language : 'fr'
@@ -93,8 +100,16 @@ export function EntityDrawer<Values, Saved>(props: EntityDrawerProps<Values, Sav
     <Skeleton active paragraph={{ rows: 8 }} />
   ) : (
     <DrawerForm
-      key={props.formKey}
+      key={`${props.formKey}-${reloads}`}
       {...props}
+      onStale={() =>
+        askReload(modal, t, () => {
+          void (props.onReload?.() ?? Promise.resolve()).then(() => {
+            setDirty(false)
+            setReloads((n) => n + 1)
+          })
+        })
+      }
       onDirty={setDirty}
       onSaving={setSaving}
       onFieldErrors={() => setActiveTab(FORM_TAB)}
@@ -163,6 +178,7 @@ interface DrawerFormProps<Values, Saved> extends EntityDrawerProps<Values, Saved
   onFieldErrors: () => void
   /** gives the drawer the function that submits this form (its footer Save button calls it) */
   registerSubmit: (submit: () => void) => void
+  onStale: () => void
 }
 
 /** The antd Form of the drawer. One instance per opening (the `key` is the drawer's formKey). */
@@ -184,6 +200,10 @@ function DrawerForm<Values, Saved>(props: DrawerFormProps<Values, Saved>) {
       void message.success(t('drawer.saved'))
       props.onSaved(saved)
     } catch (error) {
+      if (isStaleVersion(error)) {
+        props.onStale()
+        return
+      }
       const alert = applyServerError(form, t, error, props.fieldMap)
       setAlertText(alert)
       props.onFieldErrors()

@@ -67,7 +67,7 @@ class SalesFixesIntegrationTests extends SalesTestBase {
 				List.of(body("sourceLineId", pf.at("/lines/0/id").asLong(), "quantity", 1)), "sourceDocumentId", pfId));
 		assertThat(byHand.code()).isEqualTo("PROFORMA_ALREADY_CONVERTED");
 		// the converted draft itself can still be saved again
-		Res resaved = s.owner().put(SALES + "/" + first.id(), salesDoc("DELIVERY", s, c,
+		Res resaved = s.owner().putCurrent(SALES + "/" + first.id(), salesDoc("DELIVERY", s, c,
 				List.of(body("sourceLineId", pf.at("/lines/0/id").asLong(), "quantity", 1)), "sourceDocumentId", pfId));
 		assertThat(resaved.status()).as("%s", resaved.body()).isEqualTo(200);
 
@@ -138,7 +138,7 @@ class SalesFixesIntegrationTests extends SalesTestBase {
 		assertThat(dec(refused.at("/details/remainingTtc"))).isEqualByComparingTo("59.50");
 		assertThat(s.owner().get(SALES + "/" + f2.id()).at("/status").asString()).isEqualTo("DRAFT");
 		// exactly what is left: accepted (1 x 50 = 59.50)
-		Res exact = s.owner().put(SALES + "/" + f2.id(), salesDoc("CREDIT_NOTE", s, c, List.of(sale(a, "1", "50")),
+		Res exact = s.owner().putCurrent(SALES + "/" + f2.id(), salesDoc("CREDIT_NOTE", s, c, List.of(sale(a, "1", "50")),
 				"sourceDocumentId", invoiceId));
 		assertThat(exact.status()).as("%s", exact.body()).isEqualTo(200);
 		assertThat(validateSale(s.owner(), f2.id()).status()).isEqualTo(200);
@@ -201,13 +201,13 @@ class SalesFixesIntegrationTests extends SalesTestBase {
 		assertThat(dec(bl.at("/lines/0/discountPct"))).isEqualByComparingTo("10");
 		// changing the price, or the discount, of that line = the normal rules again
 		Map<String, Object> changed = body("sourceLineId", pfLine, "quantity", 2, "unitPriceHt", 141);
-		assertThat(commercial.put(SALES + "/" + bl.id(), salesDoc("DELIVERY", s, c, List.of(changed),
+		assertThat(commercial.putCurrent(SALES + "/" + bl.id(), salesDoc("DELIVERY", s, c, List.of(changed),
 				"sourceDocumentId", pfId)).code()).isEqualTo("PRICE_CHANGE_NOT_ALLOWED");
 		Map<String, Object> lessDiscount = body("sourceLineId", pfLine, "quantity", 2, "discountPct", 5);
-		assertThat(commercial.put(SALES + "/" + bl.id(), salesDoc("DELIVERY", s, c, List.of(lessDiscount),
+		assertThat(commercial.putCurrent(SALES + "/" + bl.id(), salesDoc("DELIVERY", s, c, List.of(lessDiscount),
 				"sourceDocumentId", pfId)).code()).isEqualTo("PRICE_CHANGE_NOT_ALLOWED");
 		Map<String, Object> kept = body("sourceLineId", pfLine, "quantity", 1);
-		assertThat(commercial.put(SALES + "/" + bl.id(), salesDoc("DELIVERY", s, c, List.of(kept),
+		assertThat(commercial.putCurrent(SALES + "/" + bl.id(), salesDoc("DELIVERY", s, c, List.of(kept),
 				"sourceDocumentId", pfId)).status()).isEqualTo(200);
 		// the same price typed on a free line (no proforma) is refused
 		assertThat(createSale(commercial, salesDoc("DELIVERY", s, c, List.of(promised))).code())

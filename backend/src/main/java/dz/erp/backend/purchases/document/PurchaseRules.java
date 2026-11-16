@@ -68,6 +68,14 @@ class PurchaseRules {
 		});
 	}
 
+	/** A reception can't use an order whose remaining quantity was closed (« soldée », V22): 409 ORDER_CLOSED. */
+	static void requireOrderOpen(PurchaseDocument source) {
+		if (source.is(PurchaseDocument.ORDER) && source.isClosed()) {
+			throw Errors.conflict("ORDER_CLOSED", "Cette commande est soldée : plus aucune réception n'est possible.",
+					Map.of("id", source.getId(), "number", source.getNumber()));
+		}
+	}
+
 	/** The same supplier bill can't be entered twice (per supplier and document type): DUPLICATE_SUPPLIER_INVOICE. */
 	void checkSupplierInvoiceUnique(PurchaseDocument doc) {
 		if (doc.getSupplierInvoiceNumber() == null) {

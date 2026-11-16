@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * check uses ({@link SalesCreditCheck}), so the screen and the check can never disagree:
  * <pre>
  * balance        = opening balance + validated invoices - validated credit notes - validated, not bounced payments IN
+ *                  + validated, not bounced refunds OUT to the customer (prompt 24)
  * openDeliveries = validated deliveries not on a validated invoice yet (their TTC)
  * available      = credit limit - balance - openDeliveries          (null when the customer has no limit / COMPTOIR)
  * </pre>
@@ -27,7 +28,7 @@ public class SalesExposure {
 
 	/** The parts of the balance of one customer. */
 	record Position(BigDecimal openingBalance, BigDecimal invoices, BigDecimal creditNotes, BigDecimal paymentsIn,
-			BigDecimal balance, BigDecimal openDeliveries) {
+			BigDecimal refunds, BigDecimal balance, BigDecimal openDeliveries) {
 	}
 
 	private final CustomerDirectory customers;
@@ -46,9 +47,10 @@ public class SalesExposure {
 	Position position(long customerId) {
 		SalesReceivables.Parts sales = receivables.customerParts(customerId, null);
 		CustomerPaymentParts.Parts paid = payments.of(customerId);
-		BigDecimal balance = paid.openingBalance().add(sales.invoicedNet()).subtract(paid.paymentsIn());
-		return new Position(paid.openingBalance(), sales.invoices(), sales.creditNotes(), paid.paymentsIn(), balance,
-				sales.openDeliveries());
+		BigDecimal balance = paid.openingBalance().add(sales.invoicedNet()).subtract(paid.paymentsIn())
+			.add(paid.refundsOut());
+		return new Position(paid.openingBalance(), sales.invoices(), sales.creditNotes(), paid.paymentsIn(),
+				paid.refundsOut(), balance, sales.openDeliveries());
 	}
 
 	/** The answer of GET /customers/{id}/exposure; 404 NOT_FOUND for a customer of another company. */
@@ -59,8 +61,8 @@ public class SalesExposure {
 		BigDecimal available = limited ? c.creditLimit().subtract(p.balance()).subtract(p.openDeliveries()) : null;
 		return new SalesDto.Exposure(c.id(), c.code(), c.name(), c.isCounterCustomer(), c.active(), c.priceLevelId(),
 				customers.priceLevelName(c.priceLevelId()).orElse(null), c.paymentTermsDays(), c.taxRegime(),
-				c.tvaExempt(), p.openingBalance(), p.invoices(), p.creditNotes(), p.paymentsIn(), p.balance(),
-				p.openDeliveries(), limited ? c.creditLimit() : null, available);
+				c.tvaExempt(), p.openingBalance(), p.invoices(), p.creditNotes(), p.paymentsIn(), p.refunds(),
+				p.balance(), p.openDeliveries(), limited ? c.creditLimit() : null, available);
 	}
 
 }

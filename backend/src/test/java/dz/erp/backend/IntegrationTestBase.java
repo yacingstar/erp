@@ -164,6 +164,20 @@ public abstract class IntegrationTestBase {
 			return res(client.put(url, json.writeValueAsString(body)));
 		}
 
+		/**
+		 * PUT of a versioned row (optimistic locking, V22): reads the row's current {@code version} with a GET of the
+		 * same URL, adds it to the body, then PUTs. When the GET is refused (403, 404), the PUT is sent as is so the
+		 * test sees the PUT's own answer.
+		 */
+		public Res putCurrent(String url, Object body) {
+			tools.jackson.databind.node.ObjectNode node = json.valueToTree(body);
+			Res current = get(url);
+			if (current.status() == 200 && current.body() != null && current.body().has("version")) {
+				node.put("version", current.body().get("version").asLong());
+			}
+			return res(client.put(url, json.writeValueAsString(node)));
+		}
+
 		public Res delete(String url) {
 			return res(client.delete(url));
 		}

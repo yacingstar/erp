@@ -104,6 +104,7 @@ public final class PrintLabels {
 			entry("stmt.INVOICE", new Label("Facture", "فاتورة")),
 			entry("stmt.CREDIT_NOTE", new Label("Avoir", "إشعار دائن")),
 			entry("stmt.PAYMENT", new Label("Règlement", "تسديد")),
+			entry("stmt.REFUND", new Label("Remboursement", "استرداد")),
 			entry("stmt.BOUNCE", new Label("Impayé", "عدم الدفع")),
 			entry("stmt.CANCELLATION", new Label("Annulation de règlement", "إلغاء التسديد")));
 

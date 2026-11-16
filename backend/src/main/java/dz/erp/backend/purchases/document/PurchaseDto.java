@@ -48,7 +48,7 @@ public final class PurchaseDto {
 			@DecimalMin("0") @Digits(integer = 16, fraction = 2) BigDecimal stampDuty, @Positive Long sourceDocumentId,
 			@Size(max = 100) List<@NotNull @Positive Long> receiptIds, Boolean returnsGoods,
 			@Size(max = FieldLimits.NOTES) String notes,
-			@NotNull @Size(max = MAX_LINES) List<@Valid @NotNull LineRequest> lines) {
+			@NotNull @Size(max = MAX_LINES) List<@Valid @NotNull LineRequest> lines, Long version) {
 
 		public Request {
 			supplierInvoiceNumber = Inputs.clean(supplierInvoiceNumber);
@@ -103,7 +103,8 @@ public final class PurchaseDto {
 	// ---------- answers ----------
 
 	/**
-	 * @param receptionStatus validated orders only: NOT_RECEIVED, PARTIALLY_RECEIVED, FULLY_RECEIVED
+	 * @param receptionStatus validated orders only: NOT_RECEIVED, PARTIALLY_RECEIVED, FULLY_RECEIVED, CLOSED (the
+	 *                        remaining quantity was closed: « Soldée »)
 	 * @param paymentStatus   validated invoices only: UNPAID, PARTIAL, PAID (computed, never stored)
 	 * @param remainingTtc    validated invoices only: TTC - validated credit notes - allocations of counting payments
 	 */
@@ -129,7 +130,17 @@ public final class PurchaseDto {
 			Totals totals, Settlement settlement, List<TaxLine> taxes, List<Line> lines, List<LandedCost> landedCosts,
 			Long sourceDocumentId, String sourceDocumentNumber, List<DocumentRef> receipts, DocumentRef invoicedBy,
 			String receptionStatus, String notes, Instant validatedAt, Long validatedBy, Instant cancelledAt,
-			Long cancelledBy, String cancelReason, Instant createdAt, Instant updatedAt) {
+			Long cancelledBy, String cancelReason, Instant createdAt, Instant updatedAt, Instant closedAt,
+			Long closedBy, String closeReason, long version) {
+	}
+
+	/** ORDER: close the remaining quantity (« soldée »): the reason is required. */
+	public record CloseRequest(@jakarta.validation.constraints.NotBlank @Size(max = FieldLimits.TEXT) String reason) {
+
+		public CloseRequest {
+			reason = Inputs.clean(reason);
+		}
+
 	}
 
 	/** The supplier as copied on the document (snapshot). */

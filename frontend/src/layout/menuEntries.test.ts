@@ -82,7 +82,7 @@ describe('menu sub-entries', () => {
 
   it('every sub-entry lives under the URL of its area and has its own path', () => {
     const paths = MENU_AREAS.flatMap((a) => (a.children ?? []).map((entry) => ({ area: a.path, path: entry.path })))
-    expect(paths.length).toBe(38) // 5 sales + 5 master data + 5 settings + 4 purchases + 5 stock + 8 payments + 6 reports
+    expect(paths.length).toBe(39) // 5 sales + 5 master data + 6 settings (Journal d'audit) + 4 purchases + 5 stock + 8 payments + 6 reports
     for (const { area: areaPath, path } of paths) expect(path.startsWith(areaPath + '/')).toBe(true)
     expect(new Set(paths.map((p) => p.path)).size).toBe(paths.length)
   })

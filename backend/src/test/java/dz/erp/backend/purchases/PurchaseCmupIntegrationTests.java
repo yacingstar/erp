@@ -182,7 +182,7 @@ class PurchaseCmupIntegrationTests extends DocumentTestBase {
 		assertThat(draft.status()).as("%s", draft.body()).isEqualTo(201);
 		assertThat(dec(draft.at("/lines/0/unitPriceHt"))).as("price of the invoice line").isEqualByComparingTo("200");
 		assertThat(validate(s.owner(), draft.id()).code()).as("the supplier's credit note number").isEqualTo("VALIDATION_ERROR");
-		s.owner().put("/api/purchases/documents/" + draft.id(), doc("CREDIT_NOTE", s,
+		s.owner().putCurrent("/api/purchases/documents/" + draft.id(), doc("CREDIT_NOTE", s,
 				List.of(body("sourceLineId", invoiceLineAt200, "quantity", 4)), "sourceDocumentId", invoice.at("/id").asLong(),
 				"returnsGoods", true, "supplierInvoiceNumber", "AV-9", "supplierInvoiceDate", "2026-11-05"));
 		JsonNode note = validate(s.owner(), draft.id()).body();

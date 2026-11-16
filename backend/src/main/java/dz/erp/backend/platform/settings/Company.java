@@ -105,10 +105,19 @@ public class Company extends AuditedEntity {
 	@Column(name = "active", insertable = false, updatable = false)
 	private boolean active;
 
+	/** Optimistic locking of the settings form (V22): +1 at every save of the form. */
+	@Column(name = "version", nullable = false)
+	private long version;
+
 	protected Company() {
 	}
 
+	long getVersion() {
+		return version;
+	}
+
 	void apply(CompanySettingsDto.Request r) {
+		this.version++;
 		this.legalName = r.legalName();
 		this.tradeName = r.tradeName();
 		this.legalForm = r.legalForm();
@@ -133,7 +142,7 @@ public class Company extends AuditedEntity {
 	CompanySettingsDto.Response toResponse() {
 		return new CompanySettingsDto.Response(id, legalName, tradeName, legalForm, address, wilaya, commune, phone,
 				email, rc, nif, nis, ai, rib, bankName, taxRegime, allowNegativeStock, maxDiscountPct, documentLanguage,
-				capitalSocial, logoContentType != null, currency, getUpdatedAt());
+				capitalSocial, logoContentType != null, currency, getUpdatedAt(), version);
 	}
 
 	public Long getId() {

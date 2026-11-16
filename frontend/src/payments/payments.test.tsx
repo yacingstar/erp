@@ -81,7 +81,7 @@ function detail(extra: Partial<PaymentDetail> = {}): PaymentDetail {
     partner: { type: 'CUSTOMER', id: 3, code: 'CL-1', name: 'Supérette El Amel' },
     treasuryAccount: { id: 9, code: 'CAISSE', name: 'Caisse principale', kind: 'CASH' },
     allocations: [], allocated: 0, unallocated: 4000, counts: false, movements: [],
-    createdAt: '2026-11-15T08:00:00Z', updatedAt: '2026-11-15T08:00:00Z', ...extra,
+    createdAt: '2026-11-15T08:00:00Z', updatedAt: '2026-11-15T08:00:00Z', version: 1, ...extra,
   }
 }
 
@@ -207,6 +207,7 @@ describe('invoices: paid status and "Encaisser"', () => {
       totals: { globalDiscountPct: 0, subtotalHt: 300, globalDiscountAmount: 0, totalHt: 300, totalTva: 57, stampDuty: 0, totalTtc: 357 },
       settlement: { creditedTtc: 0, paid: 200, remainingTtc: 157, status: 'PARTIAL' },
       taxes: [], lines: [], createdAt: '2026-11-14T08:00:00Z', updatedAt: '2026-11-14T08:00:00Z',
+      version: 1,
     }
     fakeBackend((_method, url) => {
       if (url === '/api/sales/documents/5') return [200, invoice]
@@ -359,5 +360,69 @@ describe('statement', () => {
     expect(screen.getByText('Chèque · CH-55')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Imprimer (Français)' }))
     expect(openSpy).toHaveBeenCalledWith('/api/payments/statements/customers/3/pdf?lang=fr', '_blank', 'noopener')
+  })
+})
+
+describe('hardening sweep (prompt 24): refunds and versions', () => {
+  const REFUND_ITEMS: OpenItems = {
+    partnerType: 'CUSTOMER',
+    partnerId: 3,
+    items: [
+      { type: 'CREDIT_NOTE', id: 21, number: 'AV-2026-00002', docDate: '2026-11-10', dueDate: '2026-11-10', total: 500, credited: 0, paid: 0, remaining: 500 },
+      { type: 'ADVANCE', id: 30, number: 'RC-2026-00010', docDate: '2026-11-12', dueDate: '2026-11-12', total: 800, credited: 0, paid: 0, remaining: 800 },
+    ],
+    totalRemaining: 1300,
+    advances: 800,
+  }
+
+  it('a customer refund (OUT) pays back a credit note and an advance: refund items, OUT + customerId, credit note / advance targets', async () => {
+    const created = detail({ id: 90, direction: 'OUT', amount: 1100, refund: true })
+    const calls = backend((method, url) => {
+      if (url === '/api/payments/refund-items?partnerType=CUSTOMER&partnerId=3') return [200, REFUND_ITEMS]
+      if (method === 'POST' && url === '/api/payments/payments') return [201, created]
+      if (url === '/api/payments/payments/90') return [200, created]
+      return undefined
+    })
+    await renderRoutes(paymentRoutes, '/app/payments/customer-refunds/new?partnerId=3', { permissions: OWNER })
+    expect(await screen.findByText('Remboursement client', { exact: false })).toBeTruthy()
+    await waitFor(() => expect(amountInput(2)).toBeTruthy())
+    expect(screen.getByText('AV-2026-00002')).toBeTruthy()
+    expect(screen.getByText('Avance RC-2026-00010')).toBeTruthy()
+    fireEvent.change(screen.getAllByLabelText('Montant')[0], { target: { value: '1100' } })
+    await waitFor(() => expect(screen.getByTestId('unallocated').textContent).toBe(formatMoney(1100)))
+    fireEvent.change(amountInput(1), { target: { value: '300' } })
+    fireEvent.change(amountInput(2), { target: { value: '800' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
+    await waitFor(() => expect(posts(calls, '/api/payments/payments')).toHaveLength(1))
+    expect(posts(calls, '/api/payments/payments')[0].body).toMatchObject({
+      direction: 'OUT',
+      customerId: 3,
+      supplierId: null,
+      amount: 1100,
+      treasuryAccountId: 9,
+      allocations: [
+        { creditNoteId: 21, amount: 300 },
+        { refundedPaymentId: 30, amount: 800 },
+      ],
+    })
+    // the customer's invoices are not what a refund pays
+    expect(calls.some((c) => c.url.startsWith('/api/payments/open-items'))).toBe(false)
+  })
+
+  it('a draft payment is saved with its version; 409 STALE_VERSION asks « recharger ? »', async () => {
+    const calls = backend((method, url) => {
+      if (method === 'GET' && url === '/api/payments/payments/77') return [200, detail({ version: 5 })]
+      if (method === 'PUT' && url === '/api/payments/payments/77') return [409, { code: 'STALE_VERSION', message: 'x', details: {} }]
+      return undefined
+    })
+    await renderRoutes(paymentRoutes, '/app/payments/receipts/77', { permissions: OWNER })
+    await waitFor(() => expect(screen.getAllByLabelText<HTMLInputElement>('Montant')[0].value).toBe('4000'))
+    fireEvent.change(screen.getAllByLabelText('Montant')[0], { target: { value: '4100' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getAllByText("Ce document a été modifié par quelqu'un d'autre : recharger ?").length).toBeGreaterThan(0)
+    expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ amount: 4100, version: 5 })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Recharger' }))
+    await waitFor(() => expect(screen.getAllByLabelText<HTMLInputElement>('Montant')[0].value).toBe('4000'))
   })
 })

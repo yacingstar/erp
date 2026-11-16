@@ -46,7 +46,7 @@ public abstract class SalesTestBase extends DocumentTestBase {
 			cells.add(body("priceLevelId", gros(s), "packagingId", packagingPrices[i], "priceHt",
 					new BigDecimal((String) packagingPrices[i + 1])));
 		}
-		Res res = s.owner().put("/api/masterdata/products/" + productId + "/prices", body("prices", cells));
+		Res res = s.owner().putCurrent("/api/masterdata/products/" + productId + "/prices", body("prices", cells));
 		assertThat(res.status()).as("prices: %s", res.body()).isEqualTo(200);
 	}
 
@@ -113,7 +113,7 @@ public abstract class SalesTestBase extends DocumentTestBase {
 				current.at("/taxRegime").asString(), "allowNegativeStock", current.at("/allowNegativeStock").asBoolean(),
 				"maxDiscountPct", current.at("/maxDiscountPct").decimalValue());
 		body.putAll(body(fields));
-		Res res = s.owner().put("/api/settings/company", body);
+		Res res = s.owner().putCurrent("/api/settings/company", body);
 		assertThat(res.status()).as("settings: %s", res.body()).isEqualTo(200);
 	}
 

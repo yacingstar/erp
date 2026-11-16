@@ -69,7 +69,7 @@ class CustomerController {
 	@PutMapping("/{id}")
 	@PreAuthorize(MasterDataAccess.EDIT)
 	PartnerDto.CustomerDetail update(@PathVariable long id, @Valid @RequestBody PartnerDto.CustomerRequest body) {
-		return PartnerDto.CustomerDetail.of(service.update(id, body.fields(), body.terms()));
+		return PartnerDto.CustomerDetail.of(service.update(id, body.fields(), body.terms(), body.version()));
 	}
 
 	@PostMapping("/{id}/archive")

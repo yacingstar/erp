@@ -14,6 +14,7 @@ import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
 import dz.erp.backend.masterdata.SupplierDirectory;
 import dz.erp.backend.masterdata.SupplierDirectory.SupplierInfo;
 import dz.erp.backend.platform.CompanyDirectory;
+import dz.erp.backend.shared.persistence.Versions;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.DepotAccess;
 import dz.erp.backend.shared.time.AlgeriaTime;
@@ -95,9 +96,20 @@ public class PurchaseDraftService {
 		return recompute(doc);
 	}
 
+	/**
+	 * PUT = the whole draft. The row is locked and {@code request.version} must be the current one (optimistic
+	 * locking, 409 STALE_VERSION).
+	 */
 	public PurchaseDto.Detail update(long id, PurchaseDto.Request request) {
-		PurchaseDocument doc = findDraft(id);
+		PurchaseDocument doc = documents.findForUpdateByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound);
+		DepotAccess.requireReadable(doc.getDepotId());
+		Versions.check(doc.getVersion(), request.version());
+		if (!doc.isDraft()) {
+			throw Errors.notDraft(doc.getStatus());
+		}
 		PurchaseAccess.requireEdit(doc.getDocType());
+		doc.touch();
 		if (!doc.getDocType().equals(request.docType())) {
 			throw Errors.validation("docType", "ne peut pas changer");
 		}
@@ -194,6 +206,7 @@ public class PurchaseDraftService {
 			throw Errors.conflict("SOURCE_NOT_VALIDATED", "Le document d'origine doit être validé (et non annulé).",
 					Map.of("field", field, "id", id, "status", source.getStatus()));
 		}
+		PurchaseRules.requireOrderOpen(source);
 		return source;
 	}
 
@@ -339,6 +352,7 @@ public class PurchaseDraftService {
 
 	public PurchaseDto.Detail addLandedCost(long documentId, PurchaseDto.LandedCostRequest request) {
 		PurchaseDocument doc = findDraft(documentId);
+		doc.touch();
 		if (!doc.allowsLandedCosts()) {
 			throw landedCostsNotAllowed();
 		}
@@ -350,12 +364,14 @@ public class PurchaseDraftService {
 
 	public PurchaseDto.Detail updateLandedCost(long documentId, long costId, PurchaseDto.LandedCostRequest request) {
 		PurchaseDocument doc = findDraft(documentId);
+		doc.touch();
 		applyCost(findCost(doc, costId), request);
 		return recompute(doc);
 	}
 
 	public PurchaseDto.Detail deleteLandedCost(long documentId, long costId) {
 		PurchaseDocument doc = findDraft(documentId);
+		doc.touch();
 		landedCosts.delete(findCost(doc, costId));
 		landedCosts.flush();
 		return recompute(doc);

@@ -110,6 +110,9 @@ Confirmed project reference. Change it only by explicit decision.
 | Sessions | Permissions and depots live in the session, so after a change of a user's accesses, owner flag, deactivation or password reset, ALL their sessions are ended (by `principal_name`, after the commit); a role's permission change ends the sessions of every user who has it |
 | Audit | Every change writes an `audit_log` row (`USER_*`, `ACCESS_*`, `ROLE_*`, CLI `TENANT_UPDATE`: who, what, old → new), never a password, hash or session id |
 | Plan limits | `tenant.max_users` / `max_depots` (NULL = unlimited), set by the CLI (`onboard-tenant` / `update-tenant`). Creating / reactivating a user over the limit, creating / unarchiving a depot over it → 409 `PLAN_LIMIT_REACHED` (`resource`, `current`, `max`). Active users = active `app_user` rows of the tenant; active depots = active depots of all its companies |
+| Settings view | `platform.settings.view` (V22): reads company info, depots, stamp duty brackets (screens read-only); `.edit` still needed to change them. Granted to the OWNER / MANAGER system roles (by `system_code`) |
+| Audit journal | `platform.AuditTrail` (public API) writes one `audit_log` row in the caller's transaction, never a secret: `PRICE_CHANGE` (per cell old → new), `PRODUCT_COST_FIELDS` (TVA rate, base unit, lots / expiry), `PACKAGING_QTY_CHANGE`, `CUSTOMER_CREDIT_TERMS` (credit limit, price level), `COMPANY_SETTINGS` (changed fields), `IMPORT_*` (type, file, counts), `SALES_ / PURCHASE_VALIDATE` / `_CANCEL` (number, totals), `PURCHASE_ORDER_CLOSE`, `TRANSFER_VALIDATE / _CANCEL`, `COUNT_VALIDATE`, `PAYMENT_CANCEL / _BOUNCE`, `CASH_SESSION_OPEN / _CLOSE` (difference), plus the user / role / tenant rows of prompt 22. Screen « Paramètres > Journal d'audit » (`platform.audit.view`): filters user, entity, id, action, period; detail old → new. audit_log has no company column: the tenant's companies share one journal |
+| Optimistic locking | `version BIGINT` (V22) on draft documents (sales, purchases, transfers, counts, payments), products (the price grid is part of the product's version), customers, suppliers, company. The detail returns it, a PUT must send it (400 without), the row is locked and a different value → 409 `STALE_VERSION` (`currentVersion`); every save / validation / cancellation adds 1. The screens ask « Ce document a été modifié par quelqu'un d'autre : recharger ? » |
 
 ### Group 2 — Master data (`backend/src/main/resources/db/migration/V2__master_data.sql`)
 
@@ -150,6 +153,11 @@ stamp duty only on INVOICE paid CASH, from stamp_duty_bracket; total TTC = total
 (to be confirmed by the accountant)
 ```
 
+**Stored TVA breakdown** (V21): at validation the calculator's per-rate result (base HT after the global discount, TVA)
+is stored in `sales_document_tax` / `purchase_document_tax`, one row per rate, never changed (Σ base = total HT, Σ TVA
+= total TVA). PDFs, the journals and the TVA summary read these rows, never recompute. Documents validated before V21
+were back-filled by the migration with the same rule (largest remainder, round per rate).
+
 Precisions where the rule above is silent (implemented in `shared.totals.DocumentTotals`, shared by sales and purchases;
 to be confirmed by the accountant):
 
@@ -187,6 +195,7 @@ purchases: no TVA exemption (the supplier's TVA is on its bill); stamp duty = th
 | Tables | `purchase_document`, `purchase_document_line`, `purchase_invoice_receipt`, `purchase_landed_cost` |
 | Mirrors sales | Same structure, naming, composite FKs, RLS, snapshot and numbering rules as Group 3. One document table told apart by `doc_type`: `ORDER` → `RECEIPT` → `INVOICE` → `CREDIT_NOTE`. No price level, no counter sale; `supplier_*` snapshot has no tax regime / TVA exemption |
 | Orders | Optional. A reception line points to its order line (`source_line_id`); receptions can be partial. The quantity remaining to receive is computed (ordered − sum received), never stored. An `ORDER` never moves stock |
+| Closing an order | A PARTLY received order can be « soldée » (V22, `closed_at` / `closed_by` / `close_reason`, reason required, `purchases.cancel`): it stays VALIDATED, its reception status is `CLOSED`, nothing remains to receive and no reception can use it any more (`ORDER_CLOSED`, also a draft made before). Nothing received → cancel it instead (`ORDER_NOT_PARTLY_RECEIVED`) |
 | Two purchase paths | (1) Receipt → invoice: one supplier invoice groups several receipts (`purchase_invoice_receipt`, a receipt can be invoiced only once). (2) Direct invoice. Stock enters exactly once: with the receipt, or with the direct invoice (`moves_stock = true`); an invoice created from receipts has `moves_stock = false` |
 | Supplier invoice | `supplier_invoice_number` (+ date) is required to validate an `INVOICE` or `CREDIT_NOTE` and is unique per company + supplier + doc type, so the same supplier bill can't be entered twice. Our own legal `number` still comes from `document_sequence` |
 | Stamp duty | Copied from the supplier's invoice into `stamp_duty`, never computed |
@@ -228,7 +237,7 @@ returned quantity per invoice line <= invoiced quantity - earlier validated retu
 |---|---|
 | Tables | `stock_lot`, `stock_transfer`, `stock_transfer_line`, `inventory_count`, `inventory_count_line`, `stock_move`, `stock_level`; `lot_id` added to `sales_document_line` and `purchase_document_line`; `allow_negative_stock` added to `company` |
 | Ledger + balance | `stock_move` is the ledger (one signed row per quantity in/out, base unit: + in, − out). `stock_level` is the balance per depot + product + lot, kept in sync by a trigger on `stock_move`; it always equals the sum of the moves. Java only reads `stock_level` |
-| Insert-only | Moves are never updated or deleted (a trigger blocks it); a mistake is corrected by a reversal move (`reversal_of_move_id`, a move is reversed at most once) |
+| Insert-only | Moves are never updated or deleted (a trigger blocks it); a mistake is corrected by a reversal move (`reversal_of_move_id`, a move is reversed at most once). A reversal keeps the original's depot, product, lot, `move_type` and source line, with the opposite quantity (trigger, V10 + V20) |
 | Move source | Every move points to exactly one document line: sales, purchase, transfer or inventory line |
 | Negative stock | Company setting `company.allow_negative_stock`, default `false` (blocked). Enforced by the trigger: an OUT move that leaves a level below 0 fails with `INSUFFICIENT_STOCK`. The row lock taken by the trigger's upsert serializes concurrent moves on the same depot + product + lot |
 | Transfers | One step: at validation each line creates 2 moves (`TRANSFER_OUT` from the source depot, `TRANSFER_IN` to the target depot). No amounts, no currency. Life cycle `DRAFT` → `VALIDATED` → `CANCELLED` (reason required) |
@@ -272,7 +281,7 @@ lot (typed again = found); another expiry for an existing lot is refused.
 | Allocations | `payment_allocation` splits a payment over the invoices it pays: one payment → several invoices (and an invoice can be paid by several payments). A target is a validated `INVOICE` of the same partner, or the partner's opening balance (application rule). The unallocated part of a payment is an advance |
 | Cheques / traites | Reduce the debt immediately, as soon as the payment is `VALIDATED`. Life cycle `instrument_status`: `IN_HAND` → `DEPOSITED` → `CLEARED` / `BOUNCED` (`bounced_at` + `bounce_reason` required). The money reaches the bank account only at `CLEARED`. A bounced payment stops counting (the debt comes back by computation) |
 | Treasury accounts | `treasury_account` = cash box (`CASH`, normally linked to a depot), `BANK` or `CCP`; master data with `active` flag and its own `currency` |
-| Treasury ledger | `treasury_movement`: one signed row per amount in/out of an account (+ in, − out). Insert-only (trigger blocks UPDATE/DELETE); corrected by a reversal row (`reversal_of_movement_id`, at most once). `PAYMENT_IN` / `PAYMENT_OUT` point to their payment; account-to-account transfers are a `TRANSFER_OUT` + a `TRANSFER_IN`, linked by `transfer_counterpart_id` (set on the second leg inserted, pointing to the first; unique) |
+| Treasury ledger | `treasury_movement`: one signed row per amount in/out of an account (+ in, − out). Insert-only (trigger blocks UPDATE/DELETE); corrected by a reversal row (`reversal_of_movement_id`, at most once; same account, kind and payment, opposite amount, never a transfer leg: trigger V10 + V20). `PAYMENT_IN` / `PAYMENT_OUT` point to their payment; account-to-account transfers are a `TRANSFER_OUT` + a `TRANSFER_IN`, linked by `transfer_counterpart_id` (set on the second leg inserted, pointing to the first; unique; opposite amounts, two different accounts: trigger V20) |
 | Cash sessions | `cash_session`: open with the cash found in the box, close with `expected_amount` (frozen by the app) and `counted_amount`; `difference` = counted − expected, computed by the database. At most one `OPEN` session per account. A movement made during a session points to it (`treasury_movement.cash_session_id`), so `expected_amount` = opening amount + the session's movements |
 | Opening balances | `opening_balance`: the starting debt (solde initial) of a customer or supplier, one per partner. Positive = the partner owes / is owed this amount at the start. Payments can be allocated to it |
 | Balances | Never stored: always computed with the formulas below |
@@ -282,9 +291,13 @@ lot (typed again = found); another expiry for an existing lot is refused.
 ```
 invoice remaining = invoice TTC - its validated credit notes - allocations of validated, not bounced payments
 customer balance = opening balance + validated invoices - validated credit notes - validated, not bounced, not cancelled payments
+                   + validated, not bounced, not cancelled refunds OUT to the customer
 supplier balance = opening balance + validated supplier invoices - validated supplier credit notes - validated, not bounced, not cancelled payments OUT
-customer advance = payment amount - sum of its allocations
+                   + validated, not bounced, not cancelled refunds IN from the supplier
+customer advance = payment amount - sum of its allocations - counting refunds of it
 treasury balance = sum of the account's treasury movements
+statement: a REFUND line (+, its date); aging: an invoice's remaining + the refunds on its credit notes, advances net of
+refunds, a refund of an advance whose payment no longer counts is owed again (from the refund date)
 ```
 
 **Payments rules** (decided with the payments step, prompt 20; implemented in `payments.*`):
@@ -307,6 +320,7 @@ treasury balance = sum of the account's treasury movements
 | Statement | Lines: opening balance, invoices, credit notes, payments (also those later cancelled / bounced), BOUNCE (+, on its date), CANCELLATION (+, on its date); without a date range the closing balance = the customer balance formula = the credit exposure |
 | Aging | Remaining of each invoice (and of the opening balance) by days past due at `asOf`: not due, 0-30, 31-60, 61-90, over 90; advances and over-paid amounts are "credits" outside the buckets; balance = due - credits |
 | Opening balances | CRUD (`treasury.edit`), one per partner, never below what counting payments allocated to it, not deleted once allocated; also by the customer / supplier import ("Solde initial", "Date solde initial"; 0 = removed) |
+| Refunds | (prompt 24, V22) A payment OUT to a customer / IN from a supplier (permissions by direction: OUT = `payments.pay`, IN = `payments.receive`; numbers DC- / RC-). Allocated, entirely (`REFUND_NOT_ALLOCATED`), to a validated CREDIT_NOTE of the partner (`creditNoteId`) or to the advance of one of its payments (`refundedPaymentId`, column `payment_allocation.refunded_payment_id`). Refundable: credit note = min(its TTC − refunds on it, over-payment of its invoice − refunds on all its credit notes); advance = amount − allocations − refunds on it. Its allocations are fixed once validated (`REFUND_ALLOCATIONS_FIXED`); a payment with counting refunds can't be cancelled (`PAYMENT_HAS_REFUNDS`). `GET /payments/refund-items` lists what can be paid back |
 
 ## Pending hardening (database security step, before the Java code)
 
@@ -327,27 +341,37 @@ treasury balance = sum of the account's treasury movements
    tenant for the owner). Still to test there: the owner can `SET ROLE erp_admin` (V12 grants it WITH SET TRUE).
 - [ ] Deployment: a prod Spring profile without any default credentials (startup must fail if env vars are missing);
    production owner role with CREATEROLE but not superuser; re-test owner_login_lookup there.
-- [ ] Reversal rows must keep the original's move_type / kind and source; transfer legs must be TRANSFER_OUT/TRANSFER_IN,
-   opposite amounts, different accounts.
+- [x] Reversal rows must keep the original's move_type / kind and source; transfer legs must be TRANSFER_OUT/TRANSFER_IN,
+   opposite amounts, different accounts. Done in V20 (the two `*_check_reversal` trigger functions).
 - [x] User management: when roles/access of a user change, invalidate that user's sessions (by principal_name).
    Done in prompt 22 (`platform.auth.UserSessions`, called after the commit): accesses, owner flag, deactivation,
    password reset, and a role's permission change (every user of that role).
 - [ ] Deployment: Secure cookies (prod profile, forward headers behind Nginx), Nginx rate limit on /api/auth/login.
 - [x] Numbering: create next year's document_sequence rows on demand; public DocumentType enum in platform
    (`platform.DocumentNumbering` + `platform.DocumentType`; prefix of the new year derived from the previous one).
-- [ ] Import performance: measure 20 000 products; if too slow, batch inserts (JdbcClient) or an async import job.
-- [ ] audit_log rows for price changes, imports and other important changes (who, when, old -> new).
-- [ ] A settings view permission (e.g. platform.settings.view) so a Gérant can read company info.
-- [ ] Optimistic locking (version column) on price grid and draft documents: today the last save wins.
-- [ ] Close the remaining quantity of a partly received order.
-- [ ] Cost adjustment when the supplier invoice price differs from the reception.
-- [ ] Minimum stock per depot (today per product).
-- [ ] Refresh a user's depot list and permissions without a new login (user management).
-- [ ] Refunds: pay back a customer advance (OUT to a customer) / receive a supplier refund.
-- [ ] Credit note on an already paid invoice: customer credit handling and refund.
+- [x] Import performance: measure 20 000 products; if too slow, batch inserts (JdbcClient) or an async import job. Done in
+   prompt 24: 151 s row by row → 6 s with JdbcClient multi-row inserts (`ProductImporter`, report 24).
+- [x] audit_log rows for price changes, imports and other important changes (who, when, old -> new). Done in prompt 24
+   (`platform.AuditTrail`, Group 1 « Audit journal ») + the « Journal d'audit » screen.
+- [x] A settings view permission (e.g. platform.settings.view) so a Gérant can read company info. Done in V22.
+- [x] Optimistic locking (version column) on price grid and draft documents: today the last save wins. Done in V22
+   (Group 1 « Optimistic locking »).
+- [x] Close the remaining quantity of a partly received order. Done in V22 (Group 4 « Closing an order »).
+- [x] Refunds: pay back a customer advance (OUT to a customer) / receive a supplier refund. Done in prompt 24 (Group 6
+   « Refunds »).
+- [x] Credit note on an already paid invoice: customer credit handling and refund. Done in prompt 24 (refund allocated to
+   the credit note).
 - [x] Counter sale records its payment and cash movement in the open cash session (phase F). Done in prompt 20:
    `sales.CounterSalePayments` (interface owned by sales, implemented by payments) creates a validated payment IN
    allocated to the invoice + its movement, in the counter-sale transaction (NO_OPEN_CASH_SESSION rolls everything back).
+
+## v1.1 backlog (after pilot feedback)
+
+Not done now on purpose: decided after the first client's feedback (moved from Pending hardening in prompt 24).
+
+- [ ] Cost adjustment when the supplier invoice price differs from the reception.
+- [ ] Minimum stock per depot (today per product).
+- [ ] Refresh a user's depot list and permissions without a new login (user management; today the sessions end).
 
 ## Accountant checklist
 
@@ -401,6 +425,25 @@ Tick a line when the accountant has answered, and change the rule above if neede
   can import. « Les colonnes du journal des ventes, du journal des achats, du journal des encaissements /
   décaissements, de l'état de TVA du mois et de l'état clients annuel suffisent-elles pour remplir le G50 et l'état
   annuel des clients ? Quel format votre logiciel (PC Compta, Sage…) sait-il importer ? »
+
+- [ ] **What the reports count as sales and purchases** (report 23 remark 1): « Le chiffre d'affaires des rapports =
+  factures validées − avoirs validés, à la date du document ; les bons de livraison ne comptent pas (ils deviennent une
+  vente avec leur facture). Les achats = factures fournisseurs − avoirs (les réceptions ne comptent pas). Est-ce
+  correct ? »
+- [ ] **TTC of the report screens without stamp duty** (report 23 remark 1): « Les écrans de rapports montrent un TTC
+  « hors timbre » (HT + TVA) : le droit de timbre appartient à la facture, pas à un produit ; il figure dans les
+  journaux et l'état annuel. Est-ce acceptable ? »
+- [ ] **Deductible TVA by the document's regime snapshot** (report 23 remark 1): « La TVA déductible du mois ne compte
+  que les factures d'achat validées pendant que la société était au régime NORMAL (régime copié sur chaque document) :
+  est-ce la bonne règle ? »
+- [ ] **« Dont échu » definition** (report 23 remark 1): « Une créance est « échue » quand sa date d'échéance est
+  strictement passée (une facture qui échoit aujourd'hui n'est pas encore échue). Est-ce la bonne définition ? »
+- [ ] **Annual customer statement uses the CURRENT customer identity** (report 23 remark 1): « L'état clients annuel
+  reprend le NIF / RC / AI / adresse ACTUELS du client (les journaux reprennent ceux imprimés sur chaque facture). Faut-il
+  plutôt ceux des factures ? »
+- [ ] **Tax regime changed in the middle of a month** (report 23 remark 5): « Si la société passe du régime NORMAL à
+  l'IFU (ou l'inverse) en cours de mois, le récapitulatif de TVA regarde le régime ACTUEL et affiche « la TVA ne
+  s'applique pas » même pour les documents du début du mois. Comment faut-il déclarer ce mois-là ? »
 
 ## Arabic review (native speaker)
 

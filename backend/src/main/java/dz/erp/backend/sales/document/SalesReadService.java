@@ -68,10 +68,14 @@ public class SalesReadService {
 
 	private final SalesSettlements settlements;
 
+	private final SalesTaxes taxes;
+
 	SalesReadService(SalesDocumentRepository documents, SalesDocumentLineRepository lines,
 			SalesInvoiceDeliveryRepository links, SalesQuantities quantities, ProductCatalog catalog,
-			CompanyDirectory companies, StockLots lots, StampDutyRules stampDuty, SalesSettlements settlements) {
+			CompanyDirectory companies, StockLots lots, StampDutyRules stampDuty, SalesSettlements settlements,
+			SalesTaxes taxes) {
 		this.settlements = settlements;
+		this.taxes = taxes;
 		this.documents = documents;
 		this.lines = lines;
 		this.links = links;
@@ -227,11 +231,13 @@ public class SalesReadService {
 					l.getSourceLineId(), invoice ? returned.getOrDefault(l.getId(), BigDecimal.ZERO) : null);
 		}).toList();
 
-		// TVA per rate, from the stored lines: no TVA for an exempt / IFU customer or an IFU company. A draft follows
-		// the company's current regime; a validated document the regime copied at its validation.
-		List<SalesDto.TaxLine> taxes = SalesCalculations.taxes(d, docLines, noTva(d)).stream()
-			.map(t -> new SalesDto.TaxLine(t.ratePct(), t.baseHt(), t.tva()))
-			.toList();
+		// TVA per rate. Once validated: the breakdown STORED at validation (V21), never recomputed. A draft: computed
+		// from its lines (no TVA for an exempt / IFU customer or an IFU company; the company's current regime).
+		List<SalesDto.TaxLine> taxLines = d.isDraft()
+				? SalesCalculations.taxes(d, docLines, noTva(d)).stream()
+					.map(t -> new SalesDto.TaxLine(t.ratePct(), t.baseHt(), t.tva()))
+					.toList()
+				: taxes.of(d.getId()).stream().map(t -> new SalesDto.TaxLine(t.ratePct(), t.baseHt(), t.tva())).toList();
 
 		Boolean noBracket = null;
 		if (d.isCashInvoice()) {
@@ -273,10 +279,10 @@ public class SalesReadService {
 				new SalesDto.Totals(d.getGlobalDiscountPct(), d.getSubtotalHt(), d.getGlobalDiscountAmount(),
 						d.getTotalHt(), d.getTotalTva(), d.getStampDuty(), d.getTotalTtc()),
 				invoice && d.isValidated() ? settlements.of(List.of(d.getId())).get(d.getId()) : null,
-				taxes, noBracket, outLines, d.getSourceDocumentId(), source == null ? null : source.getDocType(),
+				taxLines, noBracket, outLines, d.getSourceDocumentId(), source == null ? null : source.getDocType(),
 				source == null ? null : source.getNumber(), deliveries, invoicedBy, derived, d.getNotes(),
 				d.getValidatedAt(), d.getValidatedBy(), d.getCancelledAt(), d.getCancelledBy(), d.getCancelReason(),
-				d.getCreatedAt(), d.getUpdatedAt());
+				d.getCreatedAt(), d.getUpdatedAt(), d.getVersion());
 	}
 
 	/** Our company's regime for this document: the snapshot once validated, the current one for a draft. */

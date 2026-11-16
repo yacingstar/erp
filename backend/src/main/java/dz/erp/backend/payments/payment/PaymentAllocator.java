@@ -21,12 +21,14 @@ import org.springframework.transaction.annotation.Transactional;
  * <ol>
  *   <li>a target is a VALIDATED invoice of the same partner (sales for a customer, purchases for a supplier) or the
  *       partner's opening balance, else 400 INVALID_REFERENCE;</li>
- *   <li>each amount <= what remains to pay of the target, checked under a lock on the target row (a second payment
- *       or a credit note of the same invoice waits), else 409 ALLOCATION_EXCEEDS_REMAINING;</li>
- *   <li>all the payment's allocations <= its amount, else 409 ALLOCATION_EXCEEDS_PAYMENT (also guaranteed by the V10
- *       trigger);</li>
- *   <li>auto-allocate: the free part of the payment goes to the oldest due targets first; what is left is an
- *       advance (unallocated).</li>
+ *   <li>a REFUND (OUT to a customer, IN from a supplier, prompt 24) targets a validated CREDIT NOTE of the partner or
+ *       the ADVANCE of one of its payments ({@link RefundTargets}), never an invoice;</li>
+ *   <li>each amount <= what remains (to pay / to refund) of the target, checked under a lock on the target row, else
+ *       409 ALLOCATION_EXCEEDS_REMAINING;</li>
+ *   <li>all the payment's allocations <= its FREE part (amount - its allocations - counting refunds of its advance),
+ *       else 409 ALLOCATION_EXCEEDS_PAYMENT (the V10 trigger guarantees allocations <= amount);</li>
+ *   <li>auto-allocate: the free part goes to the oldest due targets first; what is left is an advance (a refund must
+ *       be fully allocated to be validated: REFUND_NOT_ALLOCATED, checked by {@link PaymentActions}).</li>
  * </ol>
  * A DRAFT's allocations are checked when the draft is saved and again at validation ({@link #recheck}); they only
  * count once the payment is validated.
@@ -37,10 +39,13 @@ class PaymentAllocator {
 
 	private final PaymentTargets targets;
 
+	private final RefundTargets refundTargets;
+
 	private final PaymentAllocations allocations;
 
-	PaymentAllocator(PaymentTargets targets, PaymentAllocations allocations) {
+	PaymentAllocator(PaymentTargets targets, RefundTargets refundTargets, PaymentAllocations allocations) {
 		this.targets = targets;
+		this.refundTargets = refundTargets;
 		this.allocations = allocations;
 	}
 
@@ -53,7 +58,7 @@ class PaymentAllocator {
 		if (auto && !requests.isEmpty()) {
 			throw Errors.validation("autoAllocate", "sans liste d'affectations");
 		}
-		BigDecimal free = p.getAmount().subtract(allocatedTotal(p));
+		BigDecimal free = free(p);
 		if (auto) {
 			autoAllocate(p, free);
 			return;
@@ -62,12 +67,20 @@ class PaymentAllocator {
 			return;
 		}
 		Set<Long> invoiceIds = new HashSet<>();
+		Set<Long> creditNoteIds = new HashSet<>();
+		Set<Long> paymentIds = new HashSet<>();
 		Long openingId = null;
 		Set<String> seen = new HashSet<>();
 		for (int i = 0; i < requests.size(); i++) {
 			PaymentDto.AllocationRequest r = requests.get(i);
-			if ((r.invoiceId() == null) == (r.openingBalanceId() == null)) {
-				throw Errors.validation(field + "[" + i + "]", "une facture OU le solde initial");
+			if (r.targetCount() != 1) {
+				throw Errors.validation(field + "[" + i + "]", p.isRefund() ? "un avoir OU un règlement (avance)"
+						: "une facture OU le solde initial");
+			}
+			if (p.isRefund() != (r.creditNoteId() != null || r.refundedPaymentId() != null)) {
+				throw Errors.validation(field + "[" + i + "]", p.isRefund()
+						? "un remboursement s'affecte à un avoir ou à une avance (refundedPaymentId)"
+						: "un avoir ou une avance ne s'affecte qu'à un remboursement");
 			}
 			if (!seen.add(key(r))) {
 				throw Errors.validation(field + "[" + i + "]", "affectation en double");
@@ -75,20 +88,26 @@ class PaymentAllocator {
 			if (r.invoiceId() != null) {
 				invoiceIds.add(r.invoiceId());
 			}
+			else if (r.creditNoteId() != null) {
+				creditNoteIds.add(r.creditNoteId());
+			}
+			else if (r.refundedPaymentId() != null) {
+				paymentIds.add(r.refundedPaymentId());
+			}
 			else if (openingId == null) {
 				openingId = r.openingBalanceId();
 			}
 		}
-		Map<String, PaymentTargets.Target> locked = byKey(targets.lock(p.isIn(), invoiceIds, openingId));
+		Map<String, PaymentTargets.Target> locked = byKey(p.isRefund()
+				? refundTargets.lock(p.isCustomer(), p.partnerId(), creditNoteIds, paymentIds)
+				: targets.lock(p.isCustomer(), invoiceIds, openingId));
 		BigDecimal requested = BigDecimal.ZERO;
 		List<PaymentTargets.Target> resolved = new ArrayList<>();
 		for (int i = 0; i < requests.size(); i++) {
 			PaymentDto.AllocationRequest r = requests.get(i);
 			PaymentTargets.Target t = locked.get(key(r));
 			if (t == null || t.partnerId() != p.partnerId()) {
-				String sub = r.invoiceId() != null ? ".invoiceId" : ".openingBalanceId";
-				throw Errors.invalidReference(field + "[" + i + "]" + sub,
-						r.invoiceId() != null ? r.invoiceId() : r.openingBalanceId());
+				throw Errors.invalidReference(field + "[" + i + "]." + r.targetField(), r.targetId());
 			}
 			requireWithinRemaining(t, r.amount());
 			requested = requested.add(r.amount());
@@ -105,7 +124,8 @@ class PaymentAllocator {
 
 	/**
 	 * At validation of a draft: every allocation still points to a valid target of the partner and still fits in what
-	 * remains to pay (the draft did not count until now: other payments may have paid the invoice meanwhile).
+	 * remains (the draft did not count until now: other payments may have paid the invoice / used the credit
+	 * meanwhile).
 	 */
 	void recheck(Payment p) {
 		List<PaymentAllocations.Row> rows = allocations.ofPayment(p.getId());
@@ -113,20 +133,24 @@ class PaymentAllocator {
 			return;
 		}
 		Set<Long> invoiceIds = new HashSet<>();
+		Set<Long> paymentIds = new HashSet<>();
 		Long openingId = null;
 		for (PaymentAllocations.Row row : rows) {
 			if (row.openingBalanceId() != null) {
 				openingId = row.openingBalanceId();
 			}
+			else if (row.refundedPaymentId() != null) {
+				paymentIds.add(row.refundedPaymentId());
+			}
 			else {
-				invoiceIds.add(p.isIn() ? row.salesDocumentId() : row.purchaseDocumentId());
+				invoiceIds.add(documentId(p, row));            // an invoice, or a credit note for a refund
 			}
 		}
-		Map<String, PaymentTargets.Target> locked = byKey(targets.lock(p.isIn(), invoiceIds, openingId));
+		Map<String, PaymentTargets.Target> locked = byKey(p.isRefund()
+				? refundTargets.lock(p.isCustomer(), p.partnerId(), invoiceIds, paymentIds)
+				: targets.lock(p.isCustomer(), invoiceIds, openingId));
 		for (PaymentAllocations.Row row : rows) {
-			String key = row.openingBalanceId() != null ? PaymentTargets.OPENING_BALANCE + ":" + row.openingBalanceId()
-					: PaymentTargets.INVOICE + ":" + (p.isIn() ? row.salesDocumentId() : row.purchaseDocumentId());
-			PaymentTargets.Target t = locked.get(key);
+			PaymentTargets.Target t = locked.get(key(p, row));
 			if (t == null || t.partnerId() != p.partnerId()) {
 				throw new ApiException(HttpStatus.CONFLICT, "ALLOCATION_TARGET_INVALID",
 						"Une affectation ne correspond plus à une facture validée de ce partenaire.",
@@ -136,22 +160,41 @@ class PaymentAllocator {
 		}
 	}
 
+	/** The free part of a payment: amount - its allocations - counting refunds of its advance. */
+	BigDecimal free(Payment p) {
+		BigDecimal allocated = allocations.ofPayment(p.getId()).stream().map(PaymentAllocations.Row::amount)
+			.reduce(BigDecimal.ZERO, BigDecimal::add);
+		BigDecimal refunded = p.isRefund() ? BigDecimal.ZERO
+				: allocations.refundsOfPayments(List.of(p.getId())).getOrDefault(p.getId(), BigDecimal.ZERO);
+		return p.getAmount().subtract(allocated).subtract(refunded);
+	}
+
 	private void autoAllocate(Payment p, BigDecimal free) {
 		if (free.signum() <= 0) {
 			return;
 		}
-		List<PaymentTargets.Target> open = targets.open(p.isIn(), p.partnerId());
-		Set<Long> invoiceIds = new HashSet<>();
-		Long openingId = null;
-		for (PaymentTargets.Target t : open) {
-			if (t.isOpening()) {
-				openingId = t.id();
-			}
-			else {
-				invoiceIds.add(t.id());
-			}
+		List<PaymentTargets.Target> locked;
+		if (p.isRefund()) {
+			List<PaymentTargets.Target> open = refundTargets.open(p.isCustomer(), p.partnerId());
+			Set<Long> notes = new HashSet<>();
+			Set<Long> paymentIds = new HashSet<>();
+			open.forEach(t -> (RefundTargets.ADVANCE.equals(t.type()) ? paymentIds : notes).add(t.id()));
+			locked = new ArrayList<>(refundTargets.lock(p.isCustomer(), p.partnerId(), notes, paymentIds));
 		}
-		List<PaymentTargets.Target> locked = new ArrayList<>(targets.lock(p.isIn(), invoiceIds, openingId));
+		else {
+			List<PaymentTargets.Target> open = targets.open(p.isCustomer(), p.partnerId());
+			Set<Long> invoiceIds = new HashSet<>();
+			Long openingId = null;
+			for (PaymentTargets.Target t : open) {
+				if (t.isOpening()) {
+					openingId = t.id();
+				}
+				else {
+					invoiceIds.add(t.id());
+				}
+			}
+			locked = new ArrayList<>(targets.lock(p.isCustomer(), invoiceIds, openingId));
+		}
 		locked.sort(PaymentTargets.OLDEST_DUE_FIRST);
 		BigDecimal left = free;
 		for (PaymentTargets.Target t : locked) {
@@ -168,24 +211,24 @@ class PaymentAllocator {
 		}
 	}
 
-	private BigDecimal allocatedTotal(Payment p) {
-		return allocations.ofPayment(p.getId()).stream().map(PaymentAllocations.Row::amount)
-			.reduce(BigDecimal.ZERO, BigDecimal::add);
-	}
-
 	private static void requireWithinRemaining(PaymentTargets.Target t, BigDecimal amount) {
 		BigDecimal remaining = t.remaining();
 		if (amount.compareTo(remaining) > 0) {
 			Map<String, Object> details = new LinkedHashMap<>();
 			details.put("targetType", t.type());
-			details.put(t.isOpening() ? "openingBalanceId" : "invoiceId", t.id());
+			details.put(switch (t.type()) {
+				case PaymentTargets.OPENING_BALANCE -> "openingBalanceId";
+				case RefundTargets.CREDIT_NOTE -> "creditNoteId";
+				case RefundTargets.ADVANCE -> "refundedPaymentId";
+				default -> "invoiceId";
+			}, t.id());
 			if (t.number() != null) {
 				details.put("number", t.number());
 			}
 			details.put("remaining", remaining);
 			details.put("requested", amount);
 			throw new ApiException(HttpStatus.CONFLICT, "ALLOCATION_EXCEEDS_REMAINING",
-					"Le montant affecté dépasse le reste à payer" + (t.number() == null ? "." : " de " + t.number() + "."),
+					"Le montant affecté dépasse le reste" + (t.number() == null ? "." : " de " + t.number() + "."),
 					details);
 		}
 	}
@@ -196,9 +239,32 @@ class PaymentAllocator {
 				Map.of("amount", p.getAmount(), "unallocated", free, "requested", requested));
 	}
 
+	/** The sales / purchase document id of a row: an invoice (normal payment) or a credit note (refund). */
+	private static Long documentId(Payment p, PaymentAllocations.Row row) {
+		return p.isCustomer() ? row.salesDocumentId() : row.purchaseDocumentId();
+	}
+
 	private static String key(PaymentDto.AllocationRequest r) {
-		return r.invoiceId() != null ? PaymentTargets.INVOICE + ":" + r.invoiceId()
-				: PaymentTargets.OPENING_BALANCE + ":" + r.openingBalanceId();
+		if (r.invoiceId() != null) {
+			return PaymentTargets.INVOICE + ":" + r.invoiceId();
+		}
+		if (r.creditNoteId() != null) {
+			return RefundTargets.CREDIT_NOTE + ":" + r.creditNoteId();
+		}
+		if (r.refundedPaymentId() != null) {
+			return RefundTargets.ADVANCE + ":" + r.refundedPaymentId();
+		}
+		return PaymentTargets.OPENING_BALANCE + ":" + r.openingBalanceId();
+	}
+
+	private static String key(Payment p, PaymentAllocations.Row row) {
+		if (row.openingBalanceId() != null) {
+			return PaymentTargets.OPENING_BALANCE + ":" + row.openingBalanceId();
+		}
+		if (row.refundedPaymentId() != null) {
+			return RefundTargets.ADVANCE + ":" + row.refundedPaymentId();
+		}
+		return (p.isRefund() ? RefundTargets.CREDIT_NOTE : PaymentTargets.INVOICE) + ":" + documentId(p, row);
 	}
 
 	private static Map<String, PaymentTargets.Target> byKey(List<PaymentTargets.Target> list) {

@@ -155,6 +155,10 @@ public class SalesDocument extends CompanyScopedEntity {
 	@Column(name = "notes")
 	private String notes;
 
+	/** Optimistic locking (V22, {@code shared.persistence.Versions}): +1 at every save, validation, cancellation. */
+	@Column(name = "version", nullable = false)
+	private long version;
+
 	protected SalesDocument() {
 	}
 
@@ -210,7 +214,13 @@ public class SalesDocument extends CompanyScopedEntity {
 		this.globalDiscountPct = pct;
 	}
 
+	/** A PUT saved the draft (header and / or lines): the version goes up even if only the lines changed. */
+	void touch() {
+		this.version++;
+	}
+
 	void validate(String number, Long userId) {
+		this.version++;
 		this.status = VALIDATED;
 		this.number = number;
 		this.validatedAt = Instant.now();
@@ -218,6 +228,7 @@ public class SalesDocument extends CompanyScopedEntity {
 	}
 
 	void cancel(String reason, Long userId) {
+		this.version++;
 		this.status = CANCELLED;
 		this.cancelReason = reason;
 		this.cancelledAt = Instant.now();
@@ -388,6 +399,10 @@ public class SalesDocument extends CompanyScopedEntity {
 
 	String getNotes() {
 		return notes;
+	}
+
+	long getVersion() {
+		return version;
 	}
 
 }

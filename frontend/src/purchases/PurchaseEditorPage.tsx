@@ -54,6 +54,7 @@ import {
 import { paymentPath } from '../payments/api'
 import { PaidStatusTag } from '../payments/InstrumentStatusTag'
 import { ReceptionStatusTag } from './ReceptionStatusTag'
+import { ReasonModal } from '../payments/ReasonModal'
 import type { PaymentMethod, PurchaseDetail, PurchaseDocType, PurchaseRequest } from './types'
 
 const third = { xs: 24, md: 8 } as const
@@ -80,6 +81,7 @@ function PurchaseEditor({ docType, id }: { docType: PurchaseDocType; id: number 
   const printSettings = useSalesSettings()
   const [invoiceMode, setInvoiceMode] = useState<'receipts' | 'direct' | null>(null)
   const [creating, setCreating] = useState(false)
+  const [closeOpen, setCloseOpen] = useState(false)
 
   const editor = useDocumentEditor<PurchaseDetail, PurchaseHeader, PurchaseRequest>({
     id,
@@ -319,7 +321,10 @@ function PurchaseEditor({ docType, id }: { docType: PurchaseDocType; id: number 
                   pricesChoice
                 />
               )}
-              {docType === 'ORDER' && status === 'VALIDATED' && detail?.receptionStatus !== 'FULLY_RECEIVED' && hasPermission('purchases.create') && (
+              {docType === 'ORDER' && detail?.receptionStatus === 'PARTIALLY_RECEIVED' && canCancel && (
+                <Button onClick={() => setCloseOpen(true)}>{t('purchases.close.button')}</Button>
+              )}
+              {docType === 'ORDER' && status === 'VALIDATED' && detail?.receptionStatus !== 'FULLY_RECEIVED' && detail?.receptionStatus !== 'CLOSED' && hasPermission('purchases.create') && (
                 <Button loading={creating} onClick={() => void createFrom(receptionFromOrder(detail as PurchaseDetail, todayText()))}>
                   {t('purchases.receive')}
                 </Button>
@@ -343,6 +348,24 @@ function PurchaseEditor({ docType, id }: { docType: PurchaseDocType; id: number 
       </Flex>
 
       {detail?.cancelReason && <Alert type="error" showIcon title={t('documents.cancelledBecause', { reason: detail.cancelReason })} />}
+      {detail?.closeReason && <Alert type="info" showIcon title={t('purchases.close.closedBecause', { reason: detail.closeReason })} />}
+      <ReasonModal
+        open={closeOpen}
+        title={t('purchases.close.title')}
+        text={t('purchases.close.text')}
+        okText={t('purchases.close.button')}
+        onClose={() => setCloseOpen(false)}
+        onConfirm={async (reason) => {
+          try {
+            editor.showDetail(await purchasesApi.close((detail as PurchaseDetail).id, reason))
+            void message.success(t('purchases.close.done'))
+            return true
+          } catch (error) {
+            void message.error(errorMessage(t, error))
+            return false
+          }
+        }}
+      />
       {editor.errors.alert !== null && <Alert type="error" showIcon title={editor.errors.alert} />}
 
       {/* ---------- header ---------- */}

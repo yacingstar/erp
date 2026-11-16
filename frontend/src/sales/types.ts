@@ -135,6 +135,8 @@ export interface SalesDetail {
   cancelReason?: string
   createdAt: string
   updatedAt: string
+  /** optimistic locking (V22): sent back by the PUT; another value = 409 STALE_VERSION */
+  version: number
 }
 
 export interface SalesLineRequest {

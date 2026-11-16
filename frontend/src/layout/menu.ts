@@ -136,11 +136,12 @@ export const MENU_AREAS: readonly MenuArea[] = [
     labelKey: 'menu.settings',
     permissionPrefixes: ['platform.'],
     children: [
-      { key: 'company', path: '/app/settings/company', labelKey: 'menuEntries.company', permission: 'platform.settings.edit' },
-      { key: 'depots', path: '/app/settings/depots', labelKey: 'menuEntries.depots', permission: 'platform.settings.edit' },
-      { key: 'stamp-duty', path: '/app/settings/stamp-duty', labelKey: 'menuEntries.stampDuty', permission: 'platform.settings.edit' },
+      { key: 'company', path: '/app/settings/company', labelKey: 'menuEntries.company', permission: 'platform.settings.edit', orPermissions: ['platform.settings.view'] },
+      { key: 'depots', path: '/app/settings/depots', labelKey: 'menuEntries.depots', permission: 'platform.settings.edit', orPermissions: ['platform.settings.view'] },
+      { key: 'stamp-duty', path: '/app/settings/stamp-duty', labelKey: 'menuEntries.stampDuty', permission: 'platform.settings.edit', orPermissions: ['platform.settings.view'] },
       { key: 'users', path: '/app/settings/users', labelKey: 'menuEntries.users', permission: 'platform.users.manage' },
       { key: 'roles', path: '/app/settings/roles', labelKey: 'menuEntries.roles', permission: 'platform.users.manage' },
+      { key: 'audit', path: '/app/settings/audit', labelKey: 'menuEntries.audit', permission: 'platform.audit.view' },
     ],
   },
 ]

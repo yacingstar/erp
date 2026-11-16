@@ -36,7 +36,7 @@ public final class CompanySettingsDto {
 			Boolean allowNegativeStock,
 			@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal maxDiscountPct,
 			@Pattern(regexp = "FR|AR|BILINGUAL") String documentLanguage,
-			@DecimalMin("0") @Digits(integer = 16, fraction = 2) BigDecimal capitalSocial) {
+			@DecimalMin("0") @Digits(integer = 16, fraction = 2) BigDecimal capitalSocial, Long version) {
 
 		public Request {
 			legalName = Inputs.clean(legalName);
@@ -68,7 +68,8 @@ public final class CompanySettingsDto {
 	public record Response(long id, String legalName, String tradeName, String legalForm, String address,
 			String wilaya, String commune, String phone, String email, String rc, String nif, String nis, String ai,
 			String rib, String bankName, String taxRegime, boolean allowNegativeStock, BigDecimal maxDiscountPct,
-			String documentLanguage, BigDecimal capitalSocial, boolean hasLogo, String currency, Instant updatedAt) {
+			String documentLanguage, BigDecimal capitalSocial, boolean hasLogo, String currency, Instant updatedAt,
+			long version) {
 	}
 
 }

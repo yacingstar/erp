@@ -145,6 +145,7 @@ describe('Stock > Inventaires', () => {
       validatedAt: '2026-11-14T10:00:00Z',
       createdAt: '2026-11-14T09:00:00Z',
       updatedAt: '2026-11-14T10:00:00Z',
+      version: 1,
     }
     fakeBackend((_m, url) => (url === '/api/stock/counts/4' ? [200, count] : [200, { trackLots: false, trackExpiry: false, packagings: [] }]))
     await renderRoutes({ '/app/stock/counts/:id': <CountEditorPage /> }, '/app/stock/counts/4', { permissions: STOCK })

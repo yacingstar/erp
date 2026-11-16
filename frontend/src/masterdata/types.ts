@@ -118,6 +118,8 @@ export interface ProductDetail {
   packagings: Packaging[]
   createdAt: string
   updatedAt: string
+  /** optimistic locking (V22): sent back by the PUT; another value = 409 STALE_VERSION */
+  version: number
 }
 
 export interface ProductRequest {
@@ -132,6 +134,8 @@ export interface ProductRequest {
   trackLots?: boolean
   trackExpiry?: boolean
   notes?: string | null
+  /** PUT only: the version of the loaded row (optimistic locking, V22) */
+  version?: number
 }
 
 export interface PriceValue {
@@ -157,6 +161,8 @@ export interface PriceGrid {
   productId: number
   levels: PriceLevelColumn[]
   rows: PriceRow[]
+  /** the PRODUCT's version (the grid is part of the product, V22): sent back by the PUT of the grid */
+  version: number
 }
 export interface PriceCell {
   priceLevelId: number
@@ -198,6 +204,8 @@ interface PartnerFields {
   active: boolean
   createdAt: string
   updatedAt: string
+  /** optimistic locking (V22): sent back by the PUT; another value = 409 STALE_VERSION */
+  version: number
 }
 
 export type TaxRegime = 'NORMAL' | 'IFU'
@@ -234,6 +242,8 @@ export interface CustomerRequest {
   creditLimit?: number | null
   paymentTermsDays?: number | null
   notes?: string | null
+  /** PUT only: the version of the loaded row (optimistic locking, V22) */
+  version?: number
 }
 export type SupplierRequest = Omit<CustomerRequest, 'taxRegime' | 'tvaExempt' | 'priceLevelId' | 'creditLimit'>
 
@@ -269,6 +279,8 @@ export interface CompanySettings {
   /** read-only (DZD in v1) */
   currency: string
   updatedAt: string
+  /** optimistic locking (V22): sent back by the PUT; another value = 409 STALE_VERSION */
+  version: number
 }
 export type CompanySettingsRequest = Omit<CompanySettings, 'id' | 'currency' | 'updatedAt' | 'hasLogo'>
 

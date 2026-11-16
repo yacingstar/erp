@@ -36,7 +36,8 @@ public final class PartnerDto {
 			@Size(max = FieldLimits.CODE) String nis, @Size(max = FieldLimits.CODE) String ai,
 			@Pattern(regexp = "NORMAL|IFU") String taxRegime, Boolean tvaExempt, @Positive Long priceLevelId,
 			@DecimalMin("0") @Digits(integer = 16, fraction = 2) BigDecimal creditLimit,
-			@PositiveOrZero @Max(3650) Integer paymentTermsDays, @Size(max = FieldLimits.NOTES) String notes) {
+			@PositiveOrZero @Max(3650) Integer paymentTermsDays, @Size(max = FieldLimits.NOTES) String notes,
+			Long version) {
 
 		public CustomerRequest {
 			code = Inputs.clean(code);
@@ -75,7 +76,8 @@ public final class PartnerDto {
 			@Size(max = FieldLimits.CODE) String phone2, @Email @Size(max = FieldLimits.TEXT) String email,
 			@Size(max = FieldLimits.CODE) String rc, @Size(max = FieldLimits.CODE) String nif,
 			@Size(max = FieldLimits.CODE) String nis, @Size(max = FieldLimits.CODE) String ai,
-			@PositiveOrZero @Max(3650) Integer paymentTermsDays, @Size(max = FieldLimits.NOTES) String notes) {
+			@PositiveOrZero @Max(3650) Integer paymentTermsDays, @Size(max = FieldLimits.NOTES) String notes,
+			Long version) {
 
 		public SupplierRequest {
 			code = Inputs.clean(code);
@@ -110,7 +112,7 @@ public final class PartnerDto {
 			String wilaya, String commune, String phone, String phone2, String email, String rc, String nif,
 			String nis, String ai, String taxRegime, boolean tvaExempt, long priceLevelId, BigDecimal creditLimit,
 			int paymentTermsDays, String notes, boolean active, boolean counterCustomer, Instant createdAt,
-			Instant updatedAt) {
+			Instant updatedAt, long version) {
 
 		static CustomerDetail of(Customer c) {
 			PartnerFields f = c.fields();
@@ -118,7 +120,7 @@ public final class PartnerDto {
 			return new CustomerDetail(c.getId(), f.code(), f.name(), f.contactName(), f.address(), f.wilaya(),
 					f.commune(), f.phone(), f.phone2(), f.email(), f.rc(), f.nif(), f.nis(), f.ai(), t.taxRegime(),
 					t.tvaExempt(), t.priceLevelId(), t.creditLimit(), f.paymentTermsDays(), f.notes(), c.isActive(),
-					c.isCounterCustomer(), c.getCreatedAt(), c.getUpdatedAt());
+					c.isCounterCustomer(), c.getCreatedAt(), c.getUpdatedAt(), c.getVersion());
 		}
 
 	}
@@ -126,13 +128,13 @@ public final class PartnerDto {
 	public record SupplierDetail(long id, String code, String name, String contactName, String address,
 			String wilaya, String commune, String phone, String phone2, String email, String rc, String nif,
 			String nis, String ai, int paymentTermsDays, String notes, boolean active, Instant createdAt,
-			Instant updatedAt) {
+			Instant updatedAt, long version) {
 
 		static SupplierDetail of(Supplier s) {
 			PartnerFields f = s.fields();
 			return new SupplierDetail(s.getId(), f.code(), f.name(), f.contactName(), f.address(), f.wilaya(),
 					f.commune(), f.phone(), f.phone2(), f.email(), f.rc(), f.nif(), f.nis(), f.ai(),
-					f.paymentTermsDays(), f.notes(), s.isActive(), s.getCreatedAt(), s.getUpdatedAt());
+					f.paymentTermsDays(), f.notes(), s.isActive(), s.getCreatedAt(), s.getUpdatedAt(), s.getVersion());
 		}
 
 	}

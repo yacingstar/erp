@@ -68,9 +68,13 @@ export interface Instrument {
 
 export interface PaymentAllocation {
   id: number
-  targetType: 'INVOICE' | 'OPENING_BALANCE'
+  /** CREDIT_NOTE / ADVANCE: the targets of a refund (prompt 24) */
+  targetType: 'INVOICE' | 'OPENING_BALANCE' | 'CREDIT_NOTE' | 'ADVANCE'
   invoiceId?: number
   openingBalanceId?: number
+  creditNoteId?: number
+  /** ADVANCE: the payment whose advance this refund pays back */
+  refundedPaymentId?: number
   number?: string
   supplierInvoiceNumber?: string
   docDate?: string
@@ -111,11 +115,20 @@ export interface PaymentDetail {
   cancelReason?: string
   createdAt: string
   updatedAt: string
+  /** optimistic locking (V22): sent back by the PUT; another value = 409 STALE_VERSION */
+  version: number
+  /** a refund: money paid back to a customer (OUT) / received back from a supplier (IN) */
+  refund?: boolean
+  /** counting refunds that paid back part of this payment's advance */
+  refunded?: number
 }
 
 export interface AllocationRequest {
   invoiceId?: number | null
   openingBalanceId?: number | null
+  /** refunds only */
+  creditNoteId?: number | null
+  refundedPaymentId?: number | null
   amount: number
 }
 
@@ -135,11 +148,14 @@ export interface PaymentRequest {
   notes?: string | null
   allocations: AllocationRequest[]
   autoAllocate?: boolean
+  /** PUT: the version of the loaded draft (V22) */
+  version?: number
 }
 
 /** Something the partner still has to pay, oldest due first (GET /payments/open-items). */
 export interface OpenItem {
-  type: 'INVOICE' | 'OPENING_BALANCE'
+  /** CREDIT_NOTE / ADVANCE: what a refund can pay back (GET /payments/refund-items) */
+  type: 'INVOICE' | 'OPENING_BALANCE' | 'CREDIT_NOTE' | 'ADVANCE'
   id: number
   number?: string
   supplierInvoiceNumber?: string

@@ -150,7 +150,9 @@ export function usePriceGrid(productId: number) {
 export function useSavePrices(productId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (prices: PriceCell[]) => api.put<void>(`${products.basePath}/${productId}/prices`, { prices }),
+    // the PRODUCT's version read with the grid (V22): 409 STALE_VERSION if the product / grid changed meanwhile
+    mutationFn: ({ prices, version }: { prices: PriceCell[]; version: number }) =>
+      api.put<void>(`${products.basePath}/${productId}/prices`, { prices, version }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: products.key }),
   })
 }

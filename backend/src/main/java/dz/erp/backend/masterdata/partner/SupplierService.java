@@ -1,6 +1,7 @@
 package dz.erp.backend.masterdata.partner;
 
 import dz.erp.backend.shared.persistence.ArchiveFilter;
+import dz.erp.backend.shared.persistence.Versions;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.shared.web.PageResponse;
@@ -46,8 +47,11 @@ public class SupplierService {
 		return suppliers.save(new Supplier(scope, fields));
 	}
 
-	public Supplier update(long id, PartnerFields fields) {
-		Supplier supplier = find(id);
+	/** PUT of the form: locked, {@code version} must be the current one (409 STALE_VERSION). */
+	public Supplier update(long id, PartnerFields fields, Long version) {
+		Supplier supplier = suppliers.findForUpdateByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound);
+		Versions.check(supplier.getVersion(), version);
 		if (suppliers.existsByCompanyIdAndCodeAndIdNot(supplier.getCompanyId(), fields.code(), id)) {
 			throw Errors.duplicateCode(fields.code());
 		}

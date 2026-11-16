@@ -149,6 +149,20 @@ public class PurchaseDocument extends CompanyScopedEntity {
 	@Column(name = "notes")
 	private String notes;
 
+	/** ORDER: remaining quantity closed ("soldée", V22); null = open. */
+	@Column(name = "closed_at")
+	private Instant closedAt;
+
+	@Column(name = "closed_by")
+	private Long closedBy;
+
+	@Column(name = "close_reason")
+	private String closeReason;
+
+	/** Optimistic locking (V22, {@code shared.persistence.Versions}): +1 at every save, validation, cancel, close. */
+	@Column(name = "version", nullable = false)
+	private long version;
+
 	protected PurchaseDocument() {
 	}
 
@@ -197,14 +211,49 @@ public class PurchaseDocument extends CompanyScopedEntity {
 		this.landedCostTotal = landedCostTotal;
 	}
 
+	/** The draft was saved (header, lines or landed costs): the version goes up. */
+	void touch() {
+		this.version++;
+	}
+
 	void validate(String number, Long userId) {
+		this.version++;
 		this.status = VALIDATED;
 		this.number = number;
 		this.validatedAt = Instant.now();
 		this.validatedBy = userId;
 	}
 
+	/** ORDER: the quantity not received yet will never come (V22). */
+	void close(String reason, Long userId) {
+		this.version++;
+		this.closeReason = reason;
+		this.closedAt = Instant.now();
+		this.closedBy = userId;
+	}
+
+	boolean isClosed() {
+		return closedAt != null;
+	}
+
+	Instant getClosedAt() {
+		return closedAt;
+	}
+
+	Long getClosedBy() {
+		return closedBy;
+	}
+
+	String getCloseReason() {
+		return closeReason;
+	}
+
+	long getVersion() {
+		return version;
+	}
+
 	void cancel(String reason, Long userId) {
+		this.version++;
 		this.status = CANCELLED;
 		this.cancelReason = reason;
 		this.cancelledAt = Instant.now();

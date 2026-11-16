@@ -71,10 +71,19 @@ export function summarize(items: readonly OpenItem[], amount: number | null, val
 
 /** The request lines: one per row with an amount > 0. */
 export function toAllocationRequests(items: readonly OpenItem[], values: AllocationValues): AllocationRequest[] {
-  return items.flatMap((item) => {
+  return items.flatMap((item): AllocationRequest[] => {
     const value = values[itemKey(item)]
     if (value === null || value === undefined || Number.isNaN(value) || cents(value) <= 0) return []
-    return [item.type === 'INVOICE' ? { invoiceId: item.id, amount: value } : { openingBalanceId: item.id, amount: value }]
+    switch (item.type) {
+      case 'INVOICE':
+        return [{ invoiceId: item.id, amount: value }]
+      case 'CREDIT_NOTE':
+        return [{ creditNoteId: item.id, amount: value }]
+      case 'ADVANCE':
+        return [{ refundedPaymentId: item.id, amount: value }]
+      default:
+        return [{ openingBalanceId: item.id, amount: value }]
+    }
   })
 }
 
@@ -84,11 +93,24 @@ export function toAllocationRequests(items: readonly OpenItem[], values: Allocat
  * open (paid meanwhile by another payment) are added with remaining 0 so the user sees them and the save explains.
  */
 export function valuesOfAllocations(
-  allocations: readonly { invoiceId?: number; openingBalanceId?: number; amount: number }[],
+  allocations: readonly {
+    invoiceId?: number
+    openingBalanceId?: number
+    creditNoteId?: number
+    refundedPaymentId?: number
+    amount: number
+  }[],
 ): AllocationValues {
   const values: AllocationValues = {}
   for (const a of allocations) {
-    const key = a.invoiceId !== undefined ? `INVOICE-${a.invoiceId}` : `OPENING_BALANCE-${a.openingBalanceId}`
+    const key =
+      a.invoiceId !== undefined
+        ? `INVOICE-${a.invoiceId}`
+        : a.creditNoteId !== undefined
+          ? `CREDIT_NOTE-${a.creditNoteId}`
+          : a.refundedPaymentId !== undefined
+            ? `ADVANCE-${a.refundedPaymentId}`
+            : `OPENING_BALANCE-${a.openingBalanceId}`
     values[key] = fromCents(cents(values[key] ?? 0) + cents(a.amount))
   }
   return values

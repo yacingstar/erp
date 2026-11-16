@@ -197,7 +197,7 @@ class PaymentAllocationIntegrationTests extends PaymentsTestBase {
 		assertThat(still.at("/status").asString()).isEqualTo("DRAFT");
 		assertThat(still.at("/number").isMissingNode()).as("no number burnt").isTrue();
 		// the draft is changed (PUT = whole draft) to 500, validated; then drafts only can be deleted
-		Res fixed = owner.put(PAYMENTS + "/" + draft.id(), paymentIn(c3, "CASH", "500", "treasuryAccountId", cashBox(s),
+		Res fixed = owner.putCurrent(PAYMENTS + "/" + draft.id(), paymentIn(c3, "CASH", "500", "treasuryAccountId", cashBox(s),
 				"allocations", List.of(toInvoice(i6, "500"))));
 		assertThat(fixed.status()).as("%s", fixed.body()).isEqualTo(200);
 		assertThat(owner.post(PAYMENTS + "/" + draft.id() + "/validate").status()).isEqualTo(200);

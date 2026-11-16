@@ -58,6 +58,10 @@ public class Product extends ArchivableEntity {
 	@Column(name = "notes")
 	private String notes;
 
+	/** Optimistic locking (V22): +1 at every save of the product form, of its price grid, or by an import. */
+	@Column(name = "version", nullable = false)
+	private long version;
+
 	protected Product() {
 	}
 
@@ -68,6 +72,7 @@ public class Product extends ArchivableEntity {
 
 	/** Takes every editable field from {@code data} (PUT = the whole product). */
 	public void apply(ProductData data) {
+		this.version++;
 		this.code = data.code();
 		this.barcode = data.barcode();
 		this.nameFr = data.nameFr();
@@ -110,6 +115,15 @@ public class Product extends ArchivableEntity {
 	}
 
 	/** Read-only here (stock module). Only shown to users with masterdata.cost.view. */
+	public long getVersion() {
+		return version;
+	}
+
+	/** The price grid was saved: it is part of the product's version (V22). */
+	void touch() {
+		this.version++;
+	}
+
 	public BigDecimal getCostPrice() {
 		return costPrice;
 	}

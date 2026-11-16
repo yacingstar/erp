@@ -26,11 +26,15 @@ import org.springframework.transaction.annotation.Transactional;
  * Debt aging (balance âgée) of every customer / supplier of the company, computed, never stored (reports.finance):
  * <pre>
  * per invoice       remaining = TTC - validated credit notes - allocations of counting payments
+ *                   + counting refunds allocated to its credit notes (prompt 24: the over-payment paid back)
  * opening balance   remaining = amount - allocations of counting payments   (its balance date = its due date)
  * days past due     = asOf - due date (the invoice date when it has no due date)
  * buckets           not yet due (< 0), 0-30, 31-60, 61-90, over 90 days
- * credits           advances (unallocated part of counting payments) + any negative remaining (paid / credited too
- *                   much, a negative opening balance): they lower the balance but belong to no bucket
+ * credits           advances (unallocated part of counting payments, minus the counting refunds that paid part of
+ *                   them back) + any negative remaining (paid / credited too much, a negative opening balance): they
+ *                   lower the balance but belong to no bucket
+ * refunds of an advance whose payment no longer counts (bounced / cancelled after the refund): owed again, in the
+ *                   bucket of the refund's date
  * balance           totalDue - credits = the partner's balance (same number as the statement and the exposure)
  * </pre>
  * The amounts are today's (payments made after asOf are counted too); asOf only moves the buckets.
@@ -118,8 +122,15 @@ public class Aging {
 		Map<Long, Acc> byPartner = new HashMap<>();
 		List<SalesReceivables.InvoiceInfo> invoices = receivables.customerInvoices(null);
 		Map<Long, BigDecimal> paid = allocations.paidSalesInvoices(invoices.stream().map(SalesReceivables.InvoiceInfo::id).toList());
+		Map<Long, BigDecimal> refundedPerInvoice = new HashMap<>();
+		List<SalesReceivables.CreditNoteInfo> notes = receivables.customerCreditNotes(null);
+		Map<Long, BigDecimal> refunded = allocations.refundedSalesCreditNotes(
+				notes.stream().map(SalesReceivables.CreditNoteInfo::id).toList());
+		notes.forEach(n -> refundedPerInvoice.merge(n.invoiceId(), refunded.getOrDefault(n.id(), BigDecimal.ZERO),
+				BigDecimal::add));
 		for (SalesReceivables.InvoiceInfo i : invoices) {
-			BigDecimal remaining = new InvoiceSettlement(i.totalTtc(), i.creditedTtc(), paid.get(i.id())).remaining();
+			BigDecimal remaining = new InvoiceSettlement(i.totalTtc(), i.creditedTtc(), paid.get(i.id())).remaining()
+				.add(refundedPerInvoice.getOrDefault(i.id(), BigDecimal.ZERO));
 			acc(byPartner, i.customerId()).add(remaining, i.dueDate(), asOf);
 		}
 		openingAndAdvances(true, byPartner, asOf);
@@ -137,8 +148,15 @@ public class Aging {
 		Map<Long, Acc> byPartner = new HashMap<>();
 		List<PurchasePayables.InvoiceInfo> invoices = payables.supplierInvoices(null);
 		Map<Long, BigDecimal> paid = allocations.paidPurchaseInvoices(invoices.stream().map(PurchasePayables.InvoiceInfo::id).toList());
+		Map<Long, BigDecimal> refundedPerInvoice = new HashMap<>();
+		List<PurchasePayables.CreditNoteInfo> notes = payables.supplierCreditNotes(null);
+		Map<Long, BigDecimal> refunded = allocations.refundedPurchaseCreditNotes(
+				notes.stream().map(PurchasePayables.CreditNoteInfo::id).toList());
+		notes.forEach(n -> refundedPerInvoice.merge(n.invoiceId(), refunded.getOrDefault(n.id(), BigDecimal.ZERO),
+				BigDecimal::add));
 		for (PurchasePayables.InvoiceInfo i : invoices) {
-			BigDecimal remaining = new InvoiceSettlement(i.totalTtc(), i.creditedTtc(), paid.get(i.id())).remaining();
+			BigDecimal remaining = new InvoiceSettlement(i.totalTtc(), i.creditedTtc(), paid.get(i.id())).remaining()
+				.add(refundedPerInvoice.getOrDefault(i.id(), BigDecimal.ZERO));
 			acc(byPartner, i.supplierId()).add(remaining, i.dueDate(), asOf);
 		}
 		openingAndAdvances(false, byPartner, asOf);
@@ -171,10 +189,16 @@ public class Aging {
 				return null;
 			})
 			.list();
+		// advances: free part of counting payments, minus the counting refunds that paid part of them back
 		jdbc.sql("""
 				SELECT p.%s AS partner,
 				       SUM(p.amount - COALESCE((SELECT SUM(a.amount) FROM payment_allocation a
-				                                 WHERE a.company_id = p.company_id AND a.payment_id = p.id), 0)) AS free
+				                                 WHERE a.company_id = p.company_id AND a.payment_id = p.id), 0)
+				                    - COALESCE((SELECT SUM(a.amount) FROM payment_allocation a
+				                                  JOIN payment r ON r.company_id = a.company_id AND r.id = a.payment_id
+				                                 WHERE a.company_id = p.company_id AND a.refunded_payment_id = p.id
+				                                   AND r.status = 'VALIDATED'
+				                                   AND r.instrument_status IS DISTINCT FROM 'BOUNCED'), 0)) AS free
 				  FROM payment p
 				 WHERE p.company_id = :company AND p.direction = :direction AND p.%s IS NOT NULL AND %s
 				 GROUP BY p.%s""".formatted(partner, partner, PaymentAllocations.COUNTING, partner))
@@ -186,6 +210,24 @@ public class Aging {
 					Acc a = acc(byPartner, rs.getLong("partner"));
 					a.credits = a.credits.add(free);
 				}
+				return null;
+			})
+			.list();
+		// a counting refund of an advance whose payment no longer counts (bounced / cancelled later): the money paid
+		// back is owed again, from the refund's date
+		jdbc.sql("""
+				SELECT r.%s AS partner, r.payment_date, SUM(a.amount) AS amount
+				  FROM payment_allocation a
+				  JOIN payment r ON r.company_id = a.company_id AND r.id = a.payment_id
+				  JOIN payment p ON p.company_id = a.company_id AND p.id = a.refunded_payment_id
+				 WHERE a.company_id = :company AND r.%s IS NOT NULL
+				   AND r.status = 'VALIDATED' AND r.instrument_status IS DISTINCT FROM 'BOUNCED'
+				   AND NOT (%s)
+				 GROUP BY r.%s, r.payment_date""".formatted(partner, partner, PaymentAllocations.COUNTING, partner))
+			.param("company", company)
+			.query((rs, i) -> {
+				acc(byPartner, rs.getLong("partner")).add(rs.getBigDecimal("amount"),
+						rs.getObject("payment_date", LocalDate.class), asOf);
 				return null;
 			})
 			.list();

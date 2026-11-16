@@ -154,7 +154,7 @@ class SalesFlowIntegrationTests extends SalesTestBase {
 		Res noMethod = validateSale(owner, direct.id());
 		assertThat(noMethod.status()).isEqualTo(400);
 		assertThat(noMethod.at("/details/fields/paymentMethod").isMissingNode()).isFalse();
-		Res withMethod = owner.put(SALES + "/" + direct.id(), salesDoc("INVOICE", s, c1, List.of(sale(a, "4")),
+		Res withMethod = owner.putCurrent(SALES + "/" + direct.id(), salesDoc("INVOICE", s, c1, List.of(sale(a, "4")),
 				"paymentMethod", "CHEQUE"));
 		assertThat(withMethod.status()).isEqualTo(200);
 		JsonNode invoice = validateSale(owner, direct.id()).body();

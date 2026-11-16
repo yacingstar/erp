@@ -1,10 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Empty, Flex, Skeleton, Table, Tag, Typography } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DecimalInput } from '../components/DecimalInput'
 import { formatPrice, formatQuantity } from '../format/number'
 import { errorMessage } from '../i18n/errorMessage'
-import { usePriceGrid, useSavePrices } from './api'
+import { askReload, isStaleVersion } from '../api/staleVersion'
+import { products, usePriceGrid, useSavePrices } from './api'
 import { cellKey, cellsToSave, effectivePrice, priceProblem, valuesFromGrid, type CellValues } from './priceGrid'
 import type { PriceGrid, PriceLevelColumn, PriceRow } from './types'
 
@@ -34,7 +36,8 @@ export function PricesTab(props: PricesTabProps) {
  */
 export function PriceGridEditor({ grid, baseUnitCode, canEdit, onDirtyChange }: PricesTabProps & { grid: PriceGrid }) {
   const { t } = useTranslation()
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
+  const queryClient = useQueryClient()
   const save = useSavePrices(grid.productId)
   const saved = useMemo(() => valuesFromGrid(grid), [grid])
   const [values, setValues] = useState<CellValues>(saved)
@@ -122,12 +125,18 @@ export function PriceGridEditor({ grid, baseUnitCode, canEdit, onDirtyChange }: 
             disabled={!dirty || hasProblem}
             loading={save.isPending}
             onClick={() =>
-              save.mutate(cellsToSave(grid, values), {
+              save.mutate({ prices: cellsToSave(grid, values), version: grid.version }, {
                 onSuccess: () => {
                   setAlertText(null)
                   void message.success(t('prices.saved'))
                 },
-                onError: (error) => setAlertText(errorMessage(t, error)),
+                onError: (error) => {
+                  if (isStaleVersion(error)) {
+                    askReload(modal, t, () => {
+                      void queryClient.invalidateQueries({ queryKey: products.key })
+                    })
+                  } else setAlertText(errorMessage(t, error))
+                },
               })
             }
           >

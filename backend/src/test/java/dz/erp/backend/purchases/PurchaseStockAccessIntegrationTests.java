@@ -95,7 +95,7 @@ class PurchaseStockAccessIntegrationTests extends DocumentTestBase {
 				owner.post("/api/purchases/documents/" + draft2 + "/validate"),
 				owner.post("/api/purchases/documents/" + r2.id() + "/cancel", body("reason", "x")),
 				owner.delete("/api/purchases/documents/" + draft2),
-				owner.put("/api/purchases/documents/" + draft2, body("docType", "ORDER", "supplierId", s.supplierId(),
+				owner.putCurrent("/api/purchases/documents/" + draft2, body("docType", "ORDER", "supplierId", s.supplierId(),
 						"depotId", s.depotId(), "lines", List.of())),
 				owner.get("/api/purchases/documents/" + draft2 + "/landed-costs"),
 				owner.get("/api/stock/counts/" + count2),

@@ -63,7 +63,7 @@ class SalesControlsIntegrationTests extends SalesTestBase {
 		assertThat(createSale(owner, salesDoc("PROFORMA", s, c1, List.of(sale(noPrice, "1", "10")))).status())
 			.isEqualTo(201);
 		// the owner's special-price draft, edited by the Commercial (whole draft again): refused, the level price is back
-		Res edited = commercial.put(SALES + "/" + free.id(), salesDoc("PROFORMA", s, c1, List.of(special)));
+		Res edited = commercial.putCurrent(SALES + "/" + free.id(), salesDoc("PROFORMA", s, c1, List.of(special)));
 		assertThat(edited.code()).isIn("PRICE_CHANGE_NOT_ALLOWED", "DISCOUNT_EXCEEDS_MAX");
 
 		// checked again at validation by the validating user: the level price changed after the draft was saved
@@ -210,7 +210,7 @@ class SalesControlsIntegrationTests extends SalesTestBase {
 		JsonNode comptoirData = owner.get("/api/masterdata/customers/" + comptoir).body();
 		Map<String, Object> update = body("code", "COMPTOIR", "name", comptoirData.at("/name").asString(),
 				"priceLevelId", gros(s), "creditLimit", 10);
-		assertThat(owner.put("/api/masterdata/customers/" + comptoir, update).status()).isEqualTo(200);
+		assertThat(owner.putCurrent("/api/masterdata/customers/" + comptoir, update).status()).isEqualTo(200);
 		Res counter = vendeur.post("/api/sales/counter", body("depotId", s.depotId(), "lines", List.of(sale(a, "1"))));
 		assertThat(counter.status()).as("the Vendeur has no sales.counter").isEqualTo(403);
 		Api cashier = login(createUser(s.tenant(), s.companyId(), SystemRole.CASHIER), PASSWORD);

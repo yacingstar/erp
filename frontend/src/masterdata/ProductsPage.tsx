@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Col, Form, Input, Row, Select, Switch, TreeSelect, Typography } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -44,6 +45,7 @@ const NEW_PRODUCT: Partial<ProductFormValues> = { trackLots: false, trackExpiry:
  */
 export default function ProductsPage() {
   const { t, i18n } = useTranslation()
+  const queryClient = useQueryClient()
   const { me, hasPermission } = useSession()
   const language = isLanguage(i18n.language) ? i18n.language : 'fr'
   const canEdit = hasPermission('masterdata.edit')
@@ -160,8 +162,10 @@ export default function ProductsPage() {
             baseUnitId: values.baseUnitId as number,
             taxRateId: values.taxRateId as number,
           }
-          return detail ? products.update(detail.id, body) : products.create(body)
+          // PUT with the version of the loaded product (V22: 409 STALE_VERSION if someone saved it meanwhile)
+          return detail ? products.update(detail.id, { ...body, version: detail.version }) : products.create(body)
         }}
+        onReload={() => queryClient.invalidateQueries({ queryKey: products.key })}
         onSaved={(saved) => {
           void archive.refresh()
           if (detail) drawer.close()

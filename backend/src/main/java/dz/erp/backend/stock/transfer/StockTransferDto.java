@@ -32,7 +32,7 @@ public final class StockTransferDto {
 	 */
 	public record Request(LocalDate docDate, @NotNull @Positive Long fromDepotId, @NotNull @Positive Long toDepotId,
 			@Size(max = FieldLimits.NOTES) String notes,
-			@NotNull @Size(max = MAX_LINES) List<@Valid @NotNull LineRequest> lines) {
+			@NotNull @Size(max = MAX_LINES) List<@Valid @NotNull LineRequest> lines, Long version) {
 
 		public Request {
 			notes = Inputs.clean(notes);
@@ -64,7 +64,7 @@ public final class StockTransferDto {
 	public record Detail(long id, String number, String status, LocalDate docDate, long fromDepotId,
 			String fromDepotCode, long toDepotId, String toDepotCode, String notes, List<Line> lines,
 			Instant validatedAt, Long validatedBy, Instant cancelledAt, Long cancelledBy, String cancelReason,
-			Instant createdAt, Instant updatedAt) {
+			Instant createdAt, Instant updatedAt, long version) {
 	}
 
 	public record Line(long id, int lineNo, long productId, String productCode, String productName, Long packagingId,

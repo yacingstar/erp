@@ -67,7 +67,7 @@ public class PaymentPrintService {
 				party = new PrintDocument.Party(snap.name(), snap.address(), snap.wilaya(), snap.rc(), snap.nif(),
 						snap.nis(), snap.ai(), null, false);
 			}
-			else if (p.isIn()) {
+			else if (p.isCustomer()) {
 				CustomerDirectory.CustomerInfo c = customers.customer(p.getCustomerId()).orElseThrow();
 				party = new PrintDocument.Party(c.name(), c.address(), c.wilaya(), c.rc(), c.nif(), c.nis(), c.ai(),
 						c.taxRegime(), c.tvaExempt());

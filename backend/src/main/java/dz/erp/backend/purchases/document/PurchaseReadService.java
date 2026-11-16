@@ -40,6 +40,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PurchaseReadService {
 
+	/** Reception status of an order whose remaining quantity was closed (« Soldée », V22). */
+	static final String CLOSED = "CLOSED";
+
 	public static final Map<String, String> SORTABLE = Map.of("docDate", "docDate", "number", "number",
 			"totalTtc", "totalTtc", "createdAt", "createdAt");
 
@@ -67,10 +70,13 @@ public class PurchaseReadService {
 
 	private final SupplierInvoicePayments payments;
 
+	private final PurchaseTaxes taxes;
+
 	PurchaseReadService(PurchaseDocumentRepository documents, PurchaseDocumentLineRepository lines,
 			PurchaseLandedCostRepository landedCosts, PurchaseInvoiceReceiptRepository invoiceReceipts,
 			PurchaseQuantities quantities, ProductCatalog catalog, CompanyDirectory companies, StockLots lots,
-			PurchasePayables payables, SupplierInvoicePayments payments) {
+			PurchasePayables payables, SupplierInvoicePayments payments, PurchaseTaxes taxes) {
+		this.taxes = taxes;
 		this.payables = payables;
 		this.payments = payments;
 		this.documents = documents;
@@ -149,7 +155,8 @@ public class PurchaseReadService {
 			PurchaseDto.Settlement s = paid.get(d.getId());
 			return new PurchaseDto.ListItem(d.getId(), d.getDocType(), d.getStatus(), d.getNumber(), d.getDocDate(),
 					d.getSupplierId(), d.getSupplierName(), d.getSupplierInvoiceNumber(), d.getDepotId(),
-					d.isMovesStock(), d.getTotalHt(), d.getTotalTtc(), receptionStatus.get(d.getId()), d.getCreatedAt(),
+					d.isMovesStock(), d.getTotalHt(), d.getTotalTtc(), d.isClosed() ? CLOSED : receptionStatus.get(d.getId()),
+					d.getCreatedAt(),
 					s == null ? null : s.status(), s == null ? null : s.remainingTtc());
 		};
 	}
@@ -197,7 +204,9 @@ public class PurchaseReadService {
 			ProductInfo p = products.get(l.getProductId());
 			LotInfo lot = l.getLotId() == null ? null : lotInfos.get(l.getLotId());
 			BigDecimal got = order ? received.getOrDefault(l.getId(), BigDecimal.ZERO) : null;
-			BigDecimal remaining = order ? l.getQtyBase().subtract(got).max(BigDecimal.ZERO) : null;
+			// a closed order (« soldée ») has nothing left to receive
+			BigDecimal remaining = !order ? null
+					: d.isClosed() ? BigDecimal.ZERO : l.getQtyBase().subtract(got).max(BigDecimal.ZERO);
 			BigDecimal back = invoice ? returned.getOrDefault(l.getId(), BigDecimal.ZERO) : null;
 			return new PurchaseDto.Line(l.getId(), l.getLineNo(), l.getProductId(), p.code(), l.getDescription(),
 					l.getDescriptionAr(), l.getPackagingId(), l.getPackagingId() == null ? null : packagingNames.get(l.getPackagingId()),
@@ -207,11 +216,15 @@ public class PurchaseReadService {
 					showCost ? l.getUnitCost() : null, l.getSourceLineId(), got, remaining, back);
 		}).toList();
 
-		// TVA per rate: computed again from the stored lines (the same calculator gave the stored totals)
-		List<PurchaseDto.TaxLine> taxes = DocumentTotals.compute(DocumentTotals.Input.of(docLines.stream()
-			.map(l -> new DocumentTotals.Line(l.getQuantity(), l.getUnitPriceHt(), l.getDiscountPct(), l.getTaxRatePct()))
-			.toList(), d.getGlobalDiscountPct()))
-			.taxes().stream().map(t -> new PurchaseDto.TaxLine(t.ratePct(), t.baseHt(), t.tva())).toList();
+		// TVA per rate: once validated, the breakdown STORED at validation (V21); a draft: computed from its lines
+		List<PurchaseDto.TaxLine> taxLines = d.isDraft()
+				? DocumentTotals.compute(DocumentTotals.Input.of(docLines.stream()
+					.map(l -> new DocumentTotals.Line(l.getQuantity(), l.getUnitPriceHt(), l.getDiscountPct(),
+							l.getTaxRatePct()))
+					.toList(), d.getGlobalDiscountPct()))
+					.taxes().stream().map(t -> new PurchaseDto.TaxLine(t.ratePct(), t.baseHt(), t.tva())).toList()
+				: taxes.of(d.getId()).stream().map(t -> new PurchaseDto.TaxLine(t.ratePct(), t.baseHt(), t.tva()))
+					.toList();
 
 		// links: source document, receptions of an invoice, invoice of a reception
 		String sourceNumber = d.getSourceDocumentId() == null ? null
@@ -233,8 +246,8 @@ public class PurchaseReadService {
 				.map(PurchaseReadService::ref)
 				.orElse(null);
 		}
-		String receptionStatus = order && d.isValidated()
-				? quantities.receptionStatus(List.of(d.getId())).get(d.getId()) : null;
+		String receptionStatus = !order || !d.isValidated() ? null
+				: d.isClosed() ? CLOSED : quantities.receptionStatus(List.of(d.getId())).get(d.getId());
 
 		return new PurchaseDto.Detail(d.getId(), d.getDocType(), d.getStatus(), d.getNumber(), d.getDocDate(),
 				d.getDueDate(), d.getCurrency(), d.getDepotId(),
@@ -247,12 +260,13 @@ public class PurchaseReadService {
 				new PurchaseDto.Totals(d.getGlobalDiscountPct(), d.getSubtotalHt(), d.getGlobalDiscountAmount(),
 						d.getTotalHt(), d.getTotalTva(), d.getStampDuty(), d.getTotalTtc(), d.getLandedCostTotal()),
 				invoice && d.isValidated() ? settlements(List.of(d.getId())).get(d.getId()) : null,
-				taxes, outLines,
+				taxLines, outLines,
 				costs.stream().map(c -> new PurchaseDto.LandedCost(c.getId(), c.getDescription(), c.getAmountHt(),
 						c.getSupplierId(), c.getAllocationMethod())).toList(),
 				d.getSourceDocumentId(), sourceNumber, receipts, invoicedBy, receptionStatus, d.getNotes(),
 				d.getValidatedAt(), d.getValidatedBy(), d.getCancelledAt(), d.getCancelledBy(), d.getCancelReason(),
-				d.getCreatedAt(), d.getUpdatedAt());
+				d.getCreatedAt(), d.getUpdatedAt(), d.getClosedAt(), d.getClosedBy(), d.getCloseReason(),
+				d.getVersion());
 	}
 
 	private static PurchaseDto.DocumentRef ref(PurchaseDocument d) {

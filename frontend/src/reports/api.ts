@@ -75,5 +75,8 @@ export const reportsApi = {
   page: <R extends ReportRow>(endpoint: string, query: string, signal?: AbortSignal) =>
     api.get<ReportPage<R>>(`${endpoint}?${query}`, { signal }),
   cashJournal: (query: string, signal?: AbortSignal) => api.get<CashJournal>(`/reports/cash-journal?${query}`, { signal }),
+  /** the cash boxes of the select: readable with reports.finance alone (no treasury.view needed) */
+  cashJournalAccounts: (signal?: AbortSignal) =>
+    api.get<{ id: number; code: string; name: string; active: boolean }[]>('/reports/cash-journal/accounts', { signal }),
   vat: (month: string, signal?: AbortSignal) => api.get<VatSummary>(`/reports/accounting/vat?month=${month}`, { signal }),
 }

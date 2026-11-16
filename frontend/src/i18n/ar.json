@@ -215,7 +215,14 @@
     "ACCESS_EXISTS": "لهذا المستخدم صلاحية على هذا المستودع (أو على كل المستودعات) في هذه الشركة.",
     "SYSTEM_ROLE_READ_ONLY": "الدور الجاهز لا يُعدّل: انسخه.",
     "ROLE_IN_USE": "هذا الدور ما زال ممنوحا لـ {{users}} مستخدم(ين): اسحبه أولا.",
-    "ROLE_USED_ELSEWHERE": "هذا الدور مستعمل في شركة لا تسيّرها."
+    "ROLE_USED_ELSEWHERE": "هذا الدور مستعمل في شركة لا تسيّرها.",
+    "STALE_VERSION": "عدّل مستخدم آخر هذه الوثيقة: أعد تحميلها.",
+    "ORDER_CLOSED": "هذه الطلبية مسواة: لا يمكن أي استلام بعد الآن.",
+    "ORDER_NOT_PARTLY_RECEIVED": "لا يمكن تسوية إلا طلبية مستلمة جزئيًا (لم يُستلم شيء: ألغها).",
+    "NOT_AN_ORDER": "لا يمكن تسوية إلا طلبية.",
+    "REFUND_NOT_ALLOCATED": "يجب تخصيص الاسترداد كاملًا لإشعارات دائنة أو تسبيقات.",
+    "PAYMENT_HAS_REFUNDS": "تم استرداد جزء من هذا التسديد: ألغِ الاسترداد أولًا.",
+    "REFUND_ALLOCATIONS_FIXED": "لا تتغير تخصيصات استرداد مؤكد: ألغه عند الحاجة."
   },
   "list": {
     "search": "بحث…",
@@ -322,7 +329,8 @@
     "purchasesReport": "المشتريات",
     "stockMovesReport": "حركات المخزون",
     "cashJournal": "يومية الصندوق",
-    "accountingExport": "التصدير المحاسبي"
+    "accountingExport": "التصدير المحاسبي",
+    "audit": "سجل التدقيق"
   },
   "reference": {
     "title": "المراجع",
@@ -461,7 +469,8 @@
     "logoDeleteTitle": "حذف الشعار؟",
     "logoSaved": "تم حفظ الشعار",
     "logoTooLarge": "الشعار كبير جداً: 500 كيلوبايت كحد أقصى.",
-    "logoFormat": "صيغة غير مدعومة: PNG أو JPEG فقط."
+    "logoFormat": "صيغة غير مدعومة: PNG أو JPEG فقط.",
+    "readOnly": "للاطلاع فقط: لا يغيّر هذه المعلومات إلا مستخدم لديه صلاحية « تعديل الشركة »."
   },
   "depots": {
     "title": "المخازن",
@@ -684,7 +693,8 @@
     "receptionStatus": {
       "NOT_RECEIVED": "غير مستلمة",
       "PARTIALLY_RECEIVED": "جزئية",
-      "FULLY_RECEIVED": "مستلمة"
+      "FULLY_RECEIVED": "مستلمة",
+      "CLOSED": "مسواة"
     },
     "fields": {
       "supplierInvoiceNumber": "رقم فاتورة المورد",
@@ -740,6 +750,13 @@
       "saveFirst": "احفظ المسودة أولاً لإضافة المصاريف.",
       "saveChangesFirst": "احفظ تعديلاتك أولاً.",
       "total": "منها مصاريف الشراء: {{amount}}"
+    },
+    "close": {
+      "button": "تسوية الطلبية",
+      "title": "تسوية باقي الطلبية",
+      "text": "لن يُنتظر الباقي غير المستلم: لن يستعمل أي استلام هذه الطلبية بعد الآن. ما استُلم يبقى مستلمًا.",
+      "done": "تمت تسوية الطلبية.",
+      "closedBecause": "طلبية مسواة: {{reason}}"
     }
   },
   "stock": {
@@ -1200,7 +1217,8 @@
         "CREDIT_NOTE": "إشعار دائن",
         "PAYMENT": "تسديد",
         "BOUNCE": "عدم الدفع",
-        "CANCELLATION": "إلغاء التسديد"
+        "CANCELLATION": "إلغاء التسديد",
+        "REFUND": "استرداد"
       },
       "reference": "المرجع",
       "debit": "مدين",
@@ -1231,6 +1249,18 @@
       "remaining": "الباقي",
       "delete": "حذف الرصيد الافتتاحي",
       "deleted": "تم حذف الرصيد الافتتاحي."
+    },
+    "refunds": {
+      "title": {
+        "CUSTOMER": "استرداد لزبون",
+        "SUPPLIER": "استرداد من مورد"
+      },
+      "new": {
+        "CUSTOMER": "إرجاع مبلغ لزبون",
+        "SUPPLIER": "استرداد من مورد"
+      },
+      "advanceOf": "تسبيق {{number}}",
+      "creditNoteTag": "إشعار دائن"
     }
   },
   "choosePassword": {
@@ -1465,6 +1495,85 @@
       "netToPay": "الرسم الصافي الواجب دفعه: {{amount}}",
       "vatCredit": "فائض الرسم: {{amount}}",
       "stampCollected": "حق الطابع المحصل (للعلم): {{amount}}"
+    }
+  },
+  "stale": {
+    "title": "عدّل مستخدم آخر هذه الوثيقة: إعادة التحميل؟",
+    "text": "ستُستبدل تغييراتك غير المحفوظة بالنسخة التي حفظها المستخدم الآخر.",
+    "reload": "إعادة التحميل"
+  },
+  "audit": {
+    "title": "سجل التدقيق",
+    "at": "التاريخ",
+    "user": "المستخدم",
+    "action": "العملية",
+    "entity": "العنصر",
+    "entityId": "الرقم الداخلي",
+    "changes": "التغييرات",
+    "fieldsCount_one": "حقل واحد",
+    "fieldsCount_other": "{{count}} حقول",
+    "allUsers": "كل المستخدمين",
+    "allEntities": "كل العناصر",
+    "allActions": "كل العمليات",
+    "period": "الفترة",
+    "defaultPeriod": "دون فترة: الشهر الجاري.",
+    "empty": "لا توجد أسطر لهذه المرشحات.",
+    "by": "بواسطة {{user}}",
+    "platform": "المنصة (المسؤول)",
+    "field": "الحقل",
+    "before": "قبل",
+    "after": "بعد",
+    "actions": {
+      "PRICE_CHANGE": "تعديل الأسعار",
+      "PRODUCT_COST_FIELDS": "منتج: عناصر التكلفة (الرسم، الوحدة، الحصص)",
+      "PACKAGING_QTY_CHANGE": "الكمية في كل تعبئة",
+      "CUSTOMER_CREDIT_TERMS": "زبون: سقف الائتمان / مستوى السعر",
+      "COMPANY_SETTINGS": "إعدادات الشركة",
+      "IMPORT_PRODUCTS": "استيراد المنتجات",
+      "IMPORT_CUSTOMERS": "استيراد الزبائن",
+      "IMPORT_SUPPLIERS": "استيراد الموردين",
+      "SALES_VALIDATE": "تأكيد وثيقة بيع",
+      "SALES_CANCEL": "إلغاء وثيقة بيع",
+      "PURCHASE_VALIDATE": "تأكيد وثيقة شراء",
+      "PURCHASE_CANCEL": "إلغاء وثيقة شراء",
+      "PURCHASE_ORDER_CLOSE": "طلبية مسواة",
+      "TRANSFER_VALIDATE": "تأكيد تحويل",
+      "TRANSFER_CANCEL": "إلغاء تحويل",
+      "COUNT_VALIDATE": "تأكيد جرد",
+      "PAYMENT_CANCEL": "إلغاء تسديد",
+      "PAYMENT_BOUNCE": "شيك / سفتجة غير مدفوع",
+      "CASH_SESSION_OPEN": "فتح الصندوق",
+      "CASH_SESSION_CLOSE": "إغلاق الصندوق",
+      "TENANT_UPDATE": "تعديل الاشتراك (المنصة)",
+      "USER_CREATE": "إنشاء مستخدم",
+      "USER_UPDATE": "تعديل مستخدم",
+      "USER_DEACTIVATE": "تعطيل مستخدم",
+      "USER_REACTIVATE": "إعادة تفعيل مستخدم",
+      "USER_PASSWORD_RESET": "إعادة تعيين كلمة المرور",
+      "USER_UNLOCK": "إلغاء حظر مستخدم",
+      "ACCESS_ADD": "إضافة صلاحية وصول",
+      "ACCESS_UPDATE": "تعديل صلاحية وصول",
+      "ACCESS_REMOVE": "سحب صلاحية وصول",
+      "ROLE_CREATE": "إنشاء دور",
+      "ROLE_UPDATE": "تعديل دور",
+      "ROLE_ARCHIVE": "أرشفة دور",
+      "ROLE_UNARCHIVE": "إلغاء أرشفة دور"
+    },
+    "entities": {
+      "product": "منتج",
+      "customer": "زبون",
+      "company": "شركة",
+      "import": "استيراد",
+      "sales_document": "وثيقة بيع",
+      "purchase_document": "وثيقة شراء",
+      "stock_transfer": "تحويل",
+      "inventory_count": "جرد",
+      "payment": "تسديد",
+      "cash_session": "حصة صندوق",
+      "tenant": "اشتراك",
+      "app_user": "مستخدم",
+      "user_access": "صلاحية وصول",
+      "role": "دور"
     }
   }
 }

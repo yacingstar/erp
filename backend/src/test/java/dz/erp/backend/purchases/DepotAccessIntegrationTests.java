@@ -47,7 +47,7 @@ class DepotAccessIntegrationTests extends DocumentTestBase {
 		long order2Id = order2.at("/id").asLong();
 		for (Res res : List.of(manager.get("/api/purchases/documents/" + order2Id),
 				manager.get("/api/purchases/documents/" + draft2),
-				manager.put("/api/purchases/documents/" + draft2, doc("ORDER", s, List.of(line(p, "1", "1")))),
+				manager.putCurrent("/api/purchases/documents/" + draft2, doc("ORDER", s, List.of(line(p, "1", "1")))),
 				manager.delete("/api/purchases/documents/" + draft2),
 				manager.post("/api/purchases/documents/" + draft2 + "/validate"),
 				manager.post("/api/purchases/documents/" + order2Id + "/cancel", body("reason", "x")),
@@ -78,7 +78,7 @@ class DepotAccessIntegrationTests extends DocumentTestBase {
 		assertThat(newDoc.code()).isEqualTo("DEPOT_NOT_ACCESSIBLE");
 		assertThat(newDoc.at("/details/field").asString()).isEqualTo("depotId");
 		assertThat(newDoc.at("/details/depotId").asLong()).isEqualTo(depot2);
-		Res moved = manager.put("/api/purchases/documents/" + draft1, body("docType", "ORDER", "supplierId",
+		Res moved = manager.putCurrent("/api/purchases/documents/" + draft1, body("docType", "ORDER", "supplierId",
 				s.supplierId(), "depotId", depot2, "lines", List.of(line(p, "1", "1"))));
 		assertThat(moved.code()).as("moving his draft to D2").isEqualTo("DEPOT_NOT_ACCESSIBLE");
 		Res newTransfer = manager.post("/api/stock/transfers", body("fromDepotId", s.depotId(), "toDepotId", depot2,

@@ -31,7 +31,9 @@ export function AllocationTable(props: AllocationTableProps) {
   const label = (item: OpenItem) =>
     item.type === 'OPENING_BALANCE'
       ? t('payments.allocations.openingBalance')
-      : `${item.number ?? ''}${item.supplierInvoiceNumber ? ` (${item.supplierInvoiceNumber})` : ''}`
+      : item.type === 'ADVANCE'
+        ? t('payments.refunds.advanceOf', { number: item.number ?? '' })
+        : `${item.number ?? ''}${item.supplierInvoiceNumber ? ` (${item.supplierInvoiceNumber})` : ''}`
 
   return (
     <Flex vertical gap={8} data-testid="allocation-table">
@@ -67,6 +69,7 @@ export function AllocationTable(props: AllocationTableProps) {
             render: (_v, item) => (
               <>
                 {label(item)} {item.type === 'OPENING_BALANCE' && <Tag>{t('payments.allocations.openingTag')}</Tag>}
+                {item.type === 'CREDIT_NOTE' && <Tag color="blue">{t('payments.refunds.creditNoteTag')}</Tag>}
               </>
             ),
           },

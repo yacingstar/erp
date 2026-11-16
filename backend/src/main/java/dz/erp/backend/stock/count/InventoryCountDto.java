@@ -33,7 +33,7 @@ public final class InventoryCountDto {
 	 */
 	public record Request(@NotNull @Pattern(regexp = "INITIAL|COUNT") String kind, LocalDate docDate,
 			@NotNull @Positive Long depotId, @Size(max = FieldLimits.NOTES) String notes,
-			@NotNull @Size(max = MAX_LINES) List<@Valid @NotNull LineRequest> lines) {
+			@NotNull @Size(max = MAX_LINES) List<@Valid @NotNull LineRequest> lines, Long version) {
 
 		public Request {
 			notes = Inputs.clean(notes);
@@ -65,7 +65,7 @@ public final class InventoryCountDto {
 
 	public record Detail(long id, String kind, String number, String status, LocalDate docDate, long depotId,
 			String depotCode, String notes, List<Line> lines, Instant validatedAt, Long validatedBy, Instant createdAt,
-			Instant updatedAt) {
+			Instant updatedAt, long version) {
 	}
 
 	/**

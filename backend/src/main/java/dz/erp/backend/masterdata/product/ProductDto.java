@@ -34,7 +34,7 @@ public final class ProductDto {
 			@Size(max = FieldLimits.BARCODE) String barcode, @NotBlank @Size(max = FieldLimits.NAME) String nameFr,
 			@Size(max = FieldLimits.NAME) String nameAr, @Positive Long familyId, @NotNull @Positive Long baseUnitId,
 			@NotNull @Positive Long taxRateId, @PositiveOrZero @Digits(integer = 15, fraction = 3) BigDecimal minStock,
-			Boolean trackLots, Boolean trackExpiry, @Size(max = FieldLimits.NOTES) String notes) {
+			Boolean trackLots, Boolean trackExpiry, @Size(max = FieldLimits.NOTES) String notes, Long version) {
 
 		public Request {
 			code = Inputs.clean(code);
@@ -72,7 +72,8 @@ public final class ProductDto {
 	public record Detail(long id, String code, String barcode, String nameFr, String nameAr, Long familyId,
 			String familyName, long baseUnitId, String baseUnitCode, long taxRateId, String taxRateCode,
 			BigDecimal taxRate, BigDecimal minStock, boolean trackLots, boolean trackExpiry, String notes,
-			boolean active, BigDecimal costPrice, List<Packaging> packagings, Instant createdAt, Instant updatedAt) {
+			boolean active, BigDecimal costPrice, List<Packaging> packagings, Instant createdAt, Instant updatedAt,
+			long version) {
 	}
 
 	public record Packaging(long id, String name, BigDecimal qtyPerPackage, String barcode, boolean active) {
@@ -85,8 +86,11 @@ public final class ProductDto {
 
 	// ---------- price grid ----------
 
-	/** PUT body: the cells of the grid. {@code priceHt} null = no price for that cell (removed). */
-	public record PricesRequest(@NotNull @Size(max = 1000) List<@Valid @NotNull PriceCell> prices) {
+	/**
+	 * PUT body: the cells of the grid. {@code priceHt} null = no price for that cell (removed). {@code version} = the
+	 * product's version read with the grid (optimistic locking, 409 STALE_VERSION).
+	 */
+	public record PricesRequest(@NotNull @Size(max = 1000) List<@Valid @NotNull PriceCell> prices, Long version) {
 	}
 
 	/** @param packagingId null = price per base unit */
@@ -99,7 +103,7 @@ public final class ProductDto {
 	 *
 	 * @param rows the base unit first (packagingId null, qtyPerPackage 1), then the packagings
 	 */
-	public record PriceGrid(long productId, List<PriceLevelColumn> levels, List<PriceRow> rows) {
+	public record PriceGrid(long productId, List<PriceLevelColumn> levels, List<PriceRow> rows, long version) {
 	}
 
 	public record PriceLevelColumn(long id, String name, boolean isDefault) {

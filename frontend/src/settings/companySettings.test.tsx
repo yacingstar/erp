@@ -33,6 +33,7 @@ const company: CompanySettings = {
   hasLogo: false,
   currency: 'DZD',
   updatedAt: '2026-11-01T10:00:00Z',
+  version: 1,
 }
 
 /** Report 15 remark 10: PUT = the whole object, so a settings save that leaves the field out would reset it. */

@@ -86,6 +86,7 @@ function soldInvoice(totalTtc: number): SalesDetail {
     lines: [],
     createdAt: '2026-11-15T08:00:00Z',
     updatedAt: '2026-11-15T08:00:00Z',
+    version: 1,
   }
 }
 

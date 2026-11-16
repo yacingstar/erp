@@ -3,7 +3,8 @@ import { Alert, App, AutoComplete, Button, Col, Flex, Form, Input, Row, Select, 
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../api/client'
-import { ME_KEY } from '../auth/session'
+import { askReload, isStaleVersion } from '../api/staleVersion'
+import { ME_KEY, useSession } from '../auth/session'
 import { DecimalInput } from '../components/DecimalInput'
 import { applyServerError } from '../crud/formErrors'
 import { decimalRule, email, LIMITS, maxLength, required, requiredValue } from '../crud/rules'
@@ -18,7 +19,8 @@ const half = { xs: 24, md: 12 } as const
 /**
  * Société: the legal identity of the current company (printed on every document): names, address, RC / NIF / NIS /
  * AI, bank (RIB), tax regime, capital social; the sales and print settings (stock négatif, remise maximale, langue
- * des documents) and the logo. The currency is shown but cannot be changed (DZD in v1). Needs platform.settings.edit.
+ * des documents) and the logo. The currency is shown but cannot be changed (DZD in v1). Changing it needs
+ * platform.settings.edit; with platform.settings.view only (a Gérant) the page is read-only (V22).
  */
 export default function CompanyPage() {
   const { t } = useTranslation()
@@ -34,7 +36,7 @@ export default function CompanyPage() {
       ) : company.error ? (
         <Alert type="error" showIcon title={errorMessage(t, company.error)} />
       ) : (
-        <CompanyForm company={company.data} />
+        <CompanyForm key={company.data.version} company={company.data} />
       )}
     </Flex>
   )
@@ -42,7 +44,9 @@ export default function CompanyPage() {
 
 function CompanyForm({ company }: { company: CompanySettings }) {
   const { t } = useTranslation()
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
+  const { hasPermission } = useSession()
+  const canEdit = hasPermission('platform.settings.edit')
   const queryClient = useQueryClient()
   const [form] = Form.useForm<CompanySettingsRequest>()
   const save = useSaveCompanySettings()
@@ -53,6 +57,7 @@ function CompanyForm({ company }: { company: CompanySettings }) {
       form={form}
       layout="vertical"
       initialValues={company}
+      disabled={!canEdit}
       style={{ maxWidth: 860 }}
       scrollToFirstError
       onFinish={(values) => {
@@ -64,10 +69,16 @@ function CompanyForm({ company }: { company: CompanySettings }) {
             // the header shows the company name: refresh "me"
             void queryClient.invalidateQueries({ queryKey: ME_KEY })
           },
-          onError: (error) => setAlertText(applyServerError(form, t, error)),
+          onError: (error) => {
+            if (isStaleVersion(error)) {
+              // someone else saved the settings meanwhile: reload them (the form starts again from the server's)
+              askReload(modal, t, () => void queryClient.invalidateQueries({ queryKey: COMPANY_KEY }))
+            } else setAlertText(applyServerError(form, t, error))
+          },
         })
       }}
     >
+      {!canEdit && <Alert type="info" showIcon title={t('company.readOnly')} style={{ marginBottom: 16 }} />}
       {alertText !== null && <Alert type="error" showIcon title={alertText} style={{ marginBottom: 16 }} />}
 
       <Typography.Title level={5}>{t('company.identity')}</Typography.Title>
@@ -217,11 +228,13 @@ function CompanyForm({ company }: { company: CompanySettings }) {
         </Col>
       </Row>
 
-      <LogoField hasLogo={company.hasLogo} />
+      {canEdit ? <LogoField hasLogo={company.hasLogo} /> : null}
 
-      <Button type="primary" htmlType="submit" loading={save.isPending}>
-        {t('common.save')}
-      </Button>
+      {canEdit && (
+        <Button type="primary" htmlType="submit" loading={save.isPending}>
+          {t('common.save')}
+        </Button>
+      )}
     </Form>
   )
 }
