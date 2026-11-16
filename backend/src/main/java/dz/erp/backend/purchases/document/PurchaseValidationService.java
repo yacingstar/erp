@@ -11,6 +11,7 @@ import dz.erp.backend.masterdata.ProductCatalog;
 import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
 import dz.erp.backend.masterdata.SupplierDirectory;
 import dz.erp.backend.masterdata.SupplierDirectory.SupplierInfo;
+import dz.erp.backend.platform.AuditTrail;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.platform.DocumentNumbering;
 import dz.erp.backend.platform.DocumentType;
@@ -18,6 +19,7 @@ import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
 import dz.erp.backend.shared.security.DepotAccess;
+import dz.erp.backend.shared.totals.DocumentTotals;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.stock.MoveSource;
 import dz.erp.backend.stock.MoveType;
@@ -69,10 +71,18 @@ public class PurchaseValidationService {
 
 	private final ProductCatalog catalog;
 
+	private final PurchaseTaxes taxes;
+
+	private final AuditTrail audit;
+
+	private final PurchaseQuantities quantities;
+
 	PurchaseValidationService(PurchaseDocumentRepository documents, PurchaseDocumentLineRepository lines,
 			PurchaseLandedCostRepository landedCosts, PurchaseInvoiceReceiptRepository invoiceReceipts,
 			PurchaseRules rules, PurchaseReadService read, SupplierDirectory suppliers, CompanyDirectory companies,
-			DocumentNumbering numbering, StockLedger ledger, ProductCatalog catalog) {
+			DocumentNumbering numbering, StockLedger ledger, ProductCatalog catalog, PurchaseQuantities quantities,
+			PurchaseTaxes taxes, AuditTrail audit) {
+		this.quantities = quantities;
 		this.documents = documents;
 		this.lines = lines;
 		this.landedCosts = landedCosts;
@@ -84,6 +94,8 @@ public class PurchaseValidationService {
 		this.numbering = numbering;
 		this.ledger = ledger;
 		this.catalog = catalog;
+		this.taxes = taxes;
+		this.audit = audit;
 	}
 
 	public PurchaseDto.Detail validate(long id) {
@@ -114,7 +126,9 @@ public class PurchaseValidationService {
 
 		// ---------- source documents: still validated, locked; quantities still available ----------
 		if (doc.getSourceDocumentId() != null) {
-			requireStillValidated(lockSource(doc.getSourceDocumentId()));
+			PurchaseDocument source = lockSource(doc.getSourceDocumentId());
+			requireStillValidated(source);
+			PurchaseRules.requireOrderOpen(source);
 		}
 		if (doc.is(PurchaseDocument.INVOICE)) {
 			for (PurchaseInvoiceReceipt link : invoiceReceipts.findByCompanyIdAndInvoiceIdOrderByReceiptIdAsc(companyId,
@@ -133,7 +147,7 @@ public class PurchaseValidationService {
 				.products(typed.stream().map(PurchaseDocumentLine::getProductId).toList());
 			typed.forEach(l -> l.descriptionAr(products.get(l.getProductId()).nameAr()));
 		}
-		PurchaseCalculations.apply(doc, docLines,
+		DocumentTotals.Result totals = PurchaseCalculations.apply(doc, docLines,
 				landedCosts.findByCompanyIdAndDocumentIdOrderByIdAsc(companyId, doc.getId()));
 		String number = numbering.nextNumber(NUMBERING.get(doc.getDocType()), doc.getDepotId(), doc.getDocDate());
 
@@ -167,7 +181,49 @@ public class PurchaseValidationService {
 
 		doc.validate(number, currentUserId());
 		documents.flush();
+		// the TVA breakdown is stored once, from the same result as the totals (V21)
+		taxes.store(doc, totals.taxes());
+		audit.record("purchase_document", doc.getId(), "PURCHASE_VALIDATE", null, auditValues(doc));
 		return read.detail(doc);
+	}
+
+	/**
+	 * ORDER partly received: closes the remaining quantity (« Soldée », V22) with a reason. What was received stays;
+	 * no reception can use the order afterwards (ORDER_CLOSED, also for a draft reception at its validation). An order
+	 * with nothing received is cancelled instead (ORDER_NOT_PARTLY_RECEIVED); a fully received one has nothing left.
+	 */
+	public PurchaseDto.Detail close(long id, String reason) {
+		PurchaseDocument doc = lock(id);
+		if (!doc.is(PurchaseDocument.ORDER)) {
+			throw Errors.conflict("NOT_AN_ORDER", "Seule une commande peut être soldée.", Map.of("docType", doc.getDocType()));
+		}
+		if (!doc.isValidated()) {
+			throw Errors.notValidated(doc.getStatus());
+		}
+		if (doc.isClosed()) {
+			throw Errors.conflict("ORDER_CLOSED", "Cette commande est déjà soldée.", Map.of("id", doc.getId()));
+		}
+		String status = quantities.receptionStatus(List.of(doc.getId())).get(doc.getId());
+		if (!PurchaseQuantities.PARTIALLY_RECEIVED.equals(status)) {
+			throw Errors.conflict("ORDER_NOT_PARTLY_RECEIVED", PurchaseQuantities.FULLY_RECEIVED.equals(status)
+					? "Cette commande est entièrement reçue : il ne reste rien à solder."
+					: "Rien n'a encore été reçu : annulez la commande au lieu de la solder.",
+					Map.of("receptionStatus", String.valueOf(status)));
+		}
+		doc.close(reason, currentUserId());
+		documents.flush();
+		audit.record("purchase_document", doc.getId(), "PURCHASE_ORDER_CLOSE", AuditTrail.values("closed", false),
+				AuditTrail.values("number", doc.getNumber(), "closed", true, "closeReason", reason));
+		return read.detail(doc);
+	}
+
+	/** What the audit row of a validation / cancellation keeps: number and totals. */
+	private static java.util.Map<String, Object> auditValues(PurchaseDocument doc) {
+		return AuditTrail.values("docType", doc.getDocType(), "number", doc.getNumber(), "docDate", doc.getDocDate(),
+				"supplierId", doc.getSupplierId(), "supplierName", doc.getSupplierName(),
+				"supplierInvoiceNumber", doc.getSupplierInvoiceNumber(), "totalHt", doc.getTotalHt(),
+				"totalTva", doc.getTotalTva(), "stampDuty", doc.getStampDuty(), "totalTtc", doc.getTotalTtc(),
+				"status", doc.getStatus());
 	}
 
 	/**
@@ -206,6 +262,10 @@ public class PurchaseValidationService {
 		}
 		doc.cancel(reason, currentUserId());
 		documents.flush();
+		java.util.Map<String, Object> after = auditValues(doc);
+		after.put("cancelReason", reason);
+		audit.record("purchase_document", doc.getId(), "PURCHASE_CANCEL",
+				AuditTrail.values("status", PurchaseDocument.VALIDATED), after);
 		return read.detail(doc);
 	}
 

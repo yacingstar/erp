@@ -55,7 +55,7 @@ public class SalesCounterService {
 				: customers.requireActiveCustomer(r.customerId(), "customerId");
 		SalesDto.Request invoice = new SalesDto.Request(SalesDocument.INVOICE, customer.id(), r.depotId(), null, null,
 				r.globalDiscountPct(), r.paymentMethod() == null ? SalesDocument.CASH : r.paymentMethod(), null,
-				List.of(), null, r.notes(), r.lines());
+				List.of(), null, r.notes(), r.lines(), null);
 		SalesDocument doc = drafts.createDraft(invoice, true);
 		validation.validateLocked(doc, Boolean.TRUE.equals(r.acceptBelowCost()),
 				Boolean.TRUE.equals(r.acceptCreditLimitOverride()));

@@ -64,11 +64,11 @@ class IsolationIntegrationTests extends IntegrationTestBase {
 		assertThat(sameCode.status()).as("codes and barcodes are unique PER COMPANY").isEqualTo(201);
 
 		for (Res res : List.of(owner.get("/api/masterdata/products/" + product2),
-				owner.put("/api/masterdata/products/" + product2, body("code", "X", "nameFr", "X", "baseUnitId", unit1,
+				owner.putCurrent("/api/masterdata/products/" + product2, body("code", "X", "nameFr", "X", "baseUnitId", unit1,
 						"taxRateId", tva1)),
 				owner.post("/api/masterdata/products/" + product2 + "/archive"),
 				owner.get("/api/masterdata/products/" + product2 + "/prices"),
-				owner.put("/api/masterdata/products/" + product2 + "/prices", Map.of("prices", List.of())),
+				owner.putCurrent("/api/masterdata/products/" + product2 + "/prices", Map.of("prices", List.of())),
 				owner.post("/api/masterdata/products/" + product2 + "/packagings", body("name", "C", "qtyPerPackage", 2)),
 				owner.get("/api/masterdata/customers/" + customer2),
 				owner.post("/api/masterdata/customers/" + customer2 + "/archive"),

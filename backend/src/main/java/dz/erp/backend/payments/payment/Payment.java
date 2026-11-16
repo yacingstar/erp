@@ -159,6 +159,10 @@ public class Payment extends CompanyScopedEntity {
 	@Column(name = "partner_ai")
 	private String partnerAi;
 
+	/** Optimistic locking (V22, {@code shared.persistence.Versions}): +1 at every change of the row. */
+	@Column(name = "version", nullable = false)
+	private long version;
+
 	/** The customer / supplier data printed on the receipt, as it was at validation. */
 	record PartnerSnapshot(String name, String address, String wilaya, String rc, String nif, String nis, String ai) {
 	}
@@ -205,9 +209,15 @@ public class Payment extends CompanyScopedEntity {
 		this.drawerName = instrument ? drawerName : null;
 		this.instrumentStatus = instrument ? IN_HAND : null;
 		this.notes = notes;
+		this.version++;
+	}
+
+	public long getVersion() {
+		return version;
 	}
 
 	void validate(String number, Long userId) {
+		this.version++;
 		this.status = VALIDATED;
 		this.number = number;
 		this.validatedAt = Instant.now();
@@ -215,6 +225,7 @@ public class Payment extends CompanyScopedEntity {
 	}
 
 	void cancel(String reason, Long userId) {
+		this.version++;
 		this.status = CANCELLED;
 		this.cancelReason = reason;
 		this.cancelledAt = Instant.now();
@@ -222,6 +233,7 @@ public class Payment extends CompanyScopedEntity {
 	}
 
 	void deposit(long bankAccountId, Long userId) {
+		this.version++;
 		this.instrumentStatus = DEPOSITED;
 		this.treasuryAccountId = bankAccountId;
 		this.depositedAt = Instant.now();
@@ -229,6 +241,7 @@ public class Payment extends CompanyScopedEntity {
 	}
 
 	void clear(long accountId, Long userId) {
+		this.version++;
 		this.instrumentStatus = CLEARED;
 		this.treasuryAccountId = accountId;
 		this.clearedAt = Instant.now();
@@ -236,6 +249,7 @@ public class Payment extends CompanyScopedEntity {
 	}
 
 	void bounce(String reason) {
+		this.version++;
 		this.instrumentStatus = BOUNCED;
 		this.bouncedAt = Instant.now();
 		this.bounceReason = reason;
@@ -251,6 +265,19 @@ public class Payment extends CompanyScopedEntity {
 
 	boolean isIn() {
 		return IN.equals(direction);
+	}
+
+	/** The partner is a customer (else a supplier). Not the same as {@link #isIn()}: a refund goes the other way. */
+	boolean isCustomer() {
+		return customerId != null;
+	}
+
+	/**
+	 * A refund (prompt 24): money paid back to a CUSTOMER (OUT) or received back from a SUPPLIER (IN). It is
+	 * allocated to a credit note or to the advance of an earlier payment, never to an invoice.
+	 */
+	boolean isRefund() {
+		return isIn() != isCustomer();
 	}
 
 	boolean isDraft() {
@@ -283,9 +310,9 @@ public class Payment extends CompanyScopedEntity {
 		return supplierId;
 	}
 
-	/** The customer (IN) or the supplier (OUT). */
+	/** The customer or the supplier of the payment. */
 	long partnerId() {
-		return isIn() ? customerId : supplierId;
+		return isCustomer() ? customerId : supplierId;
 	}
 
 	public String getNumber() {

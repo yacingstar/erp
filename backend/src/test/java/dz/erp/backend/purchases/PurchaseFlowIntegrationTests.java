@@ -105,7 +105,7 @@ class PurchaseFlowIntegrationTests extends DocumentTestBase {
 		assertThat(second.code()).isEqualTo("RECEIPT_ALREADY_INVOICED");
 		assertThat(owner.get("/api/purchases/receipts/not-invoiced?supplierId=" + s.supplierId()).body().size()).isZero();
 
-		Res updated = owner.put("/api/purchases/documents/" + invoiceDraft.id(), doc("INVOICE", s, List.of(),
+		Res updated = owner.putCurrent("/api/purchases/documents/" + invoiceDraft.id(), doc("INVOICE", s, List.of(),
 				"receiptIds", List.of(r1Id, r2Id), "supplierInvoiceNumber", "FV-2026-118", "supplierInvoiceDate",
 				"2026-11-12", "stampDuty", 0));
 		assertThat(updated.status()).isEqualTo(200);
@@ -179,7 +179,7 @@ class PurchaseFlowIntegrationTests extends DocumentTestBase {
 		// PUT = the whole draft; the TVA rate comes from the product; supplier snapshot taken
 		Map<String, Object> discounted = line(a, "3", "33.3333");
 		discounted.put("discountPct", 15);
-		Res updated = owner.put("/api/purchases/documents/" + order.id(), doc("ORDER", s, List.of(discounted)));
+		Res updated = owner.putCurrent("/api/purchases/documents/" + order.id(), doc("ORDER", s, List.of(discounted)));
 		assertThat(updated.at("/lines").size()).isEqualTo(1);
 		// 3 x 33.3333 x 0.85 = 84.999915 → 85.00; TVA 16.15 → 101.15
 		assertThat(dec(updated.at("/lines/0/lineTotalHt"))).isEqualByComparingTo("85.00");
@@ -188,7 +188,7 @@ class PurchaseFlowIntegrationTests extends DocumentTestBase {
 		assertThat(updated.at("/supplier/name").asString()).isEqualTo("Fournisseur Un");
 		assertThat(updated.at("/currency").asString()).isEqualTo("DZD");
 
-		assertThat(owner.put("/api/purchases/documents/" + order.id(), doc("RECEIPT", s, List.of(line(a, "1", "1"))))
+		assertThat(owner.putCurrent("/api/purchases/documents/" + order.id(), doc("RECEIPT", s, List.of(line(a, "1", "1"))))
 			.code()).as("type can't change").isEqualTo("VALIDATION_ERROR");
 		assertThat(createDoc(owner, doc("ORDER", s, List.of(lotLine(a, "1", "1", "L1", null)))).code())
 			.as("no lot on an order").isEqualTo("VALIDATION_ERROR");

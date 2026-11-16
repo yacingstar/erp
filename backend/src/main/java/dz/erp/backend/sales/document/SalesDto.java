@@ -50,7 +50,7 @@ public final class SalesDto {
 			@Pattern(regexp = PAYMENT_METHODS) String paymentMethod, @Positive Long sourceDocumentId,
 			@Size(max = 100) List<@NotNull @Positive Long> deliveryIds, Boolean returnsGoods,
 			@Size(max = FieldLimits.NOTES) String notes,
-			@NotNull @Size(max = MAX_LINES) List<@Valid @NotNull LineRequest> lines) {
+			@NotNull @Size(max = MAX_LINES) List<@Valid @NotNull LineRequest> lines, Long version) {
 
 		public Request {
 			notes = Inputs.clean(notes);
@@ -178,7 +178,7 @@ public final class SalesDto {
 			List<Line> lines, Long sourceDocumentId, String sourceDocumentType, String sourceDocumentNumber,
 			List<DocumentRef> deliveries, DocumentRef invoicedBy, List<DocumentRef> derived, String notes,
 			Instant validatedAt, Long validatedBy, Instant cancelledAt, Long cancelledBy, String cancelReason,
-			Instant createdAt, Instant updatedAt) {
+			Instant createdAt, Instant updatedAt, long version) {
 	}
 
 	/** The customer as copied on the document (snapshot). */
@@ -229,7 +229,8 @@ public final class SalesDto {
 	/**
 	 * GET /customers/{id}/exposure: the customer's credit position (computed, never stored).
 	 *
-	 * @param balance        openingBalance + invoices - creditNotes - paymentsIn
+	 * @param refunds        refunds paid back to the customer (payments OUT, prompt 24)
+	 * @param balance        openingBalance + invoices - creditNotes - paymentsIn + refunds
 	 * @param openDeliveries validated deliveries not on a validated invoice yet (TTC)
 	 * @param creditLimit    null = no limit (always null for COMPTOIR, never limited)
 	 * @param available      creditLimit - balance - openDeliveries (negative = already over); null without limit
@@ -237,8 +238,8 @@ public final class SalesDto {
 	public record Exposure(long customerId, String customerCode, String customerName, boolean counterCustomer,
 			boolean active, long priceLevelId, String priceLevelName, int paymentTermsDays, String taxRegime,
 			boolean tvaExempt, BigDecimal openingBalance, BigDecimal invoices, BigDecimal creditNotes,
-			BigDecimal paymentsIn, BigDecimal balance, BigDecimal openDeliveries, BigDecimal creditLimit,
-			BigDecimal available) {
+			BigDecimal paymentsIn, BigDecimal refunds, BigDecimal balance, BigDecimal openDeliveries,
+			BigDecimal creditLimit, BigDecimal available) {
 	}
 
 	/**

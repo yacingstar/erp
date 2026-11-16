@@ -8,7 +8,7 @@ import type { PaidStatus, Settlement } from '../payments/types'
 
 export type { DocumentStatus }
 export type PurchaseDocType = 'ORDER' | 'RECEIPT' | 'INVOICE' | 'CREDIT_NOTE'
-export type ReceptionStatus = 'NOT_RECEIVED' | 'PARTIALLY_RECEIVED' | 'FULLY_RECEIVED'
+export type ReceptionStatus = 'NOT_RECEIVED' | 'PARTIALLY_RECEIVED' | 'FULLY_RECEIVED' | 'CLOSED'
 export type PaymentMethod = 'CASH' | 'CHEQUE' | 'TRANSFER' | 'CARD' | 'TERM'
 export type AllocationMethod = 'VALUE' | 'QUANTITY'
 
@@ -153,6 +153,11 @@ export interface PurchaseDetail {
   cancelReason?: string
   createdAt: string
   updatedAt: string
+  /** optimistic locking (V22): sent back by the PUT; another value = 409 STALE_VERSION */
+  version: number
+  /** ORDER: the remaining quantity was closed (« Soldée ») at this time, with this reason (V22) */
+  closedAt?: string
+  closeReason?: string
 }
 
 export interface PurchaseLineRequest {

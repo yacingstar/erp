@@ -127,6 +127,13 @@ class PurchaseController {
 		return validation.cancel(id, body.reason());
 	}
 
+	/** ORDER partly received: close the remaining quantity (« Soldée »), reason required (purchases.cancel). */
+	@PostMapping("/documents/{id}/close")
+	@PreAuthorize(PurchaseAccess.CANCEL)
+	PurchaseDto.Detail close(@PathVariable long id, @Valid @RequestBody PurchaseDto.CloseRequest body) {
+		return validation.close(id, body.reason());
+	}
+
 	/** The purchase order as a PDF (to send to the supplier); a draft prints with a "BROUILLON" watermark. */
 	@GetMapping("/documents/{id}/pdf")
 	@PreAuthorize(PurchaseAccess.VIEW)

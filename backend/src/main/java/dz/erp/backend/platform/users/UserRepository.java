@@ -13,6 +13,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
+import dz.erp.backend.shared.security.CurrentUser;
+import dz.erp.backend.shared.security.CurrentUserContext;
+
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -175,19 +178,27 @@ class UserRepository {
 			.single();
 	}
 
+	/** created_* / updated_* (V22): now and the logged-in manager. */
 	long insertAccess(long tenantId, long userId, long companyId, Long depotId, long roleId) {
+		Long author = currentUserId();
 		return jdbc.sql("""
-				INSERT INTO user_access (tenant_id, user_id, company_id, depot_id, role_id)
-				VALUES (?, ?, ?, ?, ?) RETURNING id""")
-			.params(tenantId, userId, companyId, depotId, roleId)
+				INSERT INTO user_access (tenant_id, user_id, company_id, depot_id, role_id, created_by, updated_by)
+				VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id""")
+			.params(tenantId, userId, companyId, depotId, roleId, author, author)
 			.query(Long.class)
 			.single();
 	}
 
 	void updateAccess(long id, long companyId, Long depotId, long roleId) {
-		jdbc.sql("UPDATE user_access SET company_id = ?, depot_id = ?, role_id = ? WHERE id = ?")
-			.params(companyId, depotId, roleId, id)
+		jdbc.sql("""
+				UPDATE user_access SET company_id = ?, depot_id = ?, role_id = ?, updated_at = now(), updated_by = ?
+				 WHERE id = ?""")
+			.params(companyId, depotId, roleId, currentUserId(), id)
 			.update();
+	}
+
+	private static Long currentUserId() {
+		return CurrentUserContext.current().map(CurrentUser::userId).orElse(null);
 	}
 
 	void deleteAccess(long id) {

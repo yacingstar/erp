@@ -38,6 +38,7 @@ const product = (id: number, code: string, name: string, packagings: ProductDeta
   packagings,
   createdAt: '2026-11-01T10:00:00Z',
   updatedAt: '2026-11-01T10:00:00Z',
+  version: 1,
 })
 const RIZ = product(1, 'RIZ5', 'Riz 5 kg', [{ id: 20, name: 'Carton', qtyPerPackage: 12, barcode: '613000', active: true }])
 const HUILE = product(2, 'HUILE', 'Huile 1 L')
@@ -95,6 +96,7 @@ function doc(extra: Partial<PurchaseDetail>): PurchaseDetail {
     landedCosts: [],
     createdAt: '2026-11-14T08:00:00Z',
     updatedAt: '2026-11-14T08:00:00Z',
+    version: 1,
     ...extra,
   }
 }
@@ -401,5 +403,53 @@ describe('purchase types', () => {
     await waitFor(() => expect(rows()).toHaveLength(1))
     expect(screen.queryByLabelText('Quantité ligne 1')).toBeNull()
     expect(screen.queryByLabelText('Scanner / code')).toBeNull()
+  })
+})
+
+describe('hardening sweep (prompt 24)', () => {
+  it('a draft is saved with the version it was loaded with; a stale version asks « recharger ? » and reloads', async () => {
+    let version = 3
+    const calls = backend({}, (method, url) => {
+      if (method === 'GET' && url === '/api/purchases/documents/5') return [200, doc({ version, notes: version === 3 ? undefined : 'Changé ailleurs' })]
+      if (method === 'PUT' && url === '/api/purchases/documents/5') {
+        version = 4 // someone else saved it first
+        return [409, { code: 'STALE_VERSION', message: 'x', details: { currentVersion: 4 } }]
+      }
+      return undefined
+    })
+    await open('/app/purchases/receipts/5')
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    fireEvent.change(screen.getByLabelText('Quantité ligne 1'), { target: { value: '12' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getAllByText("Ce document a été modifié par quelqu'un d'autre : recharger ?").length).toBeGreaterThan(0)
+    expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ version: 3 })
+    const loads = calls.filter((c) => c.method === 'GET' && c.url === '/api/purchases/documents/5').length
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Recharger' }))
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === 'GET' && c.url === '/api/purchases/documents/5').length).toBe(loads + 1),
+    )
+    // the screen shows the server's version again (the typed 12 is gone)
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Quantité ligne 1').value).toBe('10'))
+  })
+
+  it('« Solder la commande »: a partly received order is closed with a reason and shows « Soldée »', async () => {
+    const order = doc({ id: 8, docType: 'ORDER', status: 'VALIDATED', number: 'BC-2026-00009', movesStock: false, receptionStatus: 'PARTIALLY_RECEIVED' })
+    const closed = { ...order, receptionStatus: 'CLOSED' as const, closeReason: 'Rupture fournisseur', version: 2 }
+    const calls = backend({ 8: order }, (method, url) => (method === 'POST' && url === '/api/purchases/documents/8/close' ? [200, closed] : undefined))
+    await open('/app/purchases/orders/8')
+    fireEvent.click(await screen.findByRole('button', { name: 'Solder la commande' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Rupture fournisseur' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Solder la commande' }))
+    expect(await screen.findByText('Soldée')).toBeTruthy()
+    expect(screen.getByText('Commande soldée : Rupture fournisseur')).toBeTruthy()
+    expect(calls.find((c) => c.url.endsWith('/close'))?.body).toEqual({ reason: 'Rupture fournisseur' })
+    // nothing left to receive, nothing left to close
+    // (the dialog's own button stays in the DOM: jsdom never ends antd's leave animation)
+    const outsideDialogs = (name: string) =>
+      screen.queryAllByRole('button', { name }).filter((b) => b.closest('.ant-modal') === null)
+    expect(outsideDialogs('Réceptionner')).toHaveLength(0)
+    expect(outsideDialogs('Solder la commande')).toHaveLength(0)
   })
 })

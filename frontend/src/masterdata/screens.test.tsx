@@ -45,10 +45,12 @@ const detail: ProductDetail = {
   packagings: [{ id: 20, name: 'Carton', qtyPerPackage: 12, barcode: null, active: true }],
   createdAt: '2026-11-01T10:00:00Z',
   updatedAt: '2026-11-01T10:00:00Z',
+  version: 1,
 }
 
 const priceGrid: PriceGrid = {
   productId: 1,
+  version: 1,
   levels: [{ id: 1, name: 'Gros', isDefault: true }],
   rows: [
     { packagingId: null, name: 'PCS', qtyPerPackage: 1, prices: [{ priceLevelId: 1, priceHt: 35.5, effectivePriceHt: 35.5 }] },

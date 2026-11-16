@@ -77,6 +77,15 @@ public final class Errors {
 				Map.of("status", status));
 	}
 
+	/**
+	 * 409 STALE_VERSION (optimistic locking, V22): the row was saved by someone else since the form was loaded; the
+	 * screen offers to reload it. {@code currentVersion} = the version in the database now.
+	 */
+	public static ApiException staleVersion(long currentVersion) {
+		return new ApiException(HttpStatus.CONFLICT, "STALE_VERSION",
+				"Ce document a été modifié par quelqu'un d'autre : rechargez-le.", Map.of("currentVersion", currentVersion));
+	}
+
 	/** 409 EMPTY_DOCUMENT: a document without lines can't be validated. */
 	public static ApiException emptyDocument() {
 		return new ApiException(HttpStatus.CONFLICT, "EMPTY_DOCUMENT", "Le document n'a aucune ligne.");

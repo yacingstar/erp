@@ -22,8 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
  * Settings screen, but the table belongs to the sales module, so the endpoint lives here (Spring Modulith: a module
  * only touches its own tables).
  * <pre>
- * GET  /api/settings/stamp-duty-brackets?status=     newest valid_from first      platform.settings.edit
- * GET  /api/settings/stamp-duty-brackets/{id}                                     platform.settings.edit
+ * GET  /api/settings/stamp-duty-brackets?status=     newest valid_from first      platform.settings.view or edit
+ * GET  /api/settings/stamp-duty-brackets/{id}                                     platform.settings.view or edit
  * POST /api/settings/stamp-duty-brackets  {validFrom,amountFrom,amountTo,ratePct,minAmount} → 201
  * PUT  /api/settings/stamp-duty-brackets/{id}
  * POST /api/settings/stamp-duty-brackets/{id}/archive | /unarchive
@@ -36,6 +36,9 @@ class StampDutyBracketController {
 	/** Same expression as the platform settings endpoints (code platform.settings.edit). */
 	static final String SETTINGS_EDIT = "hasAuthority('platform.settings.edit')";
 
+	/** Reading: platform.settings.view (read-only screen) or platform.settings.edit. */
+	static final String SETTINGS_VIEW = "hasAuthority('platform.settings.view') or hasAuthority('platform.settings.edit')";
+
 	private final StampDutyBracketService service;
 
 	StampDutyBracketController(StampDutyBracketService service) {
@@ -43,13 +46,13 @@ class StampDutyBracketController {
 	}
 
 	@GetMapping
-	@PreAuthorize(SETTINGS_EDIT)
+	@PreAuthorize(SETTINGS_VIEW)
 	List<StampDutyBracketDto.Response> list(@RequestParam(required = false) String status) {
 		return service.list(ArchiveFilter.parse(status)).stream().map(StampDutyBracket::toResponse).toList();
 	}
 
 	@GetMapping("/{id}")
-	@PreAuthorize(SETTINGS_EDIT)
+	@PreAuthorize(SETTINGS_VIEW)
 	StampDutyBracketDto.Response get(@PathVariable long id) {
 		return service.get(id).toResponse();
 	}

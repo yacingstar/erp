@@ -42,6 +42,10 @@ public class StockTransfer extends CompanyScopedEntity {
 	@Column(name = "notes")
 	private String notes;
 
+	/** Optimistic locking (V22, {@code shared.persistence.Versions}): +1 at every save, validation, cancellation. */
+	@Column(name = "version", nullable = false)
+	private long version;
+
 	@Column(name = "validated_at")
 	private Instant validatedAt;
 
@@ -71,7 +75,17 @@ public class StockTransfer extends CompanyScopedEntity {
 		this.notes = notes;
 	}
 
+	/** A PUT saved the draft: the version goes up even if only the lines changed. */
+	void touch() {
+		this.version++;
+	}
+
+	long getVersion() {
+		return version;
+	}
+
 	void validate(String number, Long userId) {
+		this.version++;
 		this.status = VALIDATED;
 		this.number = number;
 		this.validatedAt = Instant.now();
@@ -79,6 +93,7 @@ public class StockTransfer extends CompanyScopedEntity {
 	}
 
 	void cancel(String reason, Long userId) {
+		this.version++;
 		this.status = CANCELLED;
 		this.cancelReason = reason;
 		this.cancelledAt = Instant.now();

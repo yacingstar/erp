@@ -133,6 +133,28 @@ public class PurchasePayables {
 			.list();
 	}
 
+	/** A VALIDATED supplier credit note and the invoice it corrects (supplier refunds, prompt 24). */
+	public record CreditNoteInfo(long id, long supplierId, String number, String supplierInvoiceNumber,
+			LocalDate docDate, BigDecimal totalTtc, long invoiceId) {
+	}
+
+	/** The VALIDATED credit notes of one supplier ({@code supplierId} null = every supplier), by date then id. */
+	public List<CreditNoteInfo> supplierCreditNotes(Long supplierId) {
+		return jdbc.sql("""
+				SELECT d.id, d.supplier_id, d.number, d.supplier_invoice_number, d.doc_date, d.total_ttc,
+				       d.source_document_id
+				  FROM purchase_document d
+				 WHERE d.company_id = :company AND d.doc_type = 'CREDIT_NOTE' AND d.status = 'VALIDATED'
+				   AND (CAST(:supplier AS bigint) IS NULL OR d.supplier_id = CAST(:supplier AS bigint))
+				 ORDER BY d.doc_date, d.id""")
+			.param("company", CompanyScope.current().companyId())
+			.param("supplier", supplierId)
+			.query((rs, i) -> new CreditNoteInfo(rs.getLong("id"), rs.getLong("supplier_id"), rs.getString("number"),
+					rs.getString("supplier_invoice_number"), rs.getObject("doc_date", LocalDate.class),
+					rs.getBigDecimal("total_ttc"), rs.getLong("source_document_id")))
+			.list();
+	}
+
 	private static InvoiceInfo invoice(ResultSet rs, int row) throws SQLException {
 		return new InvoiceInfo(rs.getLong("id"), rs.getLong("supplier_id"), rs.getString("number"),
 				rs.getString("supplier_invoice_number"), rs.getObject("doc_date", LocalDate.class),

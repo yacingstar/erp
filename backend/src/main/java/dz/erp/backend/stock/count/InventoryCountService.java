@@ -14,11 +14,13 @@ import java.util.stream.Collectors;
 import dz.erp.backend.masterdata.ProductCatalog;
 import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
 import dz.erp.backend.masterdata.ProductCostPrices;
+import dz.erp.backend.platform.AuditTrail;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.platform.CompanyDirectory.DepotInfo;
 import dz.erp.backend.platform.DocumentNumbering;
 import dz.erp.backend.platform.DocumentType;
 import dz.erp.backend.shared.persistence.Specs;
+import dz.erp.backend.shared.persistence.Versions;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
@@ -81,9 +83,12 @@ public class InventoryCountService {
 
 	private final DocumentNumbering numbering;
 
+	private final AuditTrail audit;
+
 	InventoryCountService(InventoryCountRepository counts, InventoryCountLineRepository lines, ProductCatalog catalog,
 			ProductCostPrices costPrices, CompanyDirectory companies, StockLots lots, StockLedger ledger,
-			DocumentNumbering numbering) {
+			DocumentNumbering numbering, AuditTrail audit) {
+		this.audit = audit;
 		this.counts = counts;
 		this.lines = lines;
 		this.catalog = catalog;
@@ -140,9 +145,14 @@ public class InventoryCountService {
 		return detail(count);
 	}
 
+	/** PUT = the whole draft; locked, {@code request.version} must be the current one (409 STALE_VERSION). */
 	public InventoryCountDto.Detail update(long id, InventoryCountDto.Request request) {
-		InventoryCount count = find(id);
+		InventoryCount count = counts.findForUpdateByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound);
+		DepotAccess.requireReadable(count.getDepotId());
+		Versions.check(count.getVersion(), request.version());
 		requireDraft(count);
+		count.touch();
 		if (count.isInitial()) {
 			requireCostPermission();
 		}
@@ -244,6 +254,9 @@ public class InventoryCountService {
 		ledger.record(moves);
 		count.validate(number, CurrentUserContext.current().map(CurrentUser::userId).orElse(null));
 		counts.flush();
+		audit.record("inventory_count", count.getId(), "COUNT_VALIDATE", null, AuditTrail.values("number", number,
+				"kind", count.getKind(), "docDate", count.getDocDate(), "depotId", count.getDepotId(), "lines",
+				countLines.size(), "moves", moves.size()));
 		return detail(count);
 	}
 
@@ -288,7 +301,7 @@ public class InventoryCountService {
 		}).toList();
 		return new InventoryCountDto.Detail(c.getId(), c.getKind(), c.getNumber(), c.getStatus(), c.getDocDate(),
 				c.getDepotId(), depot.code(), c.getNotes(), out, c.getValidatedAt(), c.getValidatedBy(),
-				c.getCreatedAt(), c.getUpdatedAt());
+				c.getCreatedAt(), c.getUpdatedAt(), c.getVersion());
 	}
 
 }

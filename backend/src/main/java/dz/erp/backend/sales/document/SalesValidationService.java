@@ -11,6 +11,7 @@ import dz.erp.backend.masterdata.CustomerDirectory;
 import dz.erp.backend.masterdata.CustomerDirectory.CustomerInfo;
 import dz.erp.backend.masterdata.ProductCatalog;
 import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
+import dz.erp.backend.platform.AuditTrail;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.platform.DocumentNumbering;
 import dz.erp.backend.platform.DocumentType;
@@ -19,6 +20,7 @@ import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
 import dz.erp.backend.shared.security.DepotAccess;
+import dz.erp.backend.shared.totals.DocumentTotals;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.stock.MoveSource;
 import dz.erp.backend.stock.MoveType;
@@ -83,11 +85,16 @@ public class SalesValidationService {
 
 	private final StockLedger ledger;
 
+	private final SalesTaxes taxes;
+
+	private final AuditTrail audit;
+
 	SalesValidationService(SalesDocumentRepository documents, SalesDocumentLineRepository lines,
 			SalesInvoiceDeliveryRepository links, SalesQuantities quantities, SalesPricing pricing,
 			SalesLotAssignment lotAssignment, SalesBelowCost belowCost, SalesCreditCheck credit,
 			SalesConversions conversions, SalesReadService read, CustomerDirectory customers, ProductCatalog catalog,
-			CompanyDirectory companies, StampDutyRules stampDuty, DocumentNumbering numbering, StockLedger ledger) {
+			CompanyDirectory companies, StampDutyRules stampDuty, DocumentNumbering numbering, StockLedger ledger,
+			SalesTaxes taxes, AuditTrail audit) {
 		this.documents = documents;
 		this.lines = lines;
 		this.links = links;
@@ -104,6 +111,8 @@ public class SalesValidationService {
 		this.stampDuty = stampDuty;
 		this.numbering = numbering;
 		this.ledger = ledger;
+		this.taxes = taxes;
+		this.audit = audit;
 	}
 
 	public SalesDto.Detail validate(long id, boolean acceptBelowCost, boolean acceptCreditLimitOverride) {
@@ -156,7 +165,7 @@ public class SalesValidationService {
 			docLines = lotAssignment.assign(doc, docLines);
 			lotAssignment.requireNotExpired(docLines);
 		}
-		SalesCalculations.apply(doc, docLines, "IFU".equals(doc.getCompanyTaxRegime()),
+		DocumentTotals.Result totals = SalesCalculations.apply(doc, docLines, "IFU".equals(doc.getCompanyTaxRegime()),
 				doc.isCashInvoice() ? stampDuty.bracketsFor(doc.getDocDate()) : List.of());
 
 		// ---------- business checks on the final amounts ----------
@@ -173,6 +182,17 @@ public class SalesValidationService {
 		}
 		doc.validate(number, currentUserId());
 		documents.flush();
+		// the TVA breakdown is stored once, from the same result as the totals (V21): PDFs, journals, TVA summary
+		taxes.store(doc, totals.taxes());
+		audit.record("sales_document", doc.getId(), "SALES_VALIDATE", null, auditValues(doc));
+	}
+
+	/** What the audit row of a validation / cancellation keeps: number and totals (no secret). */
+	private static java.util.Map<String, Object> auditValues(SalesDocument doc) {
+		return AuditTrail.values("docType", doc.getDocType(), "number", doc.getNumber(), "docDate", doc.getDocDate(),
+				"customerId", doc.getCustomerId(), "customerName", doc.getCustomerName(), "totalHt", doc.getTotalHt(),
+				"totalTva", doc.getTotalTva(), "stampDuty", doc.getStampDuty(), "totalTtc", doc.getTotalTtc(),
+				"status", doc.getStatus());
 	}
 
 	/**
@@ -247,6 +267,10 @@ public class SalesValidationService {
 		}
 		doc.cancel(reason, currentUserId());
 		documents.flush();
+		java.util.Map<String, Object> after = auditValues(doc);
+		after.put("cancelReason", reason);
+		audit.record("sales_document", doc.getId(), "SALES_CANCEL", AuditTrail.values("status", SalesDocument.VALIDATED),
+				after);
 		return read.detail(doc);
 	}
 

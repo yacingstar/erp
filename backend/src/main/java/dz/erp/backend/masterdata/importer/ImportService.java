@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import dz.erp.backend.platform.AuditTrail;
+import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.web.Errors;
 
 import org.springframework.stereotype.Service;
@@ -40,8 +42,11 @@ public class ImportService {
 
 	private final SupplierImporter suppliers;
 
+	private final AuditTrail audit;
+
 	ImportService(PlatformTransactionManager transactionManager, ProductImporter products, CustomerImporter customers,
-			SupplierImporter suppliers) {
+			SupplierImporter suppliers, AuditTrail audit) {
+		this.audit = audit;
 		this.tx = new TransactionTemplate(transactionManager);
 		this.products = products;
 		this.customers = customers;
@@ -62,6 +67,14 @@ public class ImportService {
 			boolean written = commit && !outcome.checker().hasErrors();
 			if (!written) {
 				status.setRollbackOnly();                 // preview or errors: leave the database untouched
+			}
+			else {
+				// one audit row per committed import (in the same transaction): what, how many, which file
+				audit.record("import", CompanyScope.current().companyId(), "IMPORT_" + type.name(), null,
+						AuditTrail.values("type", type.path, "fileName", fileName, "onExisting",
+								onExisting.name().toLowerCase(Locale.ROOT), "totalRows", outcome.totalRows(), "created",
+								outcome.toCreate(), "updated", outcome.toUpdate(), "newFamilies",
+								outcome.newFamilies().size()));
 			}
 			return report(type, mode, onExisting, outcome, written);
 		});

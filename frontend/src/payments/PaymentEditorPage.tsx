@@ -31,7 +31,8 @@ import { kindsFor, useAccountOptions } from './accountOptions'
 import { headerOf, toPaymentRequest, type PaymentHeader } from './paymentLogic'
 import { itemKey, summarize, toAllocationRequests, valuesOfAllocations, type AllocationValues } from './allocation'
 import { AllocationTable } from './AllocationTable'
-import { DIRECTION_OF_KIND, PAYMENTS_KEY, paymentPath, paymentsApi, statementPath, TREASURY_KEY, writePermission } from './api'
+import { askReload, isStaleVersion } from '../api/staleVersion'
+import { DIRECTION_OF_KIND, isRefundOf, PAYMENTS_KEY, paymentPath, paymentsApi, REFUND_PARTNER_OF_KIND, refundPath, statementPath, TREASURY_KEY, writePermission } from './api'
 import { InstrumentStatusTag } from './InstrumentStatusTag'
 import { ReasonModal } from './ReasonModal'
 import { isInstrumentMethod, PAYMENT_METHOD_CODES, type Direction, type PartnerType, type PaymentDetail, type PaymentMethodCode } from './types'
@@ -46,10 +47,17 @@ export default function PaymentEditorPage() {
   if (direction === undefined || (numericId !== null && !Number.isInteger(numericId))) {
     return <Navigate to="/app/payments/receipts" replace />
   }
-  return <PaymentEditor key={`${direction}-${numericId ?? 'new'}`} direction={direction} id={numericId} />
+  return (
+    <PaymentEditor
+      key={`${kind}-${numericId ?? 'new'}`}
+      direction={direction}
+      id={numericId}
+      refundPartner={REFUND_PARTNER_OF_KIND[kind ?? '']}
+    />
+  )
 }
 
-function PaymentEditor({ direction, id }: { direction: Direction; id: number | null }) {
+function PaymentEditor({ direction, id, refundPartner }: { direction: Direction; id: number | null; refundPartner?: PartnerType }) {
   const { t } = useTranslation()
   const { message, modal } = App.useApp()
   const navigate = useNavigate()
@@ -60,8 +68,6 @@ function PaymentEditor({ direction, id }: { direction: Direction; id: number | n
   const [form] = Form.useForm<PaymentHeader>()
   const currency = me.currentCompany?.currency ?? 'DZD'
   const isIn = direction === 'IN'
-  const partnerType: PartnerType = isIn ? 'CUSTOMER' : 'SUPPLIER'
-  const partnerField = isIn ? 'customerId' : 'supplierId'
   const canWrite = hasPermission(writePermission(direction))
 
   const query = useQuery({
@@ -71,6 +77,11 @@ function PaymentEditor({ direction, id }: { direction: Direction; id: number | n
     gcTime: 0,
   })
   const detail = query.data
+  // the partner: the loaded payment's, else the URL's (a refund kind), else CUSTOMER for IN / SUPPLIER for OUT
+  const partnerType: PartnerType = detail?.partner.type ?? refundPartner ?? (isIn ? 'CUSTOMER' : 'SUPPLIER')
+  const refund = isRefundOf(direction, partnerType)
+  const customerPartner = partnerType === 'CUSTOMER'
+  const partnerField = customerPartner ? 'customerId' : 'supplierId'
   const status = detail?.status ?? null
   const draft = status === null || status === 'DRAFT'
   const editable = draft && canWrite
@@ -109,9 +120,10 @@ function PaymentEditor({ direction, id }: { direction: Direction; id: number | n
   const accountId = Form.useWatch('treasuryAccountId', form) as number | null | undefined
 
   const openItems = useQuery({
-    queryKey: [...PAYMENTS_KEY, 'open-items', partnerType, partnerId],
-    queryFn: ({ signal }) => paymentsApi.openItems(partnerType, partnerId as number, signal),
-    enabled: partnerId !== undefined && (draft || (detail?.counts === true && detail.unallocated > 0)),
+    queryKey: [...PAYMENTS_KEY, refund ? 'refund-items' : 'open-items', partnerType, partnerId],
+    queryFn: ({ signal }) =>
+      refund ? paymentsApi.refundItems(partnerType, partnerId as number, signal) : paymentsApi.openItems(partnerType, partnerId as number, signal),
+    enabled: partnerId !== undefined && (draft || (!refund && detail?.counts === true && detail.unallocated > 0)),
   })
   const items = openItems.data?.items ?? []
 
@@ -170,21 +182,35 @@ function PaymentEditor({ direction, id }: { direction: Direction; id: number | n
       setAlert(t(summary.exceedsPayment ? 'payments.allocations.exceedsPayment' : 'payments.allocations.exceedsRemaining'))
       return null
     }
-    const body = toPaymentRequest(direction, form.getFieldsValue(true) as PaymentHeader, toAllocationRequests(items, allocations))
+    const body = toPaymentRequest(direction, form.getFieldsValue(true) as PaymentHeader, toAllocationRequests(items, allocations), partnerType)
     setBusy(true)
     setAlert(null)
     try {
-      const saved = id === null ? await paymentsApi.create(body) : await paymentsApi.update(id, body)
+      // PUT: with the version of the loaded draft (V22, 409 STALE_VERSION if someone saved it meanwhile)
+      const saved = id === null ? await paymentsApi.create(body) : await paymentsApi.update(id, { ...body, version: detail?.version })
       setDirty(false)
       show(saved)
       void message.success(t('documents.actions.saved'))
       if (id === null) {
         guard.allowNextNavigation()
-        void navigate(paymentPath(direction, saved.id), { replace: true })
+        void navigate(refund ? refundPath(partnerType, saved.id) : paymentPath(direction, saved.id), { replace: true })
       }
       return saved
     } catch (error) {
-      fail(error)
+      if (isStaleVersion(error)) {
+        askReload(modal, t, () => {
+          // apply the server's version even when it equals the cached one (same object: no re-render by itself)
+          void query.refetch().then((result) => {
+            const fresh = result.data
+            if (fresh === undefined) return
+            form.resetFields()
+            form.setFieldsValue(headerOf(fresh))
+            setAllocations(valuesOfAllocations(fresh.allocations))
+            setDirty(false)
+            setAlert(null)
+          })
+        })
+      } else fail(error)
       return null
     } finally {
       setBusy(false)
@@ -210,7 +236,7 @@ function PaymentEditor({ direction, id }: { direction: Direction; id: number | n
           show(validated)
           setApplied(null) // reapply the validated version
           modal.success({ title: t('documents.actions.validatedTitle'), content: t('documents.actions.validatedText', { number: validated.number }) })
-          if (id === null) void navigate(paymentPath(direction, validated.id), { replace: true })
+          if (id === null) void navigate(refund ? refundPath(partnerType, validated.id) : paymentPath(direction, validated.id), { replace: true })
         } catch (error) {
           fail(error)
         } finally {
@@ -286,14 +312,15 @@ function PaymentEditor({ direction, id }: { direction: Direction; id: number | n
   const instrument = isInstrumentMethod(method)
   const counting = detail?.counts === true
   const bounced = detail?.instrument?.status === 'BOUNCED'
-  const freeAdvance = detail !== undefined && counting ? detail.unallocated : 0
+  // a refund is fully allocated (REFUND_NOT_ALLOCATED): it never has a free advance
+  const freeAdvance = detail !== undefined && counting && !refund ? detail.unallocated : 0
 
   return (
     <Flex vertical gap={16}>
       <Flex wrap gap={12} align="center" justify="space-between">
         <Flex wrap gap={8} align="center">
           <Typography.Title level={3} style={{ margin: 0 }}>
-            {t(isIn ? 'payments.one.IN' : 'payments.one.OUT')}{' '}
+            {t(refund ? `payments.refunds.title.${partnerType}` : isIn ? 'payments.one.IN' : 'payments.one.OUT')}{' '}
             <span data-testid="document-number">{detail?.number ?? (status === null ? t('documents.newDraft') : t('documents.noNumber'))}</span>
           </Typography.Title>
           {status !== null && <DocumentStatusTag status={status} />}
@@ -341,15 +368,15 @@ function PaymentEditor({ direction, id }: { direction: Direction; id: number | n
         <Form<PaymentHeader> form={form} layout="vertical" disabled={!editable} onValuesChange={() => setDirty(true)}>
           <Row gutter={16}>
             <Col {...half}>
-              <Form.Item name={partnerField} label={t(isIn ? 'documents.fields.customer' : 'documents.fields.supplier')} rules={[{ required: true, message: t('validation.required') }]}>
-                {isIn ? (
+              <Form.Item name={partnerField} label={t(customerPartner ? 'documents.fields.customer' : 'documents.fields.supplier')} rules={[{ required: true, message: t('validation.required') }]}>
+                {customerPartner ? (
                   <CustomerSelect
                     aria-label={t('documents.fields.customer')}
                     currentLabel={detail?.partner.name}
                     onChange={() => setAllocations({})}
                   />
                 ) : (
-                  <SupplierSelect currentLabel={detail?.partner.name} />
+                  <SupplierSelect currentLabel={detail?.partner.name} onChange={() => setAllocations({})} />
                 )}
               </Form.Item>
             </Col>
@@ -479,14 +506,18 @@ function PaymentEditor({ direction, id }: { direction: Direction; id: number | n
                     key: 'doc',
                     title: t('payments.allocations.document'),
                     render: (_v, a) =>
-                      a.targetType === 'OPENING_BALANCE' ? t('payments.allocations.openingBalance') : `${a.number ?? ''}${a.supplierInvoiceNumber ? ` (${a.supplierInvoiceNumber})` : ''}`,
+                      a.targetType === 'OPENING_BALANCE'
+                        ? t('payments.allocations.openingBalance')
+                        : a.targetType === 'ADVANCE'
+                          ? t('payments.refunds.advanceOf', { number: a.number ?? '' })
+                          : `${a.number ?? ''}${a.supplierInvoiceNumber ? ` (${a.supplierInvoiceNumber})` : ''}`,
                   },
                   { key: 'docDate', title: t('documents.fields.docDate'), render: (_v, a) => formatDate(a.docDate) },
                   { key: 'amount', title: t('payments.allocations.amount'), align: 'end', render: (_v, a) => formatMoney(a.amount, detail.currency) },
                   {
                     key: 'action',
                     render: (_v, a) =>
-                      counting && canWrite ? (
+                      counting && canWrite && !refund ? (
                         <Button size="small" type="link" danger onClick={() => void unallocate(a.id)}>
                           {t('payments.allocations.unallocate')}
                         </Button>

@@ -92,7 +92,7 @@ class StockIntegrationTests extends DocumentTestBase {
 			.param(p).query(String.class).single())
 			.as("both legs at the CMUP").isEqualTo("TRANSFER_OUT:-4.000@100.0000,TRANSFER_IN:4.000@100.0000");
 		assertThat(cmup(p)).isEqualByComparingTo("100");
-		assertThat(s.owner().put("/api/stock/transfers/" + t, body("fromDepotId", s.depotId(), "toDepotId", bli,
+		assertThat(s.owner().putCurrent("/api/stock/transfers/" + t, body("fromDepotId", s.depotId(), "toDepotId", bli,
 				"lines", List.of())).code()).isEqualTo("NOT_DRAFT");
 
 		// stock card: running balance per depot + the document number
@@ -171,7 +171,7 @@ class StockIntegrationTests extends DocumentTestBase {
 		Shop s = shop("Stock Levels");
 		long low = product(s, "LOW", s.tva19());
 		long ok = product(s, "OK", s.tva19());
-		s.owner().put("/api/masterdata/products/" + low, body("code", "LOW", "nameFr", "Produit bas", "baseUnitId", s.unitId(),
+		s.owner().putCurrent("/api/masterdata/products/" + low, body("code", "LOW", "nameFr", "Produit bas", "baseUnitId", s.unitId(),
 				"taxRateId", s.tva19(), "minStock", 10));
 		receipt(s, line(low, "3", "5"), line(ok, "30", "5"));
 
@@ -192,7 +192,7 @@ class StockIntegrationTests extends DocumentTestBase {
 		assertThat(s.owner().post("/api/stock/transfers/" + t1 + "/validate").code()).isEqualTo("INSUFFICIENT_STOCK");
 		JsonNode company = s.owner().get("/api/settings/company").body();
 		assertThat(company.at("/allowNegativeStock").asBoolean()).isFalse();
-		Res put = s.owner().put("/api/settings/company", body("legalName", company.at("/legalName").asString(),
+		Res put = s.owner().putCurrent("/api/settings/company", body("legalName", company.at("/legalName").asString(),
 				"taxRegime", "NORMAL", "allowNegativeStock", true));
 		assertThat(put.at("/allowNegativeStock").asBoolean()).isTrue();
 		assertThat(s.owner().post("/api/stock/transfers/" + t1 + "/validate").status()).isEqualTo(200);

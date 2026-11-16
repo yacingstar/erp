@@ -48,7 +48,8 @@ public final class PaymentDto {
 			@Positive Long treasuryAccountId, @Size(max = FieldLimits.CODE) String instrumentNumber,
 			@Size(max = FieldLimits.NAME) String instrumentBank, LocalDate instrumentDueDate,
 			@Size(max = FieldLimits.NAME) String drawerName, @Size(max = FieldLimits.NOTES) String notes,
-			@Size(max = MAX_ALLOCATIONS) List<@Valid @NotNull AllocationRequest> allocations, Boolean autoAllocate) {
+			@Size(max = MAX_ALLOCATIONS) List<@Valid @NotNull AllocationRequest> allocations, Boolean autoAllocate,
+			Long version) {
 
 		public Request {
 			instrumentNumber = Inputs.clean(instrumentNumber);
@@ -60,9 +61,35 @@ public final class PaymentDto {
 
 	}
 
-	/** One target: exactly one of invoiceId (a validated invoice of the partner) / openingBalanceId. */
+	/**
+	 * One target, exactly one of: {@code invoiceId} (a validated invoice of the partner), {@code openingBalanceId};
+	 * for a REFUND (OUT to a customer, IN from a supplier): {@code creditNoteId} (a validated credit note of the
+	 * partner on an invoice paid too much) or {@code refundedPaymentId} (an earlier payment whose advance is paid back).
+	 */
 	public record AllocationRequest(@Positive Long invoiceId, @Positive Long openingBalanceId,
+			@Positive Long creditNoteId, @Positive Long refundedPaymentId,
 			@NotNull @DecimalMin("0.01") @Digits(integer = 16, fraction = 2) BigDecimal amount) {
+
+		/** A normal allocation (invoice or opening balance). */
+		public static AllocationRequest of(Long invoiceId, Long openingBalanceId, BigDecimal amount) {
+			return new AllocationRequest(invoiceId, openingBalanceId, null, null, amount);
+		}
+
+		int targetCount() {
+			return (invoiceId == null ? 0 : 1) + (openingBalanceId == null ? 0 : 1) + (creditNoteId == null ? 0 : 1)
+					+ (refundedPaymentId == null ? 0 : 1);
+		}
+
+		String targetField() {
+			return invoiceId != null ? "invoiceId" : openingBalanceId != null ? "openingBalanceId"
+					: creditNoteId != null ? "creditNoteId" : "refundedPaymentId";
+		}
+
+		Long targetId() {
+			return invoiceId != null ? invoiceId : openingBalanceId != null ? openingBalanceId
+					: creditNoteId != null ? creditNoteId : refundedPaymentId;
+		}
+
 	}
 
 	/** Allocate more of a VALIDATED payment (its advance): explicit targets, or {@code autoAllocate}. */
@@ -106,8 +133,10 @@ public final class PaymentDto {
 	}
 
 	/**
-	 * @param counts      VALIDATED and not BOUNCED: it lowers the partner's debt
-	 * @param unallocated amount - allocations: the advance (an "avance" of the partner)
+	 * @param counts      VALIDATED and not BOUNCED: it lowers the partner's debt (a refund: raises it)
+	 * @param refund      a refund (OUT to a customer / IN from a supplier, prompt 24)
+	 * @param refunded    counting refunds that paid back part of this payment's advance
+	 * @param unallocated amount - allocations - refunded: the advance (an "avance" of the partner)
 	 * @param movements   the treasury movements of this payment (and their reversals)
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
@@ -115,7 +144,8 @@ public final class PaymentDto {
 			String method, BigDecimal amount, String currency, Partner partner, AccountRef treasuryAccount,
 			Instrument instrument, List<Allocation> allocations, BigDecimal allocated, BigDecimal unallocated,
 			boolean counts, List<MovementRef> movements, String notes, Instant validatedAt, Long validatedBy,
-			Instant cancelledAt, Long cancelledBy, String cancelReason, Instant createdAt, Instant updatedAt) {
+			Instant cancelledAt, Long cancelledBy, String cancelReason, Instant createdAt, Instant updatedAt,
+			long version, boolean refund, BigDecimal refunded) {
 	}
 
 	/** @param type CUSTOMER or SUPPLIER */
@@ -130,10 +160,11 @@ public final class PaymentDto {
 			Instant depositedAt, Instant clearedAt, Instant bouncedAt, String bounceReason) {
 	}
 
-	/** @param targetType INVOICE or OPENING_BALANCE */
+	/** @param targetType INVOICE, OPENING_BALANCE; for a refund CREDIT_NOTE or ADVANCE (refundedPaymentId) */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record Allocation(long id, String targetType, Long invoiceId, Long openingBalanceId, String number,
-			String supplierInvoiceNumber, LocalDate docDate, LocalDate dueDate, BigDecimal amount) {
+	public record Allocation(long id, String targetType, Long invoiceId, Long openingBalanceId, Long creditNoteId,
+			Long refundedPaymentId, String number, String supplierInvoiceNumber, LocalDate docDate, LocalDate dueDate,
+			BigDecimal amount) {
 	}
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
@@ -144,8 +175,9 @@ public final class PaymentDto {
 	/**
 	 * Something of the partner still to pay, oldest due first (the order of "auto-allocate").
 	 *
-	 * @param type      INVOICE or OPENING_BALANCE (its "due date" = its balance date)
-	 * @param remaining total - credited - paid
+	 * @param type      INVOICE or OPENING_BALANCE (its "due date" = its balance date); refund items (GET
+	 *                  /refund-items): CREDIT_NOTE or ADVANCE (a payment), {@code paid} = already used / refunded
+	 * @param remaining total - credited - paid (refund items: what can still be refunded)
 	 */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record OpenItem(String type, long id, String number, String supplierInvoiceNumber, LocalDate docDate,

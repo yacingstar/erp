@@ -267,7 +267,7 @@ class ImportIntegrationTests extends IntegrationTestBase {
 		long gros = idOf("price_level", t.companyId(), "name", "Gros");
 		long id = owner.post("/api/masterdata/products", body("code", "U1", "nameFr", "Ancien nom", "nameAr", "قديم",
 				"barcode", "5550001", "baseUnitId", pcs, "taxRateId", tva, "minStock", 3)).id();
-		owner.put("/api/masterdata/products/" + id + "/prices", java.util.Map.of("prices", List.of(
+		owner.putCurrent("/api/masterdata/products/" + id + "/prices", java.util.Map.of("prices", List.of(
 				body("priceLevelId", gros, "priceHt", 10))));
 
 		byte[] file = xlsx(PRODUCT_HEADERS, List.of(

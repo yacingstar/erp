@@ -63,7 +63,7 @@ class CounterSalePaymentRecorder implements CounterSalePayments {
 		PaymentDto.Request request = new PaymentDto.Request(Payment.IN, customerId, null, date, paid.method(), amount,
 				accountId, paid.instrumentNumber(), paid.instrumentBank(), paid.instrumentDueDate(),
 				paid.drawerName(), "Vente comptoir",
-				List.of(new PaymentDto.AllocationRequest(invoiceId, null, amount)), false);
+				List.of(PaymentDto.AllocationRequest.of(invoiceId, null, amount)), false, null);
 		Payment payment = drafts.createDraft(request, false);
 		actions.validateLocked(payment);
 		return new Recorded(payment.getId(), payment.getNumber());

@@ -8,6 +8,7 @@ import java.util.Set;
 import dz.erp.backend.payments.treasury.TreasuryAccount;
 import dz.erp.backend.payments.treasury.TreasuryAccounts;
 import dz.erp.backend.payments.treasury.TreasuryLedger;
+import dz.erp.backend.platform.AuditTrail;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.web.ApiException;
 import dz.erp.backend.shared.web.Errors;
@@ -39,8 +40,11 @@ public class PaymentInstruments {
 
 	private final TreasuryLedger ledger;
 
+	private final AuditTrail audit;
+
 	PaymentInstruments(PaymentRepository payments, PaymentReads reads, TreasuryAccounts accounts,
-			TreasuryLedger ledger) {
+			TreasuryLedger ledger, AuditTrail audit) {
+		this.audit = audit;
 		this.payments = payments;
 		this.reads = reads;
 		this.accounts = accounts;
@@ -122,8 +126,13 @@ public class PaymentInstruments {
 			ledger.reversePayment(p.getId(), "Impayé " + p.getInstrumentNumber() + " · " + p.getNumber(),
 					accounts::byId);
 		}
+		String before = p.getInstrumentStatus();
 		p.bounce(reason);
 		payments.flush();
+		audit.record("payment", p.getId(), "PAYMENT_BOUNCE", AuditTrail.values("instrumentStatus", before),
+				AuditTrail.values("number", p.getNumber(), "direction", p.getDirection(), "method", p.getMethod(),
+						"instrumentNumber", p.getInstrumentNumber(), "amount", p.getAmount(), "instrumentStatus",
+						p.getInstrumentStatus(), "bounceReason", reason));
 		return reads.detail(p);
 	}
 

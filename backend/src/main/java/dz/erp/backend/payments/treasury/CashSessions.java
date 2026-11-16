@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import jakarta.persistence.EntityManager;
 
+import dz.erp.backend.platform.AuditTrail;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.sales.SalesReceivables;
 import dz.erp.backend.shared.persistence.Specs;
@@ -71,8 +72,11 @@ public class CashSessions {
 
 	private final TreasuryLedger ledger;
 
+	private final AuditTrail audit;
+
 	CashSessions(CashSessionRepository sessions, TreasuryAccounts accounts, CompanyDirectory companies,
-			SalesReceivables receivables, EntityManager entityManager, JdbcClient jdbc, TreasuryLedger ledger) {
+			SalesReceivables receivables, EntityManager entityManager, JdbcClient jdbc, TreasuryLedger ledger, AuditTrail audit) {
+		this.audit = audit;
 		this.ledger = ledger;
 		this.sessions = sessions;
 		this.accounts = accounts;
@@ -101,6 +105,9 @@ public class CashSessions {
 			session.openingAdjustment(ledger.postAdjustment(account, gap, OPENING_LABEL).id());
 			sessions.flush();
 		}
+		audit.record("cash_session", session.getId(), "CASH_SESSION_OPEN", null, AuditTrail.values("accountId",
+				account.getId(), "accountCode", account.getCode(), "balance", balance, "openingAmount", opening,
+				"difference", gap));
 		return dto(session, account);
 	}
 
@@ -184,6 +191,10 @@ public class CashSessions {
 		session.close(expected, r.countedAmount(), currentUserId(), r.notes());
 		sessions.flush();
 		entityManager.refresh(session);                      // difference is computed by the database
+		audit.record("cash_session", session.getId(), "CASH_SESSION_CLOSE", AuditTrail.values("status", "OPEN"),
+				AuditTrail.values("accountId", account.getId(), "accountCode", account.getCode(), "openingAmount",
+						session.getOpeningAmount(), "expectedAmount", expected, "countedAmount", r.countedAmount(),
+						"difference", difference, "status", "CLOSED"));
 		return dto(session, account);
 	}
 

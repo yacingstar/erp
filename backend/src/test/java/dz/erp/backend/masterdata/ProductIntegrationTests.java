@@ -63,7 +63,7 @@ class ProductIntegrationTests extends IntegrationTestBase {
 		assertThat(db.sql("SELECT cost_price FROM product WHERE id = ?").param(id).query(java.math.BigDecimal.class)
 			.single()).isEqualByComparingTo("0");
 
-		Res updated = owner.put("/api/masterdata/products/" + id, product(r, "P100", "nameFr", "Lait 1L",
+		Res updated = owner.putCurrent("/api/masterdata/products/" + id, product(r, "P100", "nameFr", "Lait 1L",
 				"taxRateId", r.tva9(), "costPrice", 55));
 		assertThat(updated.status()).isEqualTo(200);
 		assertThat(updated.at("/nameFr").asString()).isEqualTo("Lait 1L");
@@ -119,12 +119,12 @@ class ProductIntegrationTests extends IntegrationTestBase {
 		Res productVsPackaging = owner.post("/api/masterdata/products", product(r, "D", "barcode", "222"));
 		assertThat(productVsPackaging.code()).isEqualTo("DUPLICATE_BARCODE");
 		assertThat(productVsPackaging.at("/details/usedByPackagingId").asLong()).isEqualTo(cartonId);
-		assertThat(owner.put("/api/masterdata/products/" + b, product(r, "B", "barcode", "222")).code())
+		assertThat(owner.putCurrent("/api/masterdata/products/" + b, product(r, "B", "barcode", "222")).code())
 			.isEqualTo("DUPLICATE_BARCODE");
 		assertThat(owner.post("/api/masterdata/products/" + b + "/packagings",
 				body("name", "Pack", "qtyPerPackage", 6, "barcode", "222")).code()).isEqualTo("DUPLICATE_BARCODE");
 
-		assertThat(owner.put("/api/masterdata/products/" + a, product(r, "A", "barcode", "111")).status())
+		assertThat(owner.putCurrent("/api/masterdata/products/" + a, product(r, "A", "barcode", "111")).status())
 			.as("a product keeps its own barcode").isEqualTo(200);
 		assertThat(owner.put("/api/masterdata/products/" + a + "/packagings/" + cartonId,
 				body("name", "Carton de 12", "qtyPerPackage", 12, "barcode", "222")).status()).isEqualTo(200);
@@ -196,7 +196,7 @@ class ProductIntegrationTests extends IntegrationTestBase {
 		long carton = owner.post("/api/masterdata/products/" + id + "/packagings",
 				body("name", "Carton de 12", "qtyPerPackage", 12, "barcode", "6130000003010")).id();
 
-		Res put = owner.put("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
+		Res put = owner.putCurrent("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
 				body("priceLevelId", r.gros(), "packagingId", null, "priceHt", 30),
 				body("priceLevelId", r.detail(), "packagingId", null, "priceHt", 35.5),
 				body("priceLevelId", r.gros(), "packagingId", carton, "priceHt", 340))));
@@ -243,7 +243,7 @@ class ProductIntegrationTests extends IntegrationTestBase {
 		assertThat(owner.get("/api/masterdata/products/lookup").code()).isEqualTo("VALIDATION_ERROR");
 
 		// PUT replaces the grid: cells not given are removed
-		owner.put("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
+		owner.putCurrent("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
 				body("priceLevelId", r.gros(), "packagingId", null, "priceHt", 31))));
 		JsonNode after = owner.get("/api/masterdata/products/" + id + "/prices").body();
 		assertThat(after.at("/rows/0/prices/0/priceHt").decimalValue()).isEqualByComparingTo("31");
@@ -253,13 +253,13 @@ class ProductIntegrationTests extends IntegrationTestBase {
 		assertThat(db.sql("SELECT count(*) FROM product_price WHERE product_id = ?").param(id).query(Long.class).single())
 			.isEqualTo(1);
 
-		Res badLevel = owner.put("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
+		Res badLevel = owner.putCurrent("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
 				body("priceLevelId", 999999, "packagingId", null, "priceHt", 1))));
 		assertThat(badLevel.code()).isEqualTo("INVALID_REFERENCE");
-		Res twice = owner.put("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
+		Res twice = owner.putCurrent("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
 				body("priceLevelId", r.gros(), "priceHt", 1), body("priceLevelId", r.gros(), "priceHt", 2))));
 		assertThat(twice.code()).isEqualTo("VALIDATION_ERROR");
-		Res negative = owner.put("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
+		Res negative = owner.putCurrent("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
 				body("priceLevelId", r.gros(), "priceHt", -1))));
 		assertThat(negative.code()).isEqualTo("VALIDATION_ERROR");
 
@@ -287,9 +287,9 @@ class ProductIntegrationTests extends IntegrationTestBase {
 		assertThat(cashier.get("/api/masterdata/products/lookup?q=CP1").at("/0").has("costPrice")).isFalse();
 		assertThat(cashier.get("/api/masterdata/products/" + id + "/prices").status()).isEqualTo(200);
 		assertThat(cashier.post("/api/masterdata/products", product(r, "CP2")).status()).isEqualTo(403);
-		assertThat(cashier.put("/api/masterdata/products/" + id, product(r, "CP1")).status()).isEqualTo(403);
+		assertThat(cashier.putCurrent("/api/masterdata/products/" + id, product(r, "CP1")).status()).isEqualTo(403);
 		assertThat(cashier.post("/api/masterdata/products/" + id + "/archive").status()).isEqualTo(403);
-		assertThat(cashier.put("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of())).status())
+		assertThat(cashier.putCurrent("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of())).status())
 			.isEqualTo(403);
 
 		Api manager = login(createUser(t, t.companyId(), SystemRole.MANAGER), PASSWORD);
@@ -298,7 +298,7 @@ class ProductIntegrationTests extends IntegrationTestBase {
 		assertThat(manager.get("/api/masterdata/products").at("/items/0/costPrice").decimalValue())
 			.isEqualByComparingTo("12.5");
 		assertThat(manager.post("/api/masterdata/products", product(r, "CP2")).status()).isEqualTo(201);
-		assertThat(manager.put("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
+		assertThat(manager.putCurrent("/api/masterdata/products/" + id + "/prices", Map.of("prices", List.of(
 				body("priceLevelId", r.gros(), "priceHt", 20)))).status()).isEqualTo(200);
 		assertThat(db.sql("SELECT cost_price FROM product WHERE id = ?").param(id).query(java.math.BigDecimal.class)
 			.single()).as("untouched by the API").isEqualByComparingTo("12.5");

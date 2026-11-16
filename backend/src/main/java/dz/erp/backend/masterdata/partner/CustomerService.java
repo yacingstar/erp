@@ -1,7 +1,9 @@
 package dz.erp.backend.masterdata.partner;
 
 import dz.erp.backend.masterdata.reference.PriceLevelService;
+import dz.erp.backend.platform.AuditTrail;
 import dz.erp.backend.shared.persistence.ArchiveFilter;
+import dz.erp.backend.shared.persistence.Versions;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.shared.web.PageResponse;
@@ -27,7 +29,10 @@ public class CustomerService {
 
 	private final PriceLevelService priceLevels;
 
-	CustomerService(CustomerRepository customers, PriceLevelService priceLevels) {
+	private final AuditTrail audit;
+
+	CustomerService(CustomerRepository customers, PriceLevelService priceLevels, AuditTrail audit) {
+		this.audit = audit;
 		this.customers = customers;
 		this.priceLevels = priceLevels;
 	}
@@ -56,8 +61,15 @@ public class CustomerService {
 		return customers.save(new Customer(scope, fields, withLevel(terms, null)));
 	}
 
-	public Customer update(long id, PartnerFields fields, CustomerTerms terms) {
-		Customer customer = find(id);
+	/**
+	 * PUT of the form: the row is locked and {@code version} must be the current one (409 STALE_VERSION). A change of
+	 * the credit limit or the price level writes an audit row (CUSTOMER_CREDIT_TERMS: old → new).
+	 */
+	public Customer update(long id, PartnerFields fields, CustomerTerms terms, Long version) {
+		Customer customer = customers.findForUpdateByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound);
+		Versions.check(customer.getVersion(), version);
+		CustomerTerms before = customer.terms();
 		if (customers.existsByCompanyIdAndCodeAndIdNot(customer.getCompanyId(), fields.code(), id)) {
 			throw Errors.duplicateCode(fields.code());
 		}
@@ -67,6 +79,17 @@ public class CustomerService {
 		}
 		customer.apply(fields, withLevel(terms, customer.getPriceLevelId()));
 		customers.flush();
+		CustomerTerms after = customer.terms();
+		boolean limitChanged = before.creditLimit() == null ? after.creditLimit() != null
+				: after.creditLimit() == null || before.creditLimit().compareTo(after.creditLimit()) != 0;
+		boolean levelChanged = !java.util.Objects.equals(before.priceLevelId(), after.priceLevelId());
+		if (limitChanged || levelChanged) {
+			audit.record("customer", customer.getId(), "CUSTOMER_CREDIT_TERMS",
+					AuditTrail.values("code", customer.getCode(), "creditLimit", before.creditLimit(), "priceLevelId",
+							before.priceLevelId(), "priceLevel", priceLevelName(before.priceLevelId())),
+					AuditTrail.values("code", customer.getCode(), "creditLimit", after.creditLimit(), "priceLevelId",
+							after.priceLevelId(), "priceLevel", priceLevelName(after.priceLevelId())));
+		}
 		return customer;
 	}
 
@@ -92,6 +115,10 @@ public class CustomerService {
 		}
 		priceLevels.requireUsable(terms.priceLevelId(), currentLevelId, "priceLevelId");
 		return terms;
+	}
+
+	private String priceLevelName(Long id) {
+		return id == null ? null : priceLevels.get(id).getName();
 	}
 
 	private Customer find(long id) {

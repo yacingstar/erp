@@ -23,7 +23,10 @@ public enum SystemRole {
 	/** Everything. */
 	OWNER("OWNER", "Propriétaire", EnumSet.allOf(Permission.class)),
 
-	/** Runs the business day to day: everything except managing users and company settings. */
+	/**
+	 * Runs the business day to day: everything except managing users and EDITING company settings (it reads them:
+	 * platform.settings.view, V22).
+	 */
 	MANAGER("MANAGER", "Gérant", except(USERS_MANAGE, SETTINGS_EDIT)),
 
 	/** Counter sales and cash collection; no cost prices, no document validation outside the counter. */

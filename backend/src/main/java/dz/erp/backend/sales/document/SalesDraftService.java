@@ -16,6 +16,7 @@ import dz.erp.backend.masterdata.ProductCatalog.PackagingInfo;
 import dz.erp.backend.masterdata.ProductCatalog.ProductInfo;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.sales.stampduty.StampDutyRules;
+import dz.erp.backend.shared.persistence.Versions;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.DepotAccess;
 import dz.erp.backend.shared.time.AlgeriaTime;
@@ -110,9 +111,20 @@ public class SalesDraftService {
 		return doc;
 	}
 
+	/**
+	 * PUT = the whole draft. The row is locked and {@code request.version} must be the current one (optimistic
+	 * locking, 409 STALE_VERSION: someone else saved, validated or deleted it since the screen was loaded).
+	 */
 	public SalesDto.Detail update(long id, SalesDto.Request request) {
-		SalesDocument doc = findDraft(id);
+		SalesDocument doc = documents.findForUpdateByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound);
+		DepotAccess.requireReadable(doc.getDepotId());
+		Versions.check(doc.getVersion(), request.version());
+		if (!doc.isDraft()) {
+			throw Errors.notDraft(doc.getStatus());
+		}
 		SalesAccess.requireEdit(doc.getDocType());
+		doc.touch();
 		if (!doc.getDocType().equals(request.docType())) {
 			throw Errors.validation("docType", "ne peut pas changer");
 		}
@@ -157,7 +169,7 @@ public class SalesDraftService {
 		SalesDto.Request draft = new SalesDto.Request(request.targetType(), proforma.getCustomerId(),
 				request.depotId() == null ? proforma.getDepotId() : request.depotId(), request.docDate(), null,
 				proforma.getGlobalDiscountPct(), invoice ? proforma.getPaymentMethod() : null, proforma.getId(),
-				List.of(), null, proforma.getNotes(), copied);
+				List.of(), null, proforma.getNotes(), copied, null);
 		return create(draft);
 	}
 

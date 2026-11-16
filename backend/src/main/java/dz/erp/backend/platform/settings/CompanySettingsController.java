@@ -25,10 +25,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * <pre>
- * GET    /api/settings/company        the current company's information          platform.settings.edit
+ * GET    /api/settings/company        the current company's information          platform.settings.view or edit
  * PUT    /api/settings/company        (whole object)                              platform.settings.edit
  * POST   /api/settings/company/logo   multipart "file": PNG / JPEG, max 500 KB    platform.settings.edit
- * GET    /api/settings/company/logo   the image (404 NOT_FOUND: no logo)          platform.settings.edit
+ * GET    /api/settings/company/logo   the image (404 NOT_FOUND: no logo)          platform.settings.view or edit
  * DELETE /api/settings/company/logo   → 204                                       platform.settings.edit
  * </pre>
  */
@@ -46,7 +46,7 @@ class CompanySettingsController {
 	}
 
 	@GetMapping
-	@PreAuthorize(SettingsAccess.EDIT)
+	@PreAuthorize(SettingsAccess.VIEW)
 	CompanySettingsDto.Response get() {
 		return service.get();
 	}
@@ -65,7 +65,7 @@ class CompanySettingsController {
 	}
 
 	@GetMapping("/logo")
-	@PreAuthorize(SettingsAccess.EDIT)
+	@PreAuthorize(SettingsAccess.VIEW)
 	ResponseEntity<byte[]> logo() {
 		CompanyLogoService.Logo logo = logos.get().orElseThrow(Errors::notFound);
 		return ResponseEntity.ok()

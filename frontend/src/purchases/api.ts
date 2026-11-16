@@ -28,6 +28,8 @@ export const purchasesApi = {
   remove: (id: number) => api.delete(`${BASE}/${id}`),
   validate: (id: number) => api.post<PurchaseDetail>(`${BASE}/${id}/validate`),
   cancel: (id: number, reason: string) => api.post<PurchaseDetail>(`${BASE}/${id}/cancel`, { reason }),
+  /** ORDER partly received: close the remaining quantity (« Soldée », purchases.cancel) */
+  close: (id: number, reason: string) => api.post<PurchaseDetail>(`${BASE}/${id}/close`, { reason }),
   addLandedCost: (id: number, body: LandedCostRequest) => api.post<PurchaseDetail>(`${BASE}/${id}/landed-costs`, body),
   updateLandedCost: (id: number, costId: number, body: LandedCostRequest) =>
     api.put<PurchaseDetail>(`${BASE}/${id}/landed-costs/${costId}`, body),

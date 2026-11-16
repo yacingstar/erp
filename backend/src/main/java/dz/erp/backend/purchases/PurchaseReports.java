@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 
 import dz.erp.backend.masterdata.ProductCatalog;
 import dz.erp.backend.masterdata.SupplierDirectory;
+import dz.erp.backend.purchases.document.PurchaseTaxes;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.DepotScope;
 import dz.erp.backend.shared.time.Period;
@@ -98,7 +99,10 @@ public class PurchaseReports {
 
 	private final SupplierDirectory suppliers;
 
-	PurchaseReports(JdbcClient jdbc, ProductCatalog catalog, SupplierDirectory suppliers) {
+	private final PurchaseTaxes taxes;
+
+	PurchaseReports(JdbcClient jdbc, ProductCatalog catalog, SupplierDirectory suppliers, PurchaseTaxes taxes) {
+		this.taxes = taxes;
 		this.jdbc = jdbc;
 		this.catalog = catalog;
 		this.suppliers = suppliers;
@@ -204,8 +208,8 @@ public class PurchaseReports {
 		Map<String, Object> params = params(new Filter(period, null, null));
 		String depots = DepotScope.condition("d.depot_id", null, params);
 		return jdbc.sql("""
-				SELECT DISTINCT l.tax_rate_pct FROM purchase_document d
-				  JOIN purchase_document_line l ON l.company_id = d.company_id AND l.document_id = d.id
+				SELECT DISTINCT t.tax_rate_pct FROM purchase_document d
+				  JOIN purchase_document_tax t ON t.company_id = d.company_id AND t.document_id = d.id
 				 WHERE d.company_id = :company AND d.status = 'VALIDATED' AND d.doc_type IN ('INVOICE', 'CREDIT_NOTE')
 				   AND d.doc_date BETWEEN :from AND :to""" + depots + " ORDER BY 1")
 			.params(params)
@@ -259,22 +263,16 @@ public class PurchaseReports {
 			if (heads.isEmpty()) {
 				return;
 			}
-			Map<Long, TreeMap<BigDecimal, BigDecimal>> rateTotals = new HashMap<>();
-			jdbc.sql("""
-					SELECT document_id, tax_rate_pct, SUM(line_total_ht) AS total FROM purchase_document_line
-					 WHERE company_id = :company AND document_id IN (:ids) GROUP BY document_id, tax_rate_pct""")
-				.param("company", base.get("company"))
-				.param("ids", heads.stream().map(Head::id).toList())
-				.query(rs -> {
-					rateTotals.computeIfAbsent(rs.getLong("document_id"), k -> new TreeMap<>())
-						.put(rs.getBigDecimal("tax_rate_pct").setScale(2), rs.getBigDecimal("total"));
-				});
+			// TVA per rate: the breakdown STORED at validation (purchase_document_tax, V21), never recomputed
+			Map<Long, List<PurchaseTaxes.Row>> stored = taxes.of(heads.stream().map(Head::id).toList());
 			for (Head h : heads) {
 				BigDecimal sign = "CREDIT_NOTE".equals(h.docType()) ? BigDecimal.ONE.negate() : BigDecimal.ONE;
 				sink.accept(new JournalDocument(h.id(), h.docType(), h.number(), h.docDate(), h.sourceNumber(),
 						h.supplierInvoiceNumber(), h.supplierInvoiceDate(), h.name(), h.nif(), h.rc(), h.ai(),
 						h.paymentMethod(), h.regime(),
-						rateAmounts(rateTotals.getOrDefault(h.id(), new TreeMap<>()), h.globalDiscount(), sign),
+						stored.getOrDefault(h.id(), List.of()).stream()
+							.map(t -> new RateAmount(t.ratePct(), t.baseHt().multiply(sign), t.tva().multiply(sign)))
+							.toList(),
 						h.ht().multiply(sign), h.tva().multiply(sign), h.stamp().multiply(sign), h.ttc().multiply(sign),
 						h.currency()));
 			}
@@ -285,20 +283,6 @@ public class PurchaseReports {
 		}
 	}
 
-	private static List<RateAmount> rateAmounts(TreeMap<BigDecimal, BigDecimal> totalsByRate, BigDecimal globalDiscount,
-			BigDecimal sign) {
-		List<BigDecimal> rates = new ArrayList<>(totalsByRate.keySet());
-		List<BigDecimal> sums = rates.stream().map(totalsByRate::get).toList();
-		boolean nothing = sums.stream().allMatch(v -> v.signum() == 0) || globalDiscount.signum() == 0;
-		List<BigDecimal> shares = nothing ? sums.stream().map(v -> ZERO).toList() : Allocation.spread(globalDiscount, sums);
-		List<RateAmount> out = new ArrayList<>(rates.size());
-		for (int i = 0; i < rates.size(); i++) {
-			BigDecimal baseHt = sums.get(i).subtract(shares.get(i));
-			BigDecimal tva = baseHt.multiply(rates.get(i)).divide(HUNDRED).setScale(2, RoundingMode.HALF_UP);
-			out.add(new RateAmount(rates.get(i), baseHt.multiply(sign), tva.multiply(sign)));
-		}
-		return out;
-	}
 
 	/**
 	 * TVA deductible in the period, per rate: the journal's documents validated while the company was NORMAL

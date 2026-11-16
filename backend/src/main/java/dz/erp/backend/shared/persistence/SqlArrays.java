@@ -27,6 +27,11 @@ public final class SqlArrays {
 		return array("numeric", array);
 	}
 
+	public static AbstractSqlTypeValue text(Collection<String> values) {
+		String[] array = values.toArray(String[]::new);
+		return array("text", array);
+	}
+
 	public static AbstractSqlTypeValue bool(Collection<Boolean> values) {
 		Boolean[] array = values.toArray(Boolean[]::new);
 		return array("boolean", array);

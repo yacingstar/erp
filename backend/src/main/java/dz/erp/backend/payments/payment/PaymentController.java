@@ -50,6 +50,8 @@ import org.springframework.web.bind.annotation.RestController;
  * POST   /api/payments/payments/{id}/clear  {treasuryAccountId?}  → CLEARED (+ movement)   IN: receive, OUT: pay
  * POST   /api/payments/payments/{id}/bounce {reason}  → BOUNCED (+ reversal if cleared)        payments.cancel
  * GET    /api/payments/open-items?partnerType=CUSTOMER|SUPPLIER&partnerId=   what is left to pay   payments.view
+ * GET    /api/payments/refund-items?partnerType=CUSTOMER|SUPPLIER&partnerId= what a refund can pay back (credit
+ *                                                                         notes on over-paid invoices, advances)
  * </pre>
  * Sort of the list: paymentDate (default, newest first), number, amount, createdAt. Instruments: instrumentDueDate
  * (default, soonest first), paymentDate, amount.
@@ -189,6 +191,14 @@ class PaymentController {
 	PaymentDto.OpenItems openItems(@RequestParam @Pattern(regexp = "CUSTOMER|SUPPLIER") String partnerType,
 			@RequestParam @Positive long partnerId) {
 		return reads.openItems(partnerType, partnerId);
+	}
+
+	/** Refunds (prompt 24): OUT to a customer / IN from a supplier are allocated to these items. */
+	@GetMapping("/refund-items")
+	@PreAuthorize(PaymentAccess.VIEW)
+	PaymentDto.OpenItems refundItems(@RequestParam @Pattern(regexp = "CUSTOMER|SUPPLIER") String partnerType,
+			@RequestParam @Positive long partnerId) {
+		return reads.refundItems(partnerType, partnerId);
 	}
 
 }

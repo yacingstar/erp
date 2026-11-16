@@ -133,6 +133,8 @@ export interface TransferDetail {
   cancelReason: string | null
   createdAt: string
   updatedAt: string
+  /** optimistic locking (V22): sent back by the PUT; another value = 409 STALE_VERSION */
+  version: number
 }
 
 export interface TransferRequest {
@@ -189,6 +191,8 @@ export interface CountDetail {
   validatedAt: string | null
   createdAt: string
   updatedAt: string
+  /** optimistic locking (V22): sent back by the PUT; another value = 409 STALE_VERSION */
+  version: number
 }
 
 export interface CountRequest {

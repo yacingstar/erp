@@ -73,10 +73,13 @@ public class PaymentReads {
 
 	private final JdbcClient jdbc;
 
+	private final RefundTargets refundTargets;
+
 	PaymentReads(PaymentRepository payments, PaymentAllocations allocations, PaymentTargets targets,
 			CustomerDirectory customers, SupplierDirectory suppliers, TreasuryAccounts accounts,
 			SalesReceivables receivables, PurchasePayables payables, OpeningBalances openingBalances,
-			JdbcClient jdbc) {
+			JdbcClient jdbc, RefundTargets refundTargets) {
+		this.refundTargets = refundTargets;
 		this.payments = payments;
 		this.allocations = allocations;
 		this.targets = targets;
@@ -163,11 +166,36 @@ public class PaymentReads {
 		return new PaymentDto.OpenItems(partnerType, partnerId, items, total, advances(in, partnerId));
 	}
 
-	/** Unallocated part of the partner's counting payments (its advances, "avances"). */
+	/**
+	 * What a REFUND of the partner can pay back (prompt 24): its credit notes on invoices paid too much and its
+	 * advances, oldest first, with what can still be refunded ({@code remaining}). 404 for another company's partner.
+	 */
+	public PaymentDto.OpenItems refundItems(String partnerType, long partnerId) {
+		boolean customer = OpeningBalances.CUSTOMER.equals(partnerType);
+		if (customer ? customers.customer(partnerId).isEmpty() : suppliers.supplier(partnerId).isEmpty()) {
+			throw Errors.notFound();
+		}
+		List<PaymentDto.OpenItem> items = refundTargets.open(customer, partnerId).stream()
+			.map(t -> new PaymentDto.OpenItem(t.type(), t.id(), t.number(), t.supplierInvoiceNumber(), t.docDate(),
+					t.dueDate(), t.total(), t.credited(), t.paid(), t.remaining()))
+			.toList();
+		BigDecimal total = items.stream().map(PaymentDto.OpenItem::remaining).reduce(BigDecimal.ZERO, BigDecimal::add);
+		return new PaymentDto.OpenItems(partnerType, partnerId, items, total, advances(customer, partnerId));
+	}
+
+	/**
+	 * Unallocated part of the partner's counting payments (its advances, "avances"): IN of a customer / OUT of a
+	 * supplier, minus their allocations and the counting refunds that paid part of them back.
+	 */
 	public BigDecimal advances(boolean in, long partnerId) {
 		return jdbc.sql("""
 				SELECT COALESCE(SUM(p.amount - COALESCE((SELECT SUM(a.amount) FROM payment_allocation a
-				                                          WHERE a.company_id = p.company_id AND a.payment_id = p.id), 0)), 0)
+				                                          WHERE a.company_id = p.company_id AND a.payment_id = p.id), 0)
+				                             - COALESCE((SELECT SUM(a.amount) FROM payment_allocation a
+				                                           JOIN payment r ON r.company_id = a.company_id AND r.id = a.payment_id
+				                                          WHERE a.company_id = p.company_id AND a.refunded_payment_id = p.id
+				                                            AND r.status = 'VALIDATED'
+				                                            AND r.instrument_status IS DISTINCT FROM 'BOUNCED'), 0)), 0)
 				  FROM payment p
 				 WHERE p.company_id = :company AND p.%s = :partner AND p.direction = :direction AND %s"""
 				.formatted(in ? "customer_id" : "supplier_id", PaymentAllocations.COUNTING))
@@ -194,6 +222,8 @@ public class PaymentReads {
 		List<PaymentDto.Allocation> allocs = allocationsOf(p);
 		BigDecimal allocated = allocs.stream().map(PaymentDto.Allocation::amount).reduce(BigDecimal.ZERO,
 				BigDecimal::add);
+		BigDecimal refunded = p.isRefund() ? BigDecimal.ZERO
+				: allocations.refundsOfPayments(List.of(p.getId())).getOrDefault(p.getId(), BigDecimal.ZERO);
 		List<PaymentDto.MovementRef> movements = jdbc.sql("""
 				SELECT id, treasury_account_id, kind, amount, movement_date, cash_session_id, reversal_of_movement_id
 				  FROM treasury_movement WHERE company_id = ? AND payment_id = ? ORDER BY id""")
@@ -204,13 +234,13 @@ public class PaymentReads {
 			.list();
 		return new PaymentDto.Detail(p.getId(), p.getDirection(), p.getStatus(), p.getNumber(), p.getPaymentDate(),
 				p.getMethod(), p.getAmount(), p.getCurrency(), partner, account, instrument, allocs, allocated,
-				p.getAmount().subtract(allocated), p.counts(), movements, p.getNotes(), p.getValidatedAt(),
+				p.getAmount().subtract(allocated).subtract(refunded), p.counts(), movements, p.getNotes(), p.getValidatedAt(),
 				p.getValidatedBy(), p.getCancelledAt(), p.getCancelledBy(), p.getCancelReason(), p.getCreatedAt(),
-				p.getUpdatedAt());
+				p.getUpdatedAt(), p.getVersion(), p.isRefund(), refunded);
 	}
 
 	PaymentDto.Partner partner(Payment p) {
-		if (p.isIn()) {
+		if (p.isCustomer()) {
 			CustomerDirectory.CustomerInfo c = customers.customer(p.getCustomerId()).orElseThrow();
 			return new PaymentDto.Partner(OpeningBalances.CUSTOMER, c.id(), c.code(), c.name());
 		}
@@ -220,7 +250,7 @@ public class PaymentReads {
 
 	/** The CURRENT customer / supplier data, as copied onto the payment at validation. */
 	Payment.PartnerSnapshot snapshot(Payment p) {
-		if (p.isIn()) {
+		if (p.isCustomer()) {
 			CustomerDirectory.CustomerInfo c = customers.customer(p.getCustomerId()).orElseThrow();
 			return new Payment.PartnerSnapshot(c.name(), c.address(), c.wilaya(), c.rc(), c.nif(), c.nis(), c.ai());
 		}
@@ -240,28 +270,63 @@ public class PaymentReads {
 				invoiceIds.add(r.purchaseDocumentId());
 			}
 		});
-		Map<Long, SalesReceivables.InvoiceInfo> sales = p.isIn() ? receivables.invoices(invoiceIds).stream()
+		if (p.isRefund()) {
+			return refundAllocationsOf(p, rows);
+		}
+		Map<Long, SalesReceivables.InvoiceInfo> sales = p.isCustomer() ? receivables.invoices(invoiceIds).stream()
 			.collect(Collectors.toMap(SalesReceivables.InvoiceInfo::id, Function.identity())) : Map.of();
-		Map<Long, PurchasePayables.InvoiceInfo> purchases = p.isIn() ? Map.of() : payables.invoices(invoiceIds).stream()
-			.collect(Collectors.toMap(PurchasePayables.InvoiceInfo::id, Function.identity()));
-		OpeningBalances.Info opening = p.isIn() ? openingBalances.ofCustomer(p.getCustomerId()).orElse(null)
+		Map<Long, PurchasePayables.InvoiceInfo> purchases = p.isCustomer() ? Map.of()
+				: payables.invoices(invoiceIds).stream()
+					.collect(Collectors.toMap(PurchasePayables.InvoiceInfo::id, Function.identity()));
+		OpeningBalances.Info opening = p.isCustomer() ? openingBalances.ofCustomer(p.getCustomerId()).orElse(null)
 				: openingBalances.ofSupplier(p.getSupplierId()).orElse(null);
 		return rows.stream().map(r -> {
 			if (r.openingBalanceId() != null) {
 				LocalDate date = opening != null && opening.id() == r.openingBalanceId() ? opening.balanceDate() : null;
 				return new PaymentDto.Allocation(r.id(), PaymentTargets.OPENING_BALANCE, null, r.openingBalanceId(),
-						null, null, date, date, r.amount());
+						null, null, null, null, date, date, r.amount());
 			}
 			if (r.salesDocumentId() != null) {
 				SalesReceivables.InvoiceInfo i = sales.get(r.salesDocumentId());
-				return new PaymentDto.Allocation(r.id(), PaymentTargets.INVOICE, r.salesDocumentId(), null,
+				return new PaymentDto.Allocation(r.id(), PaymentTargets.INVOICE, r.salesDocumentId(), null, null, null,
 						i == null ? null : i.number(), null, i == null ? null : i.docDate(),
 						i == null ? null : i.dueDate(), r.amount());
 			}
 			PurchasePayables.InvoiceInfo i = purchases.get(r.purchaseDocumentId());
-			return new PaymentDto.Allocation(r.id(), PaymentTargets.INVOICE, r.purchaseDocumentId(), null,
+			return new PaymentDto.Allocation(r.id(), PaymentTargets.INVOICE, r.purchaseDocumentId(), null, null, null,
 					i == null ? null : i.number(), i == null ? null : i.supplierInvoiceNumber(),
 					i == null ? null : i.docDate(), i == null ? null : i.dueDate(), r.amount());
+		}).toList();
+	}
+
+	/** The allocations of a refund: credit notes (number, date) and the payments whose advance it pays back. */
+	private List<PaymentDto.Allocation> refundAllocationsOf(Payment p, List<PaymentAllocations.Row> rows) {
+		Map<Long, String[]> notes = new HashMap<>();
+		if (p.isCustomer()) {
+			receivables.customerCreditNotes(p.getCustomerId()).forEach(c -> notes.put(c.id(),
+					new String[] { c.number(), null, c.docDate().toString() }));
+		}
+		else {
+			payables.supplierCreditNotes(p.getSupplierId()).forEach(c -> notes.put(c.id(),
+					new String[] { c.number(), c.supplierInvoiceNumber(), c.docDate().toString() }));
+		}
+		List<Long> paymentIds = rows.stream().map(PaymentAllocations.Row::refundedPaymentId).filter(Objects::nonNull)
+			.toList();
+		Map<Long, Payment> refunded = paymentIds.isEmpty() ? Map.of()
+				: payments.findByCompanyIdAndIdIn(p.getCompanyId(), paymentIds).stream()
+					.collect(Collectors.toMap(Payment::getId, Function.identity()));
+		return rows.stream().map(r -> {
+			if (r.refundedPaymentId() != null) {
+				Payment o = refunded.get(r.refundedPaymentId());
+				LocalDate date = o == null ? null : o.getPaymentDate();
+				return new PaymentDto.Allocation(r.id(), RefundTargets.ADVANCE, null, null, null, r.refundedPaymentId(),
+						o == null ? null : o.getNumber(), null, date, date, r.amount());
+			}
+			long noteId = p.isCustomer() ? r.salesDocumentId() : r.purchaseDocumentId();
+			String[] n = notes.get(noteId);
+			LocalDate date = n == null ? null : LocalDate.parse(n[2]);
+			return new PaymentDto.Allocation(r.id(), RefundTargets.CREDIT_NOTE, null, null, noteId, null,
+					n == null ? null : n[0], n == null ? null : n[1], date, date, r.amount());
 		}).toList();
 	}
 
@@ -281,8 +346,8 @@ public class PaymentReads {
 			.filter(Objects::nonNull).collect(Collectors.toSet()));
 		return p -> {
 			BigDecimal a = allocated.getOrDefault(p.getId(), BigDecimal.ZERO);
-			String code = p.isIn() ? cs.get(p.getCustomerId()).code() : ss.get(p.getSupplierId()).code();
-			String name = p.isIn() ? cs.get(p.getCustomerId()).name() : ss.get(p.getSupplierId()).name();
+			String code = p.isCustomer() ? cs.get(p.getCustomerId()).code() : ss.get(p.getSupplierId()).code();
+			String name = p.isCustomer() ? cs.get(p.getCustomerId()).name() : ss.get(p.getSupplierId()).name();
 			return new PaymentDto.ListItem(p.getId(), p.getDirection(), p.getStatus(), p.getNumber(),
 					p.getPaymentDate(), p.getMethod(), p.getAmount(), p.getCurrency(), p.partnerId(), code, name,
 					p.getTreasuryAccountId(), p.getInstrumentNumber(), p.getInstrumentDueDate(),
@@ -296,7 +361,8 @@ public class PaymentReads {
 		Map<Long, SupplierDirectory.SupplierInfo> ss = suppliers.suppliers(list.stream().map(Payment::getSupplierId)
 			.filter(Objects::nonNull).collect(Collectors.toSet()));
 		Map<Long, String> out = new HashMap<>();
-		list.forEach(p -> out.put(p.getId(), p.isIn() ? cs.get(p.getCustomerId()).name() : ss.get(p.getSupplierId()).name()));
+		list.forEach(p -> out.put(p.getId(), p.isCustomer() ? cs.get(p.getCustomerId()).name()
+				: ss.get(p.getSupplierId()).name()));
 		return out;
 	}
 

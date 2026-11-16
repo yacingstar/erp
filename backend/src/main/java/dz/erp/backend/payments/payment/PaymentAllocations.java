@@ -35,9 +35,13 @@ public class PaymentAllocations {
 	/** The SQL condition of a counting payment, on alias {@code p}. */
 	public static final String COUNTING = "p.status = 'VALIDATED' AND p.instrument_status IS DISTINCT FROM 'BOUNCED'";
 
-	/** One allocation row. Target: exactly one of salesDocumentId, purchaseDocumentId, openingBalanceId. */
+	/**
+	 * One allocation row. Target: exactly one of salesDocumentId, purchaseDocumentId, openingBalanceId,
+	 * refundedPaymentId (V22). A refund points to a CREDIT_NOTE (sales / purchase document id) or to the payment whose
+	 * advance it pays back.
+	 */
 	public record Row(long id, long paymentId, Long salesDocumentId, Long purchaseDocumentId, Long openingBalanceId,
-			BigDecimal amount) {
+			Long refundedPaymentId, BigDecimal amount) {
 	}
 
 	private final JdbcClient jdbc;
@@ -49,12 +53,14 @@ public class PaymentAllocations {
 	@Transactional(readOnly = true)
 	public List<Row> ofPayment(long paymentId) {
 		return jdbc.sql("""
-				SELECT id, payment_id, sales_document_id, purchase_document_id, opening_balance_id, amount
+				SELECT id, payment_id, sales_document_id, purchase_document_id, opening_balance_id, refunded_payment_id,
+				       amount
 				  FROM payment_allocation WHERE company_id = ? AND payment_id = ? ORDER BY id""")
 			.params(CompanyScope.current().companyId(), paymentId)
 			.query((rs, i) -> new Row(rs.getLong("id"), rs.getLong("payment_id"),
 					rs.getObject("sales_document_id", Long.class), rs.getObject("purchase_document_id", Long.class),
-					rs.getObject("opening_balance_id", Long.class), rs.getBigDecimal("amount")))
+					rs.getObject("opening_balance_id", Long.class), rs.getObject("refunded_payment_id", Long.class),
+					rs.getBigDecimal("amount")))
 			.list();
 	}
 
@@ -68,6 +74,30 @@ public class PaymentAllocations {
 	@Transactional(readOnly = true)
 	public Map<Long, BigDecimal> paidPurchaseInvoices(Collection<Long> ids) {
 		return sums("purchase_document_id", ids);
+	}
+
+	/** Sales CREDIT NOTE id → refunds (counting payments OUT to the customer) allocated to it. */
+	@Transactional(readOnly = true)
+	public Map<Long, BigDecimal> refundedSalesCreditNotes(Collection<Long> ids) {
+		return sums("sales_document_id", ids);
+	}
+
+	/** Supplier CREDIT NOTE id → refunds (counting payments IN from the supplier) allocated to it. */
+	@Transactional(readOnly = true)
+	public Map<Long, BigDecimal> refundedPurchaseCreditNotes(Collection<Long> ids) {
+		return sums("purchase_document_id", ids);
+	}
+
+	/** Payment id → counting refunds that pay back (part of) its advance. */
+	@Transactional(readOnly = true)
+	public Map<Long, BigDecimal> refundsOfPayments(Collection<Long> ids) {
+		return sums("refunded_payment_id", ids);
+	}
+
+	/** True when a counting refund points to this payment (it can't be cancelled: cancel the refund first). */
+	@Transactional(readOnly = true)
+	public boolean hasCountingRefunds(long paymentId) {
+		return !refundsOfPayments(List.of(paymentId)).isEmpty();
 	}
 
 	/** Opening balance id → allocations of counting payments. */

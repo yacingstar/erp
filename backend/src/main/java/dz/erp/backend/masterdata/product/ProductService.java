@@ -1,5 +1,6 @@
 package dz.erp.backend.masterdata.product;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -20,8 +21,10 @@ import dz.erp.backend.masterdata.reference.TaxRateService;
 import dz.erp.backend.masterdata.reference.Unit;
 import dz.erp.backend.masterdata.reference.UnitRepository;
 import dz.erp.backend.masterdata.reference.UnitService;
+import dz.erp.backend.platform.AuditTrail;
 import dz.erp.backend.shared.persistence.ArchiveFilter;
 import dz.erp.backend.shared.persistence.Specs;
+import dz.erp.backend.shared.persistence.Versions;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.shared.web.PageResponse;
@@ -73,9 +76,12 @@ public class ProductService {
 
 	private final ProductFamilyRepository families;
 
+	private final AuditTrail audit;
+
 	ProductService(ProductRepository products, ProductPackagingRepository packagings, Barcodes barcodes,
 			TaxRateService taxRateService, UnitService unitService, ProductFamilyService familyService,
-			TaxRateRepository taxRates, UnitRepository units, ProductFamilyRepository families) {
+			TaxRateRepository taxRates, UnitRepository units, ProductFamilyRepository families, AuditTrail audit) {
+		this.audit = audit;
 		this.products = products;
 		this.packagings = packagings;
 		this.barcodes = barcodes;
@@ -143,11 +149,34 @@ public class ProductService {
 		return detail(product);
 	}
 
-	public ProductDto.Detail update(long id, ProductData data) {
-		Product product = find(id);
+	/**
+	 * PUT of the form: the row is locked and {@code version} must be the current one (409 STALE_VERSION). A change of
+	 * a COST-RELEVANT field writes an audit row (PRODUCT_COST_FIELDS, only the fields that changed): the TVA rate
+	 * (deductible or not, part of an IFU company's cost), the base unit (stock and CMUP are per base unit), lot / expiry
+	 * tracking (which lots the cost is booked on).
+	 */
+	public ProductDto.Detail update(long id, ProductData data, Long version) {
+		Product product = products.findForUpdateByIdAndCompanyId(id, CompanyScope.current().companyId())
+			.orElseThrow(Errors::notFound);
+		Versions.check(product.getVersion(), version);
 		checkProduct(product.getCompanyId(), data, product);
+		java.util.Map<String, Object> before = AuditTrail.values("taxRateId", product.getTaxRateId(), "baseUnitId",
+				product.getBaseUnitId(), "trackLots", product.isTrackLots(), "trackExpiry", product.isTrackExpiry());
 		product.apply(data);
 		products.flush();                                   // send the UPDATE now: updatedAt is then up to date
+		java.util.Map<String, Object> after = AuditTrail.values("taxRateId", product.getTaxRateId(), "baseUnitId",
+				product.getBaseUnitId(), "trackLots", product.isTrackLots(), "trackExpiry", product.isTrackExpiry());
+		java.util.Map<String, Object> oldChanged = AuditTrail.values("code", product.getCode());
+		java.util.Map<String, Object> newChanged = AuditTrail.values("code", product.getCode());
+		before.forEach((key, value) -> {
+			if (!java.util.Objects.equals(value, after.get(key))) {
+				oldChanged.put(key, value);
+				newChanged.put(key, after.get(key));
+			}
+		});
+		if (oldChanged.size() > 1) {
+			audit.record("product", product.getId(), "PRODUCT_COST_FIELDS", oldChanged, newChanged);
+		}
 		return detail(product);
 	}
 
@@ -206,7 +235,15 @@ public class ProductService {
 			barcodes.requireFree(packaging.getCompanyId(), request.barcode(),
 					new Barcodes.Owner(productId, packagingId));
 		}
+		BigDecimal oldQty = packaging.getQtyPerPackage();
 		packaging.change(request.name(), request.qtyPerPackage(), request.barcode());
+		if (oldQty.compareTo(request.qtyPerPackage()) != 0) {
+			// the quantity per package converts every packaged quantity (and price) to the base unit: cost-relevant
+			audit.record("product", productId, "PACKAGING_QTY_CHANGE",
+					AuditTrail.values("packagingId", packagingId, "name", packaging.getName(), "qtyPerPackage", oldQty),
+					AuditTrail.values("packagingId", packagingId, "name", packaging.getName(), "qtyPerPackage",
+							request.qtyPerPackage()));
+		}
 		return ProductDto.Packaging.of(packaging);
 	}
 
@@ -250,7 +287,7 @@ public class ProductService {
 				p.getTaxRateId(), taxRate.getCode(), taxRate.getRate(), p.getMinStock(), p.isTrackLots(),
 				p.isTrackExpiry(), p.getNotes(), p.isActive(),
 				MasterDataAccess.canSeeCostPrice() ? p.getCostPrice() : null, packs, p.getCreatedAt(),
-				p.getUpdatedAt());
+				p.getUpdatedAt(), p.getVersion());
 	}
 
 	/** Names of the small reference tables, loaded once per request (a few dozen rows each). */

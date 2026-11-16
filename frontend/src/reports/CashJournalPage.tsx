@@ -2,7 +2,7 @@
  * Rapports > Journal de caisse (reports.finance): one cash box, one period. The balance before the period, then
  * every movement (in / out, running balance), every session opening (opening amount) and closing (expected,
  * counted, difference), the totals and the closing balance; « Exporter (Excel) » writes the same rows.
- * The cash boxes come from the treasury accounts list (treasury.view).
+ * The cash boxes come from GET /reports/cash-journal/accounts (reports.finance is enough, prompt 24).
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Alert, Button, DatePicker, Descriptions, Flex, Select, Table, Typography, type TableColumnsType } from 'antd'
@@ -16,7 +16,6 @@ import { formatDateTime } from '../format/date'
 import { formatMoney } from '../format/number'
 import { currentLanguage } from '../i18n'
 import { errorMessage } from '../i18n/errorMessage'
-import { useActiveAccounts } from '../payments/api'
 import { exportUrl, REPORTS_KEY, reportParams, reportsApi, type ReportFilters } from './api'
 import { currentMonth } from './reportLogic'
 import type { CashJournalRow } from './types'
@@ -26,8 +25,12 @@ export default function CashJournalPage() {
   const { me } = useSession()
   const [search] = useSearchParams()
   const month = currentMonth()
-  const accounts = useActiveAccounts()
-  const cashBoxes = (accounts.data ?? []).filter((a) => a.kind === 'CASH')
+  const accounts = useQuery({
+    queryKey: [...REPORTS_KEY, 'cash-journal', 'accounts'],
+    queryFn: ({ signal }) => reportsApi.cashJournalAccounts(signal),
+    staleTime: 30_000,
+  })
+  const cashBoxes = accounts.data ?? []
   const [filters, setFilters] = useState<ReportFilters>({
     from: search.get('from') ?? month.from,
     to: search.get('to') ?? month.to,

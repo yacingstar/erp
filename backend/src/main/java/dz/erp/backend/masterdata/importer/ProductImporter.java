@@ -28,10 +28,14 @@ import dz.erp.backend.masterdata.reference.TaxRateRepository;
 import dz.erp.backend.masterdata.reference.Unit;
 import dz.erp.backend.masterdata.reference.UnitRepository;
 import dz.erp.backend.platform.Permission;
+import dz.erp.backend.shared.persistence.SqlArrays;
 import dz.erp.backend.shared.security.CompanyScope;
+import dz.erp.backend.shared.security.CurrentUser;
+import dz.erp.backend.shared.security.CurrentUserContext;
 import dz.erp.backend.shared.web.Errors;
 import dz.erp.backend.shared.web.FieldLimits;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,8 +73,8 @@ class ProductImporter {
 	/** Header of a price column: "Prix " + the level name ("Prix Gros"). */
 	static final String PRICE_PREFIX = "Prix ";
 
-	/** Flush + clear the persistence context every N rows, so 20 000 rows don't stay in memory. */
-	private static final int BATCH = 200;
+	/** Rows written per SQL statement (unnest arrays), see {@link #apply}. */
+	private static final int CHUNK = 1000;
 
 	private final ProductRepository products;
 
@@ -90,9 +94,12 @@ class ProductImporter {
 
 	private final EntityManager entityManager;
 
+	private final JdbcClient jdbc;
+
 	ProductImporter(ProductRepository products, ProductPackagingRepository packagings, ProductPriceRepository prices,
 			ProductFamilyRepository families, UnitRepository units, TaxRateRepository taxRates,
-			PriceLevelService priceLevels, Barcodes barcodes, EntityManager entityManager) {
+			PriceLevelService priceLevels, Barcodes barcodes, EntityManager entityManager, JdbcClient jdbc) {
+		this.jdbc = jdbc;
 		this.products = products;
 		this.packagings = packagings;
 		this.prices = prices;
@@ -271,6 +278,15 @@ class ProductImporter {
 
 	// ---------- writes (commit only, all rows valid) ----------
 
+	/**
+	 * The writes of a valid file, in the caller's transaction (all or nothing). Prompt 24 (item 7): 20 000 products with
+	 * 3 prices and a packaging took 151 s row by row through JPA; they are now written with JdbcClient, {@value #CHUNK}
+	 * rows per statement ({@code INSERT ... SELECT FROM unnest(arrays)}, {@code UPDATE ... FROM unnest(arrays)}). Same
+	 * rules as before: only the checked plans are written, a new product gets every column of the row, an existing one
+	 * only the non-empty cells (COALESCE = the old {@code pick}), prices are inserted or changed per level, the
+	 * packaging is inserted or its quantity / barcode changed. The audit columns are filled like a JPA save (created_*
+	 * / updated_* = now and the importing user; version = 1 for a new product, +1 for an updated one).
+	 */
 	private void apply(CompanyScope scope, List<Plan> plans, List<String> familiesToCreate,
 			Map<String, ProductFamily> existingFamilies) {
 		Map<String, Long> familyIdByName = new HashMap<>();
@@ -278,72 +294,142 @@ class ProductImporter {
 		for (String name : familiesToCreate) {
 			familyIdByName.put(lower(name), families.save(new ProductFamily(scope, name, null)).getId());
 		}
+		entityManager.flush();                               // the families exist before the products point to them
+		Long user = CurrentUserContext.current().map(CurrentUser::userId).orElse(null);
+		for (int from = 0; from < plans.size(); from += CHUNK) {
+			List<Plan> chunk = plans.subList(from, Math.min(plans.size(), from + CHUNK));
+			Map<String, Long> idByCode = new HashMap<>();
+			insertProducts(scope, user, chunk.stream().filter(p -> p.existingId() == null).toList(), familyIdByName,
+					idByCode);
+			updateProducts(scope, user, chunk.stream().filter(p -> p.existingId() != null).toList(), familyIdByName);
+			chunk.stream().filter(p -> p.existingId() != null).forEach(p -> idByCode.put(p.code(), p.existingId()));
+			upsertPrices(scope, user, chunk, idByCode);
+			writePackagings(scope, user, chunk, idByCode);
+		}
+	}
 
-		int done = 0;
+	private void insertProducts(CompanyScope scope, Long user, List<Plan> plans, Map<String, Long> familyIdByName,
+			Map<String, Long> idByCode) {
+		if (plans.isEmpty()) {
+			return;
+		}
+		jdbc.sql("""
+				INSERT INTO product (tenant_id, company_id, code, barcode, name_fr, name_ar, family_id, base_unit_id,
+				                     tax_rate_id, min_stock, track_lots, track_expiry, version, created_by, updated_by)
+				SELECT :tenant, :company, r.code, r.barcode, r.name_fr, r.name_ar, r.family_id, r.unit_id, r.tax_rate_id,
+				       r.min_stock, FALSE, FALSE, 1, :user, :user
+				  FROM unnest(:codes, :barcodes, :namesFr, :namesAr, :familyIds, :unitIds, :taxRateIds, :minStocks)
+				       AS r(code, barcode, name_fr, name_ar, family_id, unit_id, tax_rate_id, min_stock)
+				RETURNING id, code""")
+			.param("tenant", scope.tenantId().value())
+			.param("company", scope.companyId())
+			.param("user", user, java.sql.Types.BIGINT)
+			.param("codes", SqlArrays.text(plans.stream().map(Plan::code).toList()))
+			.param("barcodes", SqlArrays.text(plans.stream().map(Plan::barcode).toList()))
+			.param("namesFr", SqlArrays.text(plans.stream().map(Plan::nameFr).toList()))
+			.param("namesAr", SqlArrays.text(plans.stream().map(Plan::nameAr).toList()))
+			.param("familyIds", SqlArrays.bigint(plans.stream()
+				.map(p -> p.family() == null ? null : familyIdByName.get(lower(p.family()))).toList()))
+			.param("unitIds", SqlArrays.bigint(plans.stream().map(Plan::unitId).toList()))
+			.param("taxRateIds", SqlArrays.bigint(plans.stream().map(Plan::taxRateId).toList()))
+			.param("minStocks", SqlArrays.numeric(plans.stream()
+				.map(p -> p.minStock() == null ? BigDecimal.ZERO : p.minStock()).toList()))
+			.query((rs, i) -> idByCode.put(rs.getString("code"), rs.getLong("id")))
+			.list();
+	}
+
+	private void updateProducts(CompanyScope scope, Long user, List<Plan> plans, Map<String, Long> familyIdByName) {
+		if (plans.isEmpty()) {
+			return;
+		}
+		jdbc.sql("""
+				UPDATE product p
+				   SET barcode = COALESCE(r.barcode, p.barcode), name_fr = COALESCE(r.name_fr, p.name_fr),
+				       name_ar = COALESCE(r.name_ar, p.name_ar), family_id = COALESCE(r.family_id, p.family_id),
+				       base_unit_id = COALESCE(r.unit_id, p.base_unit_id),
+				       tax_rate_id = COALESCE(r.tax_rate_id, p.tax_rate_id), min_stock = COALESCE(r.min_stock, p.min_stock),
+				       version = p.version + 1, updated_at = now(), updated_by = :user
+				  FROM unnest(:ids, :barcodes, :namesFr, :namesAr, :familyIds, :unitIds, :taxRateIds, :minStocks)
+				       AS r(id, barcode, name_fr, name_ar, family_id, unit_id, tax_rate_id, min_stock)
+				 WHERE p.company_id = :company AND p.id = r.id""")
+			.param("company", scope.companyId())
+			.param("user", user, java.sql.Types.BIGINT)
+			.param("ids", SqlArrays.bigint(plans.stream().map(Plan::existingId).toList()))
+			.param("barcodes", SqlArrays.text(plans.stream().map(Plan::barcode).toList()))
+			.param("namesFr", SqlArrays.text(plans.stream().map(Plan::nameFr).toList()))
+			.param("namesAr", SqlArrays.text(plans.stream().map(Plan::nameAr).toList()))
+			.param("familyIds", SqlArrays.bigint(plans.stream()
+				.map(p -> p.family() == null ? null : familyIdByName.get(lower(p.family()))).toList()))
+			.param("unitIds", SqlArrays.bigint(plans.stream().map(Plan::unitId).toList()))
+			.param("taxRateIds", SqlArrays.bigint(plans.stream().map(Plan::taxRateId).toList()))
+			.param("minStocks", SqlArrays.numeric(plans.stream().map(Plan::minStock).toList()))
+			.update();
+	}
+
+	/** Base-unit prices per level: inserted, or changed when the product already has one for that level. */
+	private void upsertPrices(CompanyScope scope, Long user, List<Plan> plans, Map<String, Long> idByCode) {
+		List<Long> productIds = new ArrayList<>();
+		List<Long> levelIds = new ArrayList<>();
+		List<BigDecimal> values = new ArrayList<>();
 		for (Plan plan : plans) {
-			Long familyId = plan.family() == null ? null : familyIdByName.get(lower(plan.family()));
-			long productId;
-			if (plan.existingId() == null) {
-				ProductData data = new ProductData(plan.code(), plan.barcode(), plan.nameFr(), plan.nameAr(), familyId,
-						plan.unitId(), plan.taxRateId(), plan.minStock(), false, false, null);
-				productId = products.save(new Product(scope, data)).getId();
-			}
-			else {
-				Product product = products.findByIdAndCompanyId(plan.existingId(), scope.companyId()).orElseThrow();
-				product.apply(merge(product, plan, familyId));
-				productId = product.getId();
-			}
-			savePrices(scope, productId, plan);
-			savePackaging(scope, productId, plan);
-			if (++done % BATCH == 0) {
-				entityManager.flush();
-				entityManager.clear();
-			}
+			plan.prices().forEach((levelId, price) -> {
+				productIds.add(idByCode.get(plan.code()));
+				levelIds.add(levelId);
+				values.add(price);
+			});
 		}
-		entityManager.flush();
-	}
-
-	/** Update: start from the product as it is, take only the non-empty cells of the row. */
-	private static ProductData merge(Product p, Plan plan, Long familyId) {
-		return new ProductData(p.getCode(), pick(plan.barcode(), p.getBarcode()), pick(plan.nameFr(), p.getNameFr()),
-				pick(plan.nameAr(), p.getNameAr()), familyId != null ? familyId : p.getFamilyId(),
-				pick(plan.unitId(), p.getBaseUnitId()), pick(plan.taxRateId(), p.getTaxRateId()),
-				pick(plan.minStock(), p.getMinStock()), p.isTrackLots(), p.isTrackExpiry(), p.getNotes());
-	}
-
-	private void savePrices(CompanyScope scope, long productId, Plan plan) {
-		if (plan.prices().isEmpty()) {
+		if (productIds.isEmpty()) {
 			return;
 		}
-		Map<Long, ProductPrice> existing = new HashMap<>();
-		if (plan.existingId() != null) {
-			prices.findByCompanyIdAndProductId(scope.companyId(), productId).stream()
-				.filter(p -> p.getPackagingId() == null)
-				.forEach(p -> existing.put(p.getPriceLevelId(), p));
-		}
-		plan.prices().forEach((levelId, price) -> {
-			ProductPrice row = existing.get(levelId);
-			if (row == null) {
-				prices.save(new ProductPrice(scope, productId, levelId, null, price));
-			}
-			else {
-				row.changePrice(price);
-			}
-		});
+		jdbc.sql("""
+				INSERT INTO product_price (tenant_id, company_id, product_id, price_level_id, packaging_id, price_ht,
+				                           created_by, updated_by)
+				SELECT :tenant, :company, r.product_id, r.level_id, NULL, r.price, :user, :user
+				  FROM unnest(:products, :levels, :prices) AS r(product_id, level_id, price)
+				ON CONFLICT ON CONSTRAINT product_price_product_id_price_level_id_packaging_id_key
+				DO UPDATE SET price_ht = EXCLUDED.price_ht, updated_at = now(), updated_by = EXCLUDED.updated_by
+				 WHERE product_price.price_ht IS DISTINCT FROM EXCLUDED.price_ht""")
+			.param("tenant", scope.tenantId().value())
+			.param("company", scope.companyId())
+			.param("user", user, java.sql.Types.BIGINT)
+			.param("products", SqlArrays.bigint(productIds))
+			.param("levels", SqlArrays.bigint(levelIds))
+			.param("prices", SqlArrays.numeric(values))
+			.update();
 	}
 
-	private void savePackaging(CompanyScope scope, long productId, Plan plan) {
-		if (plan.packName() == null) {
-			return;
+	/** The row's packaging: a new one, or the existing one (same name) with its quantity / barcode taken. */
+	private void writePackagings(CompanyScope scope, Long user, List<Plan> plans, Map<String, Long> idByCode) {
+		List<Plan> created = plans.stream().filter(p -> p.packName() != null && p.existingPackagingId() == null).toList();
+		if (!created.isEmpty()) {
+			jdbc.sql("""
+					INSERT INTO product_packaging (tenant_id, company_id, product_id, name, qty_per_package, barcode,
+					                               created_by, updated_by)
+					SELECT :tenant, :company, r.product_id, r.name, r.qty, r.barcode, :user, :user
+					  FROM unnest(:products, :names, :qtys, :barcodes) AS r(product_id, name, qty, barcode)""")
+				.param("tenant", scope.tenantId().value())
+				.param("company", scope.companyId())
+				.param("user", user, java.sql.Types.BIGINT)
+				.param("products", SqlArrays.bigint(created.stream().map(p -> idByCode.get(p.code())).toList()))
+				.param("names", SqlArrays.text(created.stream().map(Plan::packName).toList()))
+				.param("qtys", SqlArrays.numeric(created.stream().map(Plan::packQty).toList()))
+				.param("barcodes", SqlArrays.text(created.stream().map(Plan::packBarcode).toList()))
+				.update();
 		}
-		if (plan.existingPackagingId() == null) {
-			packagings.save(new ProductPackaging(scope, productId, plan.packName(), plan.packQty(), plan.packBarcode()));
-		}
-		else {
-			ProductPackaging pack = packagings.findByIdAndCompanyId(plan.existingPackagingId(), scope.companyId())
-				.orElseThrow();
-			pack.change(pack.getName(), pick(plan.packQty(), pack.getQtyPerPackage()),
-					pick(plan.packBarcode(), pack.getBarcode()));
+		List<Plan> changed = plans.stream().filter(p -> p.packName() != null && p.existingPackagingId() != null).toList();
+		if (!changed.isEmpty()) {
+			jdbc.sql("""
+					UPDATE product_packaging k
+					   SET qty_per_package = COALESCE(r.qty, k.qty_per_package), barcode = COALESCE(r.barcode, k.barcode),
+					       updated_at = now(), updated_by = :user
+					  FROM unnest(:ids, :qtys, :barcodes) AS r(id, qty, barcode)
+					 WHERE k.company_id = :company AND k.id = r.id""")
+				.param("company", scope.companyId())
+				.param("user", user, java.sql.Types.BIGINT)
+				.param("ids", SqlArrays.bigint(changed.stream().map(Plan::existingPackagingId).toList()))
+				.param("qtys", SqlArrays.numeric(changed.stream().map(Plan::packQty).toList()))
+				.param("barcodes", SqlArrays.text(changed.stream().map(Plan::packBarcode).toList()))
+				.update();
 		}
 	}
 

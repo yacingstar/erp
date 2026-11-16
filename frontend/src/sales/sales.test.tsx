@@ -47,6 +47,7 @@ const RIZ: ProductDetail = {
   packagings: [{ id: 20, name: 'Carton', qtyPerPackage: 12, barcode: '613000', active: true }],
   createdAt: '2026-11-01T10:00:00Z',
   updatedAt: '2026-11-01T10:00:00Z',
+  version: 1,
 }
 
 const SETTINGS: SalesSettings = { maxDiscountPct: 5, documentLanguage: 'BILINGUAL', taxRegime: 'NORMAL', stampDutyBrackets: [] }
@@ -109,6 +110,7 @@ function sale(extra: Partial<SalesDetail> = {}): SalesDetail {
     lines: [serverLine(51, 2, 150)],
     createdAt: '2026-11-14T08:00:00Z',
     updatedAt: '2026-11-14T08:00:00Z',
+    version: 1,
     ...extra,
   }
 }

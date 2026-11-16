@@ -102,6 +102,9 @@ public enum Permission {
 	SETTINGS_EDIT(PermissionGroup.PLATFORM, "platform.settings.edit",
 			"Modifier la société, les dépôts, la numérotation, la TVA et le droit de timbre",
 			"تعديل الشركة والمستودعات والترقيم والرسم على القيمة المضافة وحق الطابع"),
+	SETTINGS_VIEW(PermissionGroup.PLATFORM, "platform.settings.view",
+			"Voir les informations de la société, les dépôts et le droit de timbre (sans modifier)",
+			"الاطلاع على معلومات الشركة والمستودعات وحق الطابع (دون تعديل)"),
 	AUDIT_VIEW(PermissionGroup.PLATFORM, "platform.audit.view", "Voir le journal d'audit",
 			"عرض سجل التدقيق"),
 

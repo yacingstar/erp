@@ -23,8 +23,8 @@ export interface PaymentHeader {
 
 export function headerOf(detail: PaymentDetail): PaymentHeader {
   return {
-    customerId: detail.direction === 'IN' ? detail.partner.id : undefined,
-    supplierId: detail.direction === 'OUT' ? detail.partner.id : undefined,
+    customerId: detail.partner.type === 'CUSTOMER' ? detail.partner.id : undefined,
+    supplierId: detail.partner.type === 'SUPPLIER' ? detail.partner.id : undefined,
     paymentDate: detail.paymentDate,
     method: detail.method,
     amount: detail.amount,
@@ -37,12 +37,21 @@ export function headerOf(detail: PaymentDetail): PaymentHeader {
   }
 }
 
-export function toPaymentRequest(direction: Direction, h: PaymentHeader, allocations: PaymentRequest['allocations']): PaymentRequest {
+/**
+ * @param partnerType CUSTOMER or SUPPLIER: a payment IN of a customer / OUT of a supplier, or a refund (the other
+ *                    direction, prompt 24)
+ */
+export function toPaymentRequest(
+  direction: Direction,
+  h: PaymentHeader,
+  allocations: PaymentRequest['allocations'],
+  partnerType: PartnerType = direction === 'IN' ? 'CUSTOMER' : 'SUPPLIER',
+): PaymentRequest {
   const instrument = isInstrumentMethod(h.method)
   return {
     direction,
-    customerId: direction === 'IN' ? (h.customerId ?? null) : null,
-    supplierId: direction === 'OUT' ? (h.supplierId ?? null) : null,
+    customerId: partnerType === 'CUSTOMER' ? (h.customerId ?? null) : null,
+    supplierId: partnerType === 'SUPPLIER' ? (h.supplierId ?? null) : null,
     paymentDate: h.paymentDate,
     method: h.method,
     amount: h.amount ?? 0,

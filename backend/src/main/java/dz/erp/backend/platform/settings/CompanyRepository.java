@@ -9,6 +9,10 @@ interface CompanyRepository extends Repository<Company, Long> {
 
 	Optional<Company> findById(Long id);
 
+	/** The row locked (SELECT ... FOR UPDATE): two saves of the settings run one after the other (V22 version). */
+	@org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+	Optional<Company> findForUpdateById(Long id);
+
 	Company saveAndFlush(Company company);
 
 }

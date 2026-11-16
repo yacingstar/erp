@@ -45,7 +45,7 @@ class InstrumentIntegrationTests extends PaymentsTestBase {
 		// a received cheque has no account before its deposit
 		assertThat(owner.post(PAYMENTS, paymentIn(c1, "CHEQUE", "1", "treasuryAccountId", bank)).code())
 			.isEqualTo("VALIDATION_ERROR");
-		Res complete = owner.put(PAYMENTS + "/" + incomplete.id(), paymentIn(c1, "CHEQUE", "5000", "instrumentNumber",
+		Res complete = owner.putCurrent(PAYMENTS + "/" + incomplete.id(), paymentIn(c1, "CHEQUE", "5000", "instrumentNumber",
 				"0012345", "instrumentBank", "CPA", "drawerName", "Client Un", "allocations",
 				List.of(toInvoice(i1, "5000"))));
 		assertThat(complete.status()).as("%s", complete.body()).isEqualTo(200);

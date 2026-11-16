@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Button, Select } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -29,6 +30,7 @@ const NEW_SUPPLIER: PartnerFormValues = { code: '', name: '', paymentTermsDays: 
  */
 export function PartnersPage({ kind }: { kind: 'customer' | 'supplier' }) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const { me, hasPermission } = useSession()
   const isCustomer = kind === 'customer'
   const crud = isCustomer ? customers : suppliers
@@ -148,12 +150,14 @@ export function PartnersPage({ kind }: { kind: 'customer' | 'supplier' }) {
         save={(values) => {
           if (isCustomer) {
             const body: CustomerRequest = { ...values }
-            return detail ? customers.update(detail.id, body) : customers.create(body)
+            // PUT with the version of the loaded row (V22)
+            return detail ? customers.update(detail.id, { ...body, version: detail.version }) : customers.create(body)
           }
           const { taxRegime: _t, tvaExempt: _e, priceLevelId: _p, creditLimit: _c, ...rest } = values
           const body: SupplierRequest = rest
-          return detail ? suppliers.update(detail.id, body) : suppliers.create(body)
+          return detail ? suppliers.update(detail.id, { ...body, version: detail.version }) : suppliers.create(body)
         }}
+        onReload={() => queryClient.invalidateQueries({ queryKey: (isCustomer ? customers : suppliers).key })}
         onSaved={() => {
           void archive.refresh()
           drawer.close()

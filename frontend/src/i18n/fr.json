@@ -215,7 +215,14 @@
     "ACCESS_EXISTS": "Cet utilisateur a déjà un accès à ce dépôt (ou à tous les dépôts) de cette société.",
     "SYSTEM_ROLE_READ_ONLY": "Un rôle prédéfini ne peut pas être modifié : dupliquez-le.",
     "ROLE_IN_USE": "Ce rôle est encore donné à {{users}} utilisateur(s) : retirez-le d'abord.",
-    "ROLE_USED_ELSEWHERE": "Ce rôle est utilisé dans une société que vous ne gérez pas."
+    "ROLE_USED_ELSEWHERE": "Ce rôle est utilisé dans une société que vous ne gérez pas.",
+    "STALE_VERSION": "Ce document a été modifié par quelqu'un d'autre : rechargez-le.",
+    "ORDER_CLOSED": "Cette commande est soldée : plus aucune réception n'est possible.",
+    "ORDER_NOT_PARTLY_RECEIVED": "Seule une commande partiellement reçue peut être soldée (rien de reçu : annulez-la).",
+    "NOT_AN_ORDER": "Seule une commande peut être soldée.",
+    "REFUND_NOT_ALLOCATED": "Un remboursement doit être entièrement affecté à des avoirs ou à des avances.",
+    "PAYMENT_HAS_REFUNDS": "Une partie de ce règlement a été remboursée : annulez d'abord le remboursement.",
+    "REFUND_ALLOCATIONS_FIXED": "Les affectations d'un remboursement validé ne changent plus : annulez-le si besoin."
   },
   "list": {
     "search": "Rechercher…",
@@ -322,7 +329,8 @@
     "purchasesReport": "Achats",
     "stockMovesReport": "Mouvements de stock",
     "cashJournal": "Journal de caisse",
-    "accountingExport": "Export comptable"
+    "accountingExport": "Export comptable",
+    "audit": "Journal d'audit"
   },
   "reference": {
     "title": "Référentiels",
@@ -461,7 +469,8 @@
     "logoDeleteTitle": "Supprimer le logo ?",
     "logoSaved": "Logo enregistré",
     "logoTooLarge": "Logo trop volumineux : 500 Ko au maximum.",
-    "logoFormat": "Format non pris en charge : PNG ou JPEG uniquement."
+    "logoFormat": "Format non pris en charge : PNG ou JPEG uniquement.",
+    "readOnly": "Lecture seule : seul un utilisateur avec la permission « Modifier la société » peut changer ces informations."
   },
   "depots": {
     "title": "Dépôts",
@@ -684,7 +693,8 @@
     "receptionStatus": {
       "NOT_RECEIVED": "Non reçue",
       "PARTIALLY_RECEIVED": "Partielle",
-      "FULLY_RECEIVED": "Reçue"
+      "FULLY_RECEIVED": "Reçue",
+      "CLOSED": "Soldée"
     },
     "fields": {
       "supplierInvoiceNumber": "N° facture fournisseur",
@@ -740,6 +750,13 @@
       "saveFirst": "Enregistrez d'abord le brouillon pour ajouter des frais.",
       "saveChangesFirst": "Enregistrez d'abord vos modifications.",
       "total": "dont frais d'approche : {{amount}}"
+    },
+    "close": {
+      "button": "Solder la commande",
+      "title": "Solder le reste de la commande",
+      "text": "Le reste non reçu ne sera plus attendu : plus aucune réception ne pourra utiliser cette commande. Ce qui a été reçu reste reçu.",
+      "done": "Commande soldée.",
+      "closedBecause": "Commande soldée : {{reason}}"
     }
   },
   "stock": {
@@ -1200,7 +1217,8 @@
         "CREDIT_NOTE": "Avoir",
         "PAYMENT": "Règlement",
         "BOUNCE": "Impayé",
-        "CANCELLATION": "Annulation de règlement"
+        "CANCELLATION": "Annulation de règlement",
+        "REFUND": "Remboursement"
       },
       "reference": "Référence",
       "debit": "Débit",
@@ -1231,6 +1249,18 @@
       "remaining": "Reste",
       "delete": "Supprimer le solde initial",
       "deleted": "Solde initial supprimé."
+    },
+    "refunds": {
+      "title": {
+        "CUSTOMER": "Remboursement client",
+        "SUPPLIER": "Remboursement fournisseur"
+      },
+      "new": {
+        "CUSTOMER": "Rembourser un client",
+        "SUPPLIER": "Remboursement d'un fournisseur"
+      },
+      "advanceOf": "Avance {{number}}",
+      "creditNoteTag": "Avoir"
     }
   },
   "choosePassword": {
@@ -1465,6 +1495,85 @@
       "netToPay": "TVA nette à payer : {{amount}}",
       "vatCredit": "Crédit de TVA : {{amount}}",
       "stampCollected": "Droit de timbre collecté (pour information) : {{amount}}"
+    }
+  },
+  "stale": {
+    "title": "Ce document a été modifié par quelqu'un d'autre : recharger ?",
+    "text": "Vos changements non enregistrés seront remplacés par la version enregistrée par l'autre utilisateur.",
+    "reload": "Recharger"
+  },
+  "audit": {
+    "title": "Journal d'audit",
+    "at": "Date",
+    "user": "Utilisateur",
+    "action": "Action",
+    "entity": "Élément",
+    "entityId": "N° interne",
+    "changes": "Changements",
+    "fieldsCount_one": "{{count}} champ",
+    "fieldsCount_other": "{{count}} champs",
+    "allUsers": "Tous les utilisateurs",
+    "allEntities": "Tous les éléments",
+    "allActions": "Toutes les actions",
+    "period": "Période",
+    "defaultPeriod": "Sans période choisie : le mois en cours.",
+    "empty": "Aucune ligne pour ces filtres.",
+    "by": "Par {{user}}",
+    "platform": "Plateforme (administrateur)",
+    "field": "Champ",
+    "before": "Avant",
+    "after": "Après",
+    "actions": {
+      "PRICE_CHANGE": "Modification des prix",
+      "PRODUCT_COST_FIELDS": "Article : champs du coût (TVA, unité, lots)",
+      "PACKAGING_QTY_CHANGE": "Quantité par conditionnement",
+      "CUSTOMER_CREDIT_TERMS": "Client : plafond de crédit / niveau de prix",
+      "COMPANY_SETTINGS": "Paramètres de la société",
+      "IMPORT_PRODUCTS": "Import d'articles",
+      "IMPORT_CUSTOMERS": "Import de clients",
+      "IMPORT_SUPPLIERS": "Import de fournisseurs",
+      "SALES_VALIDATE": "Validation d'un document de vente",
+      "SALES_CANCEL": "Annulation d'un document de vente",
+      "PURCHASE_VALIDATE": "Validation d'un document d'achat",
+      "PURCHASE_CANCEL": "Annulation d'un document d'achat",
+      "PURCHASE_ORDER_CLOSE": "Commande soldée",
+      "TRANSFER_VALIDATE": "Validation d'un transfert",
+      "TRANSFER_CANCEL": "Annulation d'un transfert",
+      "COUNT_VALIDATE": "Validation d'un inventaire",
+      "PAYMENT_CANCEL": "Annulation d'un règlement",
+      "PAYMENT_BOUNCE": "Chèque / traite impayé",
+      "CASH_SESSION_OPEN": "Ouverture de caisse",
+      "CASH_SESSION_CLOSE": "Clôture de caisse",
+      "TENANT_UPDATE": "Abonnement modifié (plateforme)",
+      "USER_CREATE": "Utilisateur créé",
+      "USER_UPDATE": "Utilisateur modifié",
+      "USER_DEACTIVATE": "Utilisateur désactivé",
+      "USER_REACTIVATE": "Utilisateur réactivé",
+      "USER_PASSWORD_RESET": "Mot de passe réinitialisé",
+      "USER_UNLOCK": "Utilisateur débloqué",
+      "ACCESS_ADD": "Accès ajouté",
+      "ACCESS_UPDATE": "Accès modifié",
+      "ACCESS_REMOVE": "Accès retiré",
+      "ROLE_CREATE": "Rôle créé",
+      "ROLE_UPDATE": "Rôle modifié",
+      "ROLE_ARCHIVE": "Rôle archivé",
+      "ROLE_UNARCHIVE": "Rôle désarchivé"
+    },
+    "entities": {
+      "product": "Article",
+      "customer": "Client",
+      "company": "Société",
+      "import": "Import",
+      "sales_document": "Document de vente",
+      "purchase_document": "Document d'achat",
+      "stock_transfer": "Transfert",
+      "inventory_count": "Inventaire",
+      "payment": "Règlement",
+      "cash_session": "Session de caisse",
+      "tenant": "Abonnement",
+      "app_user": "Utilisateur",
+      "user_access": "Accès",
+      "role": "Rôle"
     }
   }
 }

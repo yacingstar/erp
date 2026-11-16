@@ -36,10 +36,14 @@ public class CustomerPaymentTotals implements CustomerPaymentParts {
 				         WHERE o.company_id = :company AND o.customer_id = :customer) AS opening,
 				       (SELECT COALESCE(SUM(p.amount), 0) FROM payment p
 				         WHERE p.company_id = :company AND p.customer_id = :customer AND p.direction = 'IN'
-				           AND p.status = 'VALIDATED' AND p.instrument_status IS DISTINCT FROM 'BOUNCED') AS paid""")
+				           AND p.status = 'VALIDATED' AND p.instrument_status IS DISTINCT FROM 'BOUNCED') AS paid,
+				       (SELECT COALESCE(SUM(p.amount), 0) FROM payment p
+				         WHERE p.company_id = :company AND p.customer_id = :customer AND p.direction = 'OUT'
+				           AND p.status = 'VALIDATED' AND p.instrument_status IS DISTINCT FROM 'BOUNCED') AS refunded""")
 			.param("company", companyId)
 			.param("customer", customerId)
-			.query((rs, i) -> new Parts(amount(rs.getBigDecimal("opening")), amount(rs.getBigDecimal("paid"))))
+			.query((rs, i) -> new Parts(amount(rs.getBigDecimal("opening")), amount(rs.getBigDecimal("paid")),
+					amount(rs.getBigDecimal("refunded"))))
 			.single();
 	}
 

@@ -62,7 +62,7 @@ class SalesScreensBackendIntegrationTests extends SalesTestBase {
 		assertThat(login(nobody, s.tenant().password()).get("/api/sales/settings").status()).isEqualTo(403);
 		assertThat(login(seller, s.tenant().password()).get("/api/settings/company").status()).isEqualTo(403);
 
-		Res negative = s.owner().put("/api/settings/company", body("legalName", "X", "taxRegime", "NORMAL",
+		Res negative = s.owner().putCurrent("/api/settings/company", body("legalName", "X", "taxRegime", "NORMAL",
 				"capitalSocial", d("-1")));
 		assertThat(negative.code()).isEqualTo("VALIDATION_ERROR");
 	}
@@ -132,13 +132,13 @@ class SalesScreensBackendIntegrationTests extends SalesTestBase {
 		assertThat(bl.status()).as("%s", bl.body()).isEqualTo(201);
 		assertThat(dec(bl.at("/totals/globalDiscountPct"))).isEqualByComparingTo("8");
 		// changing it = the normal rule again
-		Res changed = vendeur.put(SALES + "/" + bl.id(), salesDoc("DELIVERY", s, c,
+		Res changed = vendeur.putCurrent(SALES + "/" + bl.id(), salesDoc("DELIVERY", s, c,
 				List.of(body("sourceLineId", pf.at("/lines/0/id").asLong(), "quantity", 2)), "sourceDocumentId", pfId,
 				"globalDiscountPct", d("9")));
 		assertThat(changed.code()).isEqualTo("DISCOUNT_EXCEEDS_MAX");
 		assertThat(changed.at("/details/field").asString()).isEqualTo("globalDiscountPct");
 		// kept: saved and validated by the Vendeur
-		Res kept = vendeur.put(SALES + "/" + bl.id(), salesDoc("DELIVERY", s, c,
+		Res kept = vendeur.putCurrent(SALES + "/" + bl.id(), salesDoc("DELIVERY", s, c,
 				List.of(body("sourceLineId", pf.at("/lines/0/id").asLong(), "quantity", 2)), "sourceDocumentId", pfId,
 				"globalDiscountPct", d("8")));
 		assertThat(kept.status()).as("%s", kept.body()).isEqualTo(200);

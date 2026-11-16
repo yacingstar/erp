@@ -30,5 +30,7 @@ export function companyRequest(values: Partial<CompanySettingsRequest>, company:
     maxDiscountPct: merged.maxDiscountPct ?? 0,
     documentLanguage: merged.documentLanguage ?? 'FR',
     capitalSocial: merged.capitalSocial ?? null,
+    // the version the form was loaded with (optimistic locking, V22), never a typed value
+    version: company.version,
   }
 }

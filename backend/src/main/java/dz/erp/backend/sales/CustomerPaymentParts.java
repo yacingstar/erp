@@ -8,6 +8,7 @@ import java.math.BigDecimal;
  * <pre>
  * customer balance = opening balance + validated invoices - validated credit notes
  *                    - validated, not bounced, not cancelled payments IN
+ *                    + validated, not bounced, not cancelled refunds OUT to the customer (prompt 24)
  * </pre>
  * Sales computes its own part ({@link SalesReceivables}); the payments module implements this interface (a Spring
  * bean) for the rest.
@@ -24,8 +25,9 @@ public interface CustomerPaymentParts {
 	 * @param openingBalance the customer's opening balance (positive = the customer owed us at the start), 0 if none
 	 * @param paymentsIn     sum of the customer's VALIDATED payments IN that are not bounced (a cancelled payment is
 	 *                       not VALIDATED), 0 if none
+	 * @param refundsOut     sum of the VALIDATED, not bounced refunds paid back to the customer (payments OUT)
 	 */
-	record Parts(BigDecimal openingBalance, BigDecimal paymentsIn) {
+	record Parts(BigDecimal openingBalance, BigDecimal paymentsIn, BigDecimal refundsOut) {
 	}
 
 	/** The parts of one customer of the CURRENT company. */

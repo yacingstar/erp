@@ -40,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
  * GET /api/reports/stock-moves[.xlsx]?groupBy=PRODUCT|DEPOT|TYPE|DAY|MONTH&amp;depotId=&amp;moveType=&amp;familyId=
  *                                                                reports.stock (values: + masterdata.cost.view)
  * GET /api/reports/cash-journal[.xlsx]?accountId=                                       reports.finance
+ * GET /api/reports/cash-journal/accounts   the cash boxes of the select (id, code, name)  reports.finance
  * </pre>
  */
 @RestController
@@ -178,6 +179,13 @@ class ReportController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
 			@RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
 		return payments.cashJournal(accountId, Period.of(from, to), Paging.of(page, size));
+	}
+
+	/** The cash boxes the journal can show: readable with reports.finance alone (report 23 remark 4). */
+	@GetMapping("/cash-journal/accounts")
+	@PreAuthorize(ReportsAccess.FINANCE)
+	java.util.List<PaymentReports.CashBox> cashJournalAccounts() {
+		return payments.cashBoxes();
 	}
 
 	@GetMapping("/cash-journal.xlsx")

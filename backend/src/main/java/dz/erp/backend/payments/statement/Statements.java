@@ -26,7 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
  * OPENING_BALANCE  + amount (its balance date)        INVOICE        + TTC (document date)
  * CREDIT_NOTE      - TTC (document date)               PAYMENT        - amount (payment date; validated ones, also
  *                                                                       those later cancelled / bounced)
- * BOUNCE           + amount (date of the bounce)       CANCELLATION   + amount (date of the cancellation)
+ * REFUND           + amount (payment date: money paid back to the customer / received back from the supplier,
+ *                  prompt 24; validated ones, also those later cancelled / bounced)
+ * BOUNCE / CANCELLATION  the opposite of the PAYMENT / REFUND (date of the bounce / cancellation)
  * </pre>
  * So, with no date range, the closing balance is EXACTLY the BLUEPRINT formula "opening balance + validated invoices
  * - validated credit notes - validated, not bounced, not cancelled payments" — the same number as the credit exposure
@@ -40,7 +42,7 @@ public class Statements {
 
 	/** Order of the lines of the same day. */
 	private static final List<String> KIND_ORDER = List.of("OPENING_BALANCE", "INVOICE", "CREDIT_NOTE", "PAYMENT",
-			"BOUNCE", "CANCELLATION");
+			"REFUND", "BOUNCE", "CANCELLATION");
 
 	private record Event(LocalDate date, String kind, long id, String number, String reference, String method,
 			BigDecimal amount) {
@@ -97,33 +99,37 @@ public class Statements {
 		return build(OpeningBalances.SUPPLIER, s.id(), s.code(), s.name(), false, events, from, to);
 	}
 
-	/** Payments IN of a customer / OUT of a supplier that were validated (also cancelled / bounced later). */
-	private List<Event> payments(boolean in, long partnerId) {
+	/**
+	 * The partner's validated payments (also cancelled / bounced later), both directions: a PAYMENT (IN of a customer,
+	 * OUT of a supplier) lowers the balance, a REFUND (the other direction, prompt 24) raises it; a bounce or a
+	 * cancellation is the opposite line, on its own date.
+	 */
+	private List<Event> payments(boolean customer, long partnerId) {
 		List<Event> out = new ArrayList<>();
+		String normal = customer ? "IN" : "OUT";
 		jdbc.sql("""
-				SELECT id, number, payment_date, method, amount, instrument_number, instrument_status, bounced_at,
-				       bounce_reason, status, cancelled_at, cancel_reason
+				SELECT id, direction, number, payment_date, method, amount, instrument_number, instrument_status,
+				       bounced_at, bounce_reason, status, cancelled_at, cancel_reason
 				  FROM payment
-				 WHERE company_id = :company AND %s = :partner AND direction = :direction
-				   AND status IN ('VALIDATED', 'CANCELLED')
-				 ORDER BY payment_date, id""".formatted(in ? "customer_id" : "supplier_id"))
+				 WHERE company_id = :company AND %s = :partner AND status IN ('VALIDATED', 'CANCELLED')
+				 ORDER BY payment_date, id""".formatted(customer ? "customer_id" : "supplier_id"))
 			.param("company", CompanyScope.current().companyId())
 			.param("partner", partnerId)
-			.param("direction", in ? "IN" : "OUT")
 			.query((rs, i) -> {
 				long id = rs.getLong("id");
 				String number = rs.getString("number");
-				BigDecimal amount = rs.getBigDecimal("amount");
+				boolean refund = !normal.equals(rs.getString("direction"));
+				BigDecimal effect = refund ? rs.getBigDecimal("amount") : rs.getBigDecimal("amount").negate();
 				String method = rs.getString("method");
-				out.add(new Event(rs.getObject("payment_date", LocalDate.class), "PAYMENT", id, number,
-						rs.getString("instrument_number"), method, amount.negate()));
+				out.add(new Event(rs.getObject("payment_date", LocalDate.class), refund ? "REFUND" : "PAYMENT", id,
+						number, rs.getString("instrument_number"), method, effect));
 				if ("BOUNCED".equals(rs.getString("instrument_status"))) {
 					out.add(new Event(rs.getTimestamp("bounced_at").toInstant().atZone(AlgeriaTime.ZONE).toLocalDate(),
-							"BOUNCE", id, number, rs.getString("bounce_reason"), method, amount));
+							"BOUNCE", id, number, rs.getString("bounce_reason"), method, effect.negate()));
 				}
 				if ("CANCELLED".equals(rs.getString("status"))) {
 					out.add(new Event(rs.getTimestamp("cancelled_at").toInstant().atZone(AlgeriaTime.ZONE).toLocalDate(),
-							"CANCELLATION", id, number, rs.getString("cancel_reason"), method, amount));
+							"CANCELLATION", id, number, rs.getString("cancel_reason"), method, effect.negate()));
 				}
 				return id;
 			})

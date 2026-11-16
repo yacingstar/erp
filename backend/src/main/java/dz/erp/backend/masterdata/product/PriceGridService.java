@@ -12,6 +12,8 @@ import java.util.Set;
 import dz.erp.backend.masterdata.reference.PriceLevel;
 import dz.erp.backend.masterdata.reference.PriceLevelService;
 import dz.erp.backend.masterdata.reference.UnitRepository;
+import dz.erp.backend.platform.AuditTrail;
+import dz.erp.backend.shared.persistence.Versions;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.web.Errors;
 
@@ -44,8 +46,14 @@ public class PriceGridService {
 
 	private final UnitRepository units;
 
+	private final ProductRepository products;
+
+	private final AuditTrail audit;
+
 	PriceGridService(ProductService productService, PriceLevelService priceLevels,
-			ProductPackagingRepository packagings, ProductPriceRepository prices, UnitRepository units) {
+			ProductPackagingRepository packagings, ProductPriceRepository prices, UnitRepository units, ProductRepository products, AuditTrail audit) {
+		this.audit = audit;
+		this.products = products;
 		this.productService = productService;
 		this.priceLevels = priceLevels;
 		this.packagings = packagings;
@@ -71,16 +79,35 @@ public class PriceGridService {
 		}
 		return new ProductDto.PriceGrid(product.getId(),
 				levels.stream().map(l -> new ProductDto.PriceLevelColumn(l.getId(), l.getName(), l.isDefault())).toList(),
-				rows);
+				rows, product.getVersion());
 	}
 
-	public ProductDto.PriceGrid replace(long productId, List<ProductDto.PriceCell> cells) {
+	/**
+	 * PUT of the grid. The product row is locked and {@code version} must be the product's current version (optimistic
+	 * locking: the grid belongs to the product, 409 STALE_VERSION); saving adds 1 to it. Every changed cell is written
+	 * in ONE audit row (PRICE_CHANGE): « level / unit-or-packaging » → old price, new price (null = no price).
+	 */
+	public ProductDto.PriceGrid replace(long productId, List<ProductDto.PriceCell> cells, Long version) {
 		CompanyScope scope = CompanyScope.current();
-		Product product = productService.find(productId);
+		Product product = products.findForUpdateByIdAndCompanyId(productId, scope.companyId())
+			.orElseThrow(Errors::notFound);
+		Versions.check(product.getVersion(), version);
 		Set<Long> levelIds = new HashSet<>();
-		priceLevels.activeLevels().forEach(l -> levelIds.add(l.getId()));
+		Map<Long, String> levelNames = new HashMap<>();
+		priceLevels.activeLevels().forEach(l -> {
+			levelIds.add(l.getId());
+			levelNames.put(l.getId(), l.getName());
+		});
 		Set<Long> packagingIds = new HashSet<>();
-		activePackagings(product).forEach(p -> packagingIds.add(p.getId()));
+		Map<Long, String> packagingNames = new HashMap<>();
+		activePackagings(product).forEach(p -> {
+			packagingIds.add(p.getId());
+			packagingNames.put(p.getId(), p.getName());
+		});
+		String unitCode = units.findByIdAndCompanyId(product.getBaseUnitId(), product.getCompanyId())
+			.map(u -> u.getCode()).orElse("unité");
+		Map<String, Object> oldPrices = new java.util.LinkedHashMap<>();
+		Map<String, Object> newPrices = new java.util.LinkedHashMap<>();
 
 		// 1. check the body: known level / packaging, each cell at most once
 		Map<Cell, BigDecimal> wanted = new HashMap<>();
@@ -111,6 +138,14 @@ public class PriceGridService {
 				Cell cell = new Cell(levelId, packagingId);
 				BigDecimal price = wanted.get(cell);
 				ProductPrice row = existing.get(cell);
+				BigDecimal old = row == null ? null : row.getPriceHt();
+				boolean changed = old == null ? price != null : price == null || price.compareTo(old) != 0;
+				if (changed) {
+					String label = levelNames.get(levelId) + " / "
+							+ (packagingId == null ? unitCode : packagingNames.get(packagingId));
+					oldPrices.put(label, old);
+					newPrices.put(label, price);
+				}
 				if (price == null && row != null) {
 					prices.delete(row);
 				}
@@ -123,6 +158,15 @@ public class PriceGridService {
 			}
 		}
 		prices.flush();
+		if (!newPrices.isEmpty()) {
+			Map<String, Object> before = AuditTrail.values("code", product.getCode());
+			before.put("prices", oldPrices);
+			Map<String, Object> after = AuditTrail.values("code", product.getCode());
+			after.put("prices", newPrices);
+			audit.record("product", product.getId(), "PRICE_CHANGE", before, after);
+		}
+		product.touch();
+		products.flush();
 		return grid(productId);
 	}
 

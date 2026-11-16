@@ -51,6 +51,9 @@ export const paymentsApi = {
     api.post<PaymentDetail>(`${PAYMENTS}/${id}/unallocate`, { allocationIds }),
   openItems: (partnerType: PartnerType, partnerId: number, signal?: AbortSignal) =>
     api.get<OpenItems>(`/payments/open-items?partnerType=${partnerType}&partnerId=${partnerId}`, { signal }),
+  /** what a refund of the partner can pay back: credit notes on over-paid invoices, advances (prompt 24) */
+  refundItems: (partnerType: PartnerType, partnerId: number, signal?: AbortSignal) =>
+    api.get<OpenItems>(`/payments/refund-items?partnerType=${partnerType}&partnerId=${partnerId}`, { signal }),
   instruments: (query: string, signal?: AbortSignal) =>
     api.get<Page<InstrumentItem>>(`/payments/instruments?${query}`, { signal }),
   deposit: (paymentIds: number[], treasuryAccountId: number) =>
@@ -147,7 +150,28 @@ export function useActiveAccounts(enabled = true) {
 /** URL segment of each direction: Encaissements / Décaissements. */
 export const KIND_OF_DIRECTION: Record<Direction, 'receipts' | 'disbursements'> = { IN: 'receipts', OUT: 'disbursements' }
 
-export const DIRECTION_OF_KIND: Record<string, Direction | undefined> = { receipts: 'IN', disbursements: 'OUT' }
+export const DIRECTION_OF_KIND: Record<string, Direction | undefined> = {
+  receipts: 'IN',
+  disbursements: 'OUT',
+  // refunds (prompt 24): money paid back to a customer (OUT), received back from a supplier (IN)
+  'customer-refunds': 'OUT',
+  'supplier-refunds': 'IN',
+}
+
+/** The partner of a refund kind of URL (the other kinds: CUSTOMER for IN, SUPPLIER for OUT). */
+export const REFUND_PARTNER_OF_KIND: Record<string, PartnerType | undefined> = {
+  'customer-refunds': 'CUSTOMER',
+  'supplier-refunds': 'SUPPLIER',
+}
+
+/** A refund: to a customer or from a supplier. */
+export function refundPath(partnerType: PartnerType, id: number | 'new' = 'new'): string {
+  return `/app/payments/${partnerType === 'CUSTOMER' ? 'customer-refunds' : 'supplier-refunds'}/${id}`
+}
+
+/** A refund goes the other way: OUT to a customer, IN from a supplier. */
+export const isRefundOf = (direction: Direction, partnerType: PartnerType) =>
+  partnerType === 'CUSTOMER' ? direction === 'OUT' : direction === 'IN'
 
 export function paymentPath(direction: Direction, id: number | 'new', query?: Record<string, string | number>): string {
   const search = query === undefined ? '' : `?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]))}`

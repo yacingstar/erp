@@ -12,6 +12,7 @@ import type { PriceGrid } from './types'
  */
 const grid: PriceGrid = {
   productId: 5,
+  version: 1,
   levels: [
     { id: 1, name: 'Gros', isDefault: true },
     { id: 2, name: 'Détail', isDefault: false },
@@ -135,6 +136,8 @@ describe('price grid screen', () => {
         { priceLevelId: 2, packagingId: null, priceHt: 30 },
         { priceLevelId: 1, packagingId: 20, priceHt: 400.5 },
       ],
+      // the product's version read with the grid (optimistic locking, V22)
+      version: 1,
     })
   })
 

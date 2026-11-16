@@ -34,7 +34,7 @@ class SettingsIntegrationTests extends IntegrationTestBase {
 		assertThat(current.at("/currency").asString()).isEqualTo("DZD");
 		assertThat(current.at("/taxRegime").asString()).isEqualTo("NORMAL");
 
-		Res updated = owner.put("/api/settings/company", body("legalName", "Réglages Société SARL", "tradeName",
+		Res updated = owner.putCurrent("/api/settings/company", body("legalName", "Réglages Société SARL", "tradeName",
 				"Réglages", "address", "Zone industrielle, lot 12", "wilaya", "Blida", "rc", "09/00-1234567B21",
 				"nif", "000916123456789", "nis", "000916123456789", "ai", "09123456789",
 				"rib", "00799999000123456789", "bankName", "BNA", "taxRegime", "IFU", "email", "contact@reglages.dz"));
@@ -43,13 +43,14 @@ class SettingsIntegrationTests extends IntegrationTestBase {
 		assertThat(updated.at("/taxRegime").asString()).isEqualTo("IFU");
 		assertThat(db.sql("SELECT rib FROM company WHERE id = ?").param(t.companyId()).query(String.class).single())
 			.isEqualTo("00799999000123456789");
-		assertThat(owner.put("/api/settings/company", body("legalName", "x", "taxRegime", "AUTRE")).code())
+		assertThat(owner.putCurrent("/api/settings/company", body("legalName", "x", "taxRegime", "AUTRE")).code())
 			.isEqualTo("VALIDATION_ERROR");
-		assertThat(owner.put("/api/settings/company", body("taxRegime", "NORMAL")).code()).isEqualTo("VALIDATION_ERROR");
+		assertThat(owner.putCurrent("/api/settings/company", body("taxRegime", "NORMAL")).code()).isEqualTo("VALIDATION_ERROR");
 
 		Api manager = login(createUser(t, t.companyId(), SystemRole.MANAGER), PASSWORD);
-		assertThat(manager.get("/api/settings/company").status()).isEqualTo(403);
-		assertThat(manager.put("/api/settings/company", body("legalName", "x", "taxRegime", "NORMAL")).status())
+		// platform.settings.view (V22): the Gérant reads the company, but can't change it
+		assertThat(manager.get("/api/settings/company").status()).isEqualTo(200);
+		assertThat(manager.putCurrent("/api/settings/company", body("legalName", "x", "taxRegime", "NORMAL")).status())
 			.isEqualTo(403);
 	}
 
@@ -77,7 +78,8 @@ class SettingsIntegrationTests extends IntegrationTestBase {
 		assertThat(owner.post("/api/settings/depots/" + prin + "/unarchive").at("/active").asBoolean()).isTrue();
 
 		Api manager = login(createUser(t, t.companyId(), SystemRole.MANAGER), PASSWORD);
-		assertThat(manager.get("/api/settings/depots").status()).isEqualTo(403);
+		assertThat(manager.get("/api/settings/depots").status()).as("platform.settings.view").isEqualTo(200);
+		assertThat(manager.post("/api/settings/depots", body("code", "MGR", "name", "Non")).status()).isEqualTo(403);
 	}
 
 	@Test
@@ -116,7 +118,9 @@ class SettingsIntegrationTests extends IntegrationTestBase {
 		assertThat(owner.get(url).at("/0/validFrom").asString()).as("newest first").isEqualTo("2027-01-01");
 
 		Api manager = login(createUser(t, t.companyId(), SystemRole.MANAGER), PASSWORD);
-		assertThat(manager.get(url).status()).isEqualTo(403);
+		assertThat(manager.get(url).status()).as("platform.settings.view").isEqualTo(200);
+		assertThat(manager.post(url, body("validFrom", "2028-01-01", "amountFrom", 0, "ratePct", 1)).status())
+			.isEqualTo(403);
 	}
 
 }

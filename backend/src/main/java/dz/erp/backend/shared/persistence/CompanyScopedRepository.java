@@ -3,7 +3,10 @@ package dz.erp.backend.shared.persistence;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.NoRepositoryBean;
 import org.springframework.data.repository.Repository;
 
@@ -30,5 +33,12 @@ public interface CompanyScopedRepository<T extends CompanyScopedEntity> extends 
 
 	/** The row with this id IN THIS COMPANY; empty for an unknown id and for a row of another company. */
 	Optional<T> findByIdAndCompanyId(long id, long companyId);
+
+	/**
+	 * Same, locked ({@code SELECT ... FOR UPDATE}) until the transaction ends: two saves of the same row run one after
+	 * the other, so the optimistic-locking check ({@link Versions#check}) can't be passed twice with the same version.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	Optional<T> findForUpdateByIdAndCompanyId(long id, long companyId);
 
 }

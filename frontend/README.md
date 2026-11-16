@@ -1,32 +1,40 @@
-# React + TypeScript + Vite
+# ERP Grossiste — frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The single-page app of the ERP (React 19 + Vite + TypeScript + Ant Design, French and Arabic right-to-left). It talks
+only to the backend's `/api`. Project rules, the stack and the backend commands are in [../CLAUDE.md](../CLAUDE.md);
+the business decisions are in [../BLUEPRINT.md](../BLUEPRINT.md).
 
-Currently, two official plugins are available:
+## Run it (development)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Start the database and the backend first (see [../CLAUDE.md](../CLAUDE.md), section 3):
+   `docker compose up -d` at the repository root, then `.\mvnw spring-boot:run` in `backend/`.
+2. In this folder:
 
-## React Compiler
+   ```
+   npm install        # once, and after a dependency change
+   npm run dev        # http://localhost:5173
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+   Vite proxies `/api` to the backend on http://localhost:8080 (`vite.config.ts`), so the session cookie and the CSRF
+   token work as in production.
 
-## Expanding the Oxlint configuration
+## Check it
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+| Command | What it does |
+|---|---|
+| `npm test` | all Vitest tests once (jsdom, fake backend: no server needed) |
+| `npm run test:watch` | the tests again on every save |
+| `npm run lint` | oxlint |
+| `npm run build` | type check (`tsc -b`) + production build into `dist/` |
+| `npm run preview` | serves the built `dist/` locally |
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+## Where things are
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+| Folder | Contents |
+|---|---|
+| `src/api` | the one HTTP client (`client.ts`: JSON, CSRF, 401), `staleVersion.ts` (409 STALE_VERSION → « recharger ? ») |
+| `src/auth`, `src/layout` | session, permissions, menu (`menu.ts`), layout |
+| `src/crud`, `src/documents` | the shared list / side form, and the document editor (`useDocumentEditor.ts`) |
+| `src/masterdata`, `src/sales`, `src/purchases`, `src/stock`, `src/payments`, `src/reports`, `src/settings` | one folder per backend module: screens, API calls, types, tests |
+| `src/i18n` | `fr.json`, `ar.json` (every text of the screens), error messages by server code |
+| `src/test` | test helpers (`render.tsx`: logged-in user, router, fake backend) |

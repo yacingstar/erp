@@ -91,7 +91,7 @@ class ProductController {
 	@PutMapping("/{id}")
 	@PreAuthorize(MasterDataAccess.EDIT)
 	ProductDto.Detail update(@PathVariable long id, @Valid @RequestBody ProductDto.Request body) {
-		return products.update(id, body.toData());
+		return products.update(id, body.toData(), body.version());
 	}
 
 	@PostMapping("/{id}/archive")
@@ -145,7 +145,7 @@ class ProductController {
 	@PutMapping("/{id}/prices")
 	@PreAuthorize(MasterDataAccess.PRICES_EDIT)
 	ProductDto.PriceGrid replacePrices(@PathVariable long id, @Valid @RequestBody ProductDto.PricesRequest body) {
-		return priceGrid.replace(id, body.prices());
+		return priceGrid.replace(id, body.prices(), body.version());
 	}
 
 }
