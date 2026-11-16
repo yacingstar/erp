@@ -396,6 +396,11 @@ Tick a line when the accountant has answered, and change the rule above if neede
   N° … » ; montant en lettres : « Arrêtée la présente facture à la somme de : … dinars et … centimes » (et l'arabe
   « أوقفت هذه الفاتورة على مبلغ: … ») ; en-tête : raison sociale, forme juridique, adresse, téléphone, RC, NIF, NIS, AI,
   RIB / banque, capital social (printed when entered in Paramètres > Société). « Faut-il d'autres mentions ? »
+- [ ] **Accountant exports** (Rapports > Export comptable, prompt 23): Check the export columns and the TVA summary
+  against what the G50 and the annual customer statement need; tell us the format your software (PC Compta, Sage...)
+  can import. « Les colonnes du journal des ventes, du journal des achats, du journal des encaissements /
+  décaissements, de l'état de TVA du mois et de l'état clients annuel suffisent-elles pour remplir le G50 et l'état
+  annuel des clients ? Quel format votre logiciel (PC Compta, Sage…) sait-il importer ? »
 
 ## Arabic review (native speaker)
 

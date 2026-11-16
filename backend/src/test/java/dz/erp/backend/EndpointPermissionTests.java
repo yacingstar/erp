@@ -35,7 +35,8 @@ class EndpointPermissionTests extends IntegrationTestBase {
 			String paths = info.getPatternValues().toString();
 			if (!paths.contains("/api/masterdata") && !paths.contains("/api/settings") && !paths.contains("/api/stock")
 					&& !paths.contains("/api/purchases") && !paths.contains("/api/sales")
-					&& !paths.contains("/api/payments") && !paths.contains("/api/treasury")) {
+					&& !paths.contains("/api/payments") && !paths.contains("/api/treasury")
+					&& !paths.contains("/api/reports")) {
 				return;
 			}
 			PreAuthorize rule = preAuthorize(method);
@@ -57,7 +58,9 @@ class EndpointPermissionTests extends IntegrationTestBase {
 			.anyMatch(p -> p.contains("/api/payments/payments/{id}/validate"))
 			.anyMatch(p -> p.contains("/api/payments/instruments/deposit"))
 			.anyMatch(p -> p.contains("/api/payments/aging/customers"))
-			.anyMatch(p -> p.contains("/api/treasury/cash-sessions/{id}/close"));
+			.anyMatch(p -> p.contains("/api/treasury/cash-sessions/{id}/close"))
+			.anyMatch(p -> p.contains("/api/reports/margins.xlsx"))
+			.anyMatch(p -> p.contains("/api/reports/accounting/vat"));
 	}
 
 	private static PreAuthorize preAuthorize(HandlerMethod method) {

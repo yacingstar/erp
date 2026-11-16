@@ -25,13 +25,13 @@ describe('side menu', () => {
     expect(keys(['treasury.view'])).toEqual(['dashboard', 'payments'])
   })
 
-  it('matches whole prefixes: reports.sales does not open the sales area', () => {
-    expect(keys(['reports.sales'])).toEqual(['dashboard'])
+  it('matches whole prefixes: reports.sales does not open the sales area (only Rapports)', () => {
+    expect(keys(['reports.sales'])).toEqual(['dashboard', 'reports'])
   })
 
   it('shows everything to the owner', () => {
     const owner = ['sales.view', 'purchases.view', 'stock.view', 'payments.view', 'masterdata.view', 'platform.users.manage']
-    expect(keys(owner)).toEqual(['dashboard', 'sales', 'purchases', 'stock', 'payments', 'masterdata', 'settings'])
+    expect(keys(owner)).toEqual(['dashboard', 'sales', 'purchases', 'stock', 'payments', 'reports', 'masterdata', 'settings'])
   })
 
   it('finds the selected entry from the URL', () => {

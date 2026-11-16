@@ -3,7 +3,7 @@ import { Alert, Button, Flex, Input, Select, Switch, Table, Tag, TreeSelect, Typ
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useSession } from '../auth/session'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../crud/listQuery'
 import { useDebouncedValue } from '../crud/useDebouncedValue'
@@ -29,7 +29,9 @@ export default function StockLevelsPage() {
   const q = useDebouncedValue(text)
   const [depotId, setDepotId] = useState<number | undefined>()
   const [familyId, setFamilyId] = useState<number | undefined>()
-  const [belowMin, setBelowMin] = useState(false)
+  // ?belowMin=1: opened from the dashboard tile « Produits sous le minimum »
+  const [search] = useSearchParams()
+  const [belowMin, setBelowMin] = useState(search.get('belowMin') === '1')
   const [size, setSize] = useState(DEFAULT_PAGE_SIZE)
   const filterKey = JSON.stringify([q, depotId, familyId, belowMin])
   const [paging, setPaging] = useState({ key: filterKey, page: 0 })

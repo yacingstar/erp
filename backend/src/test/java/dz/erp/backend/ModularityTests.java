@@ -30,7 +30,7 @@ class ModularityTests {
 	void allModulesAreDetected() {
 		assertThat(MODULES.stream().map(ApplicationModule::getIdentifier).map(Object::toString))
 			.containsExactlyInAnyOrder("platform", "masterdata", "sales", "purchases", "stock", "payments", "printing",
-					"shared");
+					"reports", "shared");
 		assertThat(MODULES.getModuleByName("shared")).hasValueSatisfying(m -> assertThat(m.isOpen()).isTrue());
 	}
 
