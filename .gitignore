@@ -4,5 +4,6 @@ frontend/dist/
 .idea/
 .vscode/
 *.log
-reports/
+# only the root folder of the prompt reports (not the "reports" code packages)
+/reports/
 build/

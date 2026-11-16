@@ -97,6 +97,27 @@ export const MENU_AREAS: readonly MenuArea[] = [
     ],
   },
   {
+    key: 'reports',
+    path: '/app/reports',
+    labelKey: 'menu.reports',
+    // the purchase report needs purchases.view only (report 23): a storekeeper sees Rapports > Achats
+    permissionPrefixes: ['reports.', 'purchases.view'],
+    children: [
+      { key: 'sales-report', path: '/app/reports/sales', labelKey: 'menuEntries.salesReport', permission: 'reports.sales' },
+      {
+        key: 'margins-report',
+        path: '/app/reports/margins',
+        labelKey: 'menuEntries.marginsReport',
+        permission: 'reports.margins',
+        alsoRequires: ['masterdata.cost.view'],
+      },
+      { key: 'purchases-report', path: '/app/reports/purchases', labelKey: 'menuEntries.purchasesReport', permission: 'purchases.view' },
+      { key: 'stock-moves-report', path: '/app/reports/stock-moves', labelKey: 'menuEntries.stockMovesReport', permission: 'reports.stock' },
+      { key: 'cash-journal', path: '/app/reports/cash-journal', labelKey: 'menuEntries.cashJournal', permission: 'reports.finance' },
+      { key: 'accounting-export', path: '/app/reports/accounting', labelKey: 'menuEntries.accountingExport', permission: 'reports.accounting_export' },
+    ],
+  },
+  {
     key: 'masterdata',
     path: '/app/masterdata',
     labelKey: 'menu.masterdata',

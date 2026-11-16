@@ -182,6 +182,26 @@ public class ProductCatalog {
 			.list();
 	}
 
+	/** The ids of the products of a family of the current company, its sub-families included (reports filter). */
+	public List<Long> productIdsOfFamily(long familyId) {
+		return stockKeys(null, familyId).stream().map(StockKey::id).toList();
+	}
+
+	/** family id → name, for the families of the current company among {@code ids} (archived included). */
+	public Map<Long, String> familyNames(Collection<Long> ids) {
+		Map<Long, String> names = new LinkedHashMap<>();
+		if (ids.isEmpty()) {
+			return names;
+		}
+		jdbc.sql("SELECT id, name FROM product_family WHERE company_id = :company AND id IN (:ids)")
+			.param("company", CompanyScope.current().companyId())
+			.param("ids", List.copyOf(Set.copyOf(ids)))
+			.query(rs -> {
+				names.put(rs.getLong("id"), rs.getString("name"));
+			});
+		return names;
+	}
+
 	private static ProductInfo product(ResultSet rs, int row) throws SQLException {
 		Long familyId = rs.getObject("family_id", Long.class);
 		return new ProductInfo(rs.getLong("id"), rs.getString("code"), rs.getString("name_fr"), rs.getString("name_ar"),

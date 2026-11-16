@@ -47,7 +47,8 @@
     "stock": "Stock",
     "payments": "Paiements & trésorerie",
     "masterdata": "Données de base",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "reports": "Rapports"
   },
   "header": {
     "company": "Société",
@@ -57,7 +58,33 @@
   "dashboard": {
     "welcome": "Bienvenue, {{name}}",
     "company": "Vous travaillez dans la société {{company}}.",
-    "tenant": "Entreprise : {{tenant}}"
+    "tenant": "Entreprise : {{tenant}}",
+    "chartTitle": "Ventes HT des 30 derniers jours",
+    "openReport": "Voir le rapport",
+    "salesHt": "Ventes HT",
+    "topProducts": "Top 5 produits du mois",
+    "topCustomers": "Top 5 clients du mois",
+    "name": "Nom",
+    "noSales": "Aucune vente ce mois-ci.",
+    "salesToday": "Ventes HT aujourd'hui",
+    "salesMonth": "Ventes HT du mois",
+    "salesLastYear": "Même période l'an dernier",
+    "invoices": "{{count}} facture(s)",
+    "noComparison": "Pas de ventes l'an dernier à la même période",
+    "versusLastYear": "{{change}} par rapport à l'an dernier",
+    "period": "du {{from}} au {{to}}",
+    "marginMonth": "Marge du mois",
+    "cash": "Espèces en caisse",
+    "cashBoxes": "{{count}} caisse(s)",
+    "receivables": "Créances clients",
+    "overdue": "dont échu : {{amount}}",
+    "payablesDue": "Fournisseurs à payer sous 7 jours",
+    "instrumentsDue": "Chèques / traites à échéance sous 7 jours",
+    "instrumentsDetail": "{{received}} reçu(s) ; {{issued}} émis ({{issuedAmount}})",
+    "belowMinimum": "Produits sous le stock minimum",
+    "expiringLots": "Lots qui expirent sous 30 jours",
+    "firstExpiry": "premier : {{date}}",
+    "noTiles": "Aucun indicateur : votre rôle ne donne accès à aucun chiffre du tableau de bord."
   },
   "comingSoon": {
     "text": "Cet écran est à venir."
@@ -289,7 +316,13 @@
     "receivables": "Créances clients",
     "payables": "Dettes fournisseurs",
     "users": "Utilisateurs",
-    "roles": "Rôles"
+    "roles": "Rôles",
+    "salesReport": "Ventes",
+    "marginsReport": "Marges",
+    "purchasesReport": "Achats",
+    "stockMovesReport": "Mouvements de stock",
+    "cashJournal": "Journal de caisse",
+    "accountingExport": "Export comptable"
   },
   "reference": {
     "title": "Référentiels",
@@ -1304,5 +1337,134 @@
     "depots": "Dépôts : {{current}} / {{max}}",
     "depotsUnlimited": "Dépôts : {{current}} (illimité)",
     "depotsFull": "Votre abonnement permet {{max}} dépôts actifs (toutes sociétés). Pour en ajouter ou en désarchiver un, archivez d'abord un dépôt ou contactez le support pour augmenter votre forfait."
+  },
+  "reports": {
+    "export": "Exporter (Excel)",
+    "period": "Période",
+    "groupBy": "Regrouper par",
+    "groupByOption": "Par {{name}}",
+    "allCustomers": "Tous les clients",
+    "allSuppliers": "Tous les fournisseurs",
+    "moveType": "Type de mouvement",
+    "allMoveTypes": "Tous les types",
+    "empty": "Rien sur cette période.",
+    "rows": "{{count}} ligne(s)",
+    "totals": "Total",
+    "noFamily": "Sans famille",
+    "unknown": "Inconnu",
+    "dimensions": {
+      "DAY": "Jour",
+      "MONTH": "Mois",
+      "CUSTOMER": "Client",
+      "PRODUCT": "Produit",
+      "FAMILY": "Famille",
+      "DEPOT": "Dépôt",
+      "CREATED_BY": "Créé par",
+      "VALIDATED_BY": "Validé par",
+      "SUPPLIER": "Fournisseur",
+      "TYPE": "Type de mouvement"
+    },
+    "columns": {
+      "quantity": "Quantité",
+      "unit": "Unité",
+      "documents": "Nb documents",
+      "ht": "Montant HT",
+      "tva": "TVA",
+      "ttc": "TTC (hors timbre)",
+      "salesHt": "CA HT",
+      "cost": "Coût",
+      "margin": "Marge",
+      "marginPct": "Marge %",
+      "moves": "Nb mouvements",
+      "qtyIn": "Qté entrée",
+      "qtyOut": "Qté sortie",
+      "qtyNet": "Qté nette",
+      "valueIn": "Valeur entrée",
+      "valueOut": "Valeur sortie",
+      "valueNet": "Valeur nette"
+    },
+    "sales": {
+      "title": "Rapport des ventes",
+      "note": "Factures validées moins avoirs validés, à la date du document (les BL non facturés ne comptent pas). Quantités en unité de base."
+    },
+    "margins": {
+      "title": "Rapport des marges",
+      "note": "Marge = CA HT − coût (CMUP gardé sur chaque ligne à la validation × quantité). Un avoir financier baisse le CA, pas le coût."
+    },
+    "purchases": {
+      "title": "Rapport des achats",
+      "note": "Factures fournisseurs validées moins avoirs fournisseurs validés (les réceptions non facturées ne comptent pas)."
+    },
+    "stockMoves": {
+      "title": "Mouvements de stock",
+      "note": "Tous les dépôts de la société (comme les autres écrans de stock). Valeur = quantité × coût du mouvement."
+    },
+    "cash": {
+      "title": "Journal de caisse",
+      "account": "Caisse",
+      "at": "Date / heure",
+      "type": "Type",
+      "label": "Libellé",
+      "reference": "Référence",
+      "in": "Entrée",
+      "out": "Sortie",
+      "balance": "Solde",
+      "session": "Session",
+      "opened": "Fond d'ouverture : {{amount}}",
+      "closed": "Attendu {{expected}}, compté {{counted}}, écart {{difference}}",
+      "rows": {
+        "SESSION_OPEN": "Ouverture de session",
+        "SESSION_CLOSE": "Clôture de session"
+      },
+      "kinds": {
+        "PAYMENT_IN": "Encaissement",
+        "PAYMENT_OUT": "Décaissement",
+        "TRANSFER_IN": "Virement reçu",
+        "TRANSFER_OUT": "Virement émis",
+        "EXPENSE": "Dépense",
+        "OTHER_IN": "Autre entrée",
+        "OTHER_OUT": "Autre sortie"
+      },
+      "adjustment": "Écart de caisse",
+      "reversal": "Annulation",
+      "openingBalance": "Solde au début",
+      "totalIn": "Total entrées",
+      "totalOut": "Total sorties",
+      "closingBalance": "Solde à la fin",
+      "differences": "Écarts des sessions",
+      "noCashBox": "Aucune caisse active."
+    },
+    "accounting": {
+      "title": "Export comptable",
+      "intro": "Les fichiers Excel pour votre comptable (une feuille chacun). Colonnes et état de TVA à valider avec lui.",
+      "monthFiles": "Fichiers du mois",
+      "yearFiles": "Fichiers de l'année",
+      "month": "Mois",
+      "year": "Année",
+      "salesJournal": "Journal des ventes",
+      "salesJournalHelp": "Factures et avoirs (négatifs), NIF / RC / AI, HT et TVA par taux, timbre, TTC, mode de paiement.",
+      "purchaseJournal": "Journal des achats",
+      "purchaseJournalHelp": "Factures et avoirs fournisseurs, avec le n° et la date de la facture du fournisseur.",
+      "vat": "État de TVA",
+      "vatHelp": "TVA collectée − TVA déductible par taux, TVA nette à payer.",
+      "paymentsJournal": "Journal des encaissements / décaissements",
+      "direction": "Sens",
+      "bothDirections": "Encaissements et décaissements",
+      "receiptsOnly": "Encaissements seulement",
+      "disbursementsOnly": "Décaissements seulement",
+      "customersAnnual": "État clients annuel",
+      "customersAnnualHelp": "Par client : NIF, RC, AI, adresse, total HT, TVA et TTC facturés dans l’année.",
+      "vatTitle": "État de TVA — {{month}}",
+      "ifu": "Votre société est au régime de l'IFU : la TVA ne s'applique pas (ni TVA collectée, ni TVA déductible).",
+      "rate": "Taux",
+      "salesBase": "Base HT ventes",
+      "collected": "TVA collectée",
+      "purchasesBase": "Base HT achats",
+      "deductible": "TVA déductible",
+      "balance": "Solde",
+      "netToPay": "TVA nette à payer : {{amount}}",
+      "vatCredit": "Crédit de TVA : {{amount}}",
+      "stampCollected": "Droit de timbre collecté (pour information) : {{amount}}"
+    }
   }
 }

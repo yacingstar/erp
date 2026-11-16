@@ -180,6 +180,42 @@ export const router = createBrowserRouter([
                       },
                     ],
                   },
+                  {
+                    // Rapports (report 23): each screen with its own permission(s)
+                    path: 'reports',
+                    children: [
+                      { index: true, lazy: page(() => import('./pages/AreaPlaceholderPage')) },
+                      {
+                        element: <RequirePermission code="reports.sales" />,
+                        children: [{ path: 'sales', lazy: async () => ({ Component: (await import('./reports/ReportScreens')).SalesReportPage }) }],
+                      },
+                      {
+                        element: <RequirePermission code="reports.margins" />,
+                        children: [
+                          {
+                            element: <RequirePermission code="masterdata.cost.view" />,
+                            children: [{ path: 'margins', lazy: async () => ({ Component: (await import('./reports/ReportScreens')).MarginsReportPage }) }],
+                          },
+                        ],
+                      },
+                      {
+                        element: <RequirePermission code="purchases.view" />,
+                        children: [{ path: 'purchases', lazy: async () => ({ Component: (await import('./reports/ReportScreens')).PurchasesReportPage }) }],
+                      },
+                      {
+                        element: <RequirePermission code="reports.stock" />,
+                        children: [{ path: 'stock-moves', lazy: async () => ({ Component: (await import('./reports/ReportScreens')).StockMovesReportPage }) }],
+                      },
+                      {
+                        element: <RequirePermission code="reports.finance" />,
+                        children: [{ path: 'cash-journal', lazy: page(() => import('./reports/CashJournalPage')) }],
+                      },
+                      {
+                        element: <RequirePermission code="reports.accounting_export" />,
+                        children: [{ path: 'accounting', lazy: page(() => import('./reports/AccountingExportPage')) }],
+                      },
+                    ],
+                  },
                   // areas without a screen yet (a real screen gets its own route)
                   { path: ':area', lazy: page(() => import('./pages/AreaPlaceholderPage')) },
                 ],

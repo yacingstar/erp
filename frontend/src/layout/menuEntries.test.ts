@@ -56,6 +56,19 @@ describe('menu sub-entries', () => {
     expect(visibleMenuAreas(['reports.finance']).map((a) => a.key)).toContain('payments')
   })
 
+  it('Rapports: each report by its permission; Marges needs masterdata.cost.view too; Achats only purchases.view', () => {
+    expect(entries('reports', ['reports.sales', 'reports.margins', 'reports.stock', 'reports.finance', 'reports.accounting_export',
+      'purchases.view', 'masterdata.cost.view'])).toEqual([
+      'sales-report', 'margins-report', 'purchases-report', 'stock-moves-report', 'cash-journal', 'accounting-export',
+    ])
+    expect(entries('reports', ['reports.margins'])).toEqual([])
+    expect(entries('reports', ['reports.sales'])).toEqual(['sales-report'])
+    // a storekeeper (purchases.view, no reports.*) sees Rapports > Achats
+    expect(visibleMenuAreas(['purchases.view']).map((a) => a.key)).toContain('reports')
+    expect(entries('reports', ['purchases.view'])).toEqual(['purchases-report'])
+    expect(visibleMenuAreas(['sales.view']).map((a) => a.key)).not.toContain('reports')
+  })
+
   it('a user with both permissions sees both folders; a manager of users sees Paramètres with Utilisateurs and Rôles', () => {
     const both = ['masterdata.view', 'platform.settings.edit']
     expect(visibleMenuAreas(both).map((a) => a.key)).toEqual(['dashboard', 'masterdata', 'settings'])
@@ -69,7 +82,7 @@ describe('menu sub-entries', () => {
 
   it('every sub-entry lives under the URL of its area and has its own path', () => {
     const paths = MENU_AREAS.flatMap((a) => (a.children ?? []).map((entry) => ({ area: a.path, path: entry.path })))
-    expect(paths.length).toBe(32) // 5 sales + 5 master data + 5 settings + 4 purchases + 5 stock + 8 payments
+    expect(paths.length).toBe(38) // 5 sales + 5 master data + 5 settings + 4 purchases + 5 stock + 8 payments + 6 reports
     for (const { area: areaPath, path } of paths) expect(path.startsWith(areaPath + '/')).toBe(true)
     expect(new Set(paths.map((p) => p.path)).size).toBe(paths.length)
   })
