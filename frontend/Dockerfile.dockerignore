@@ -1,0 +1,9 @@
+# Build context of frontend/Dockerfile = the repository root: send ONLY what the web image needs.
+*
+!frontend/
+!testdata/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+**/*.log

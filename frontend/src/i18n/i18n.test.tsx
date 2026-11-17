@@ -75,6 +75,16 @@ describe('API error messages', () => {
     expect(errorMessage(i18n.t, new ApiError(401, 'INVALID_CREDENTIALS', 'x'))).toBe(ar.errors.INVALID_CREDENTIALS)
   })
 
+  it('the login rate limit (429 TOO_MANY_ATTEMPTS) says how many minutes to wait, in French and Arabic', async () => {
+    const limited = new ApiError(429, 'TOO_MANY_ATTEMPTS', 'x', { retryAfterSeconds: 300, retryAfterMinutes: 5 })
+    expect(errorMessage(i18n.t, limited)).toBe(
+      'Trop de tentatives de connexion depuis cet appareil ou pour cet identifiant. Réessayez dans 5 min.',
+    )
+    await changeLanguage('ar')
+    expect(errorMessage(i18n.t, limited)).toBe(ar.errors.TOO_MANY_ATTEMPTS.replace('{{retryAfterMinutes}}', '5'))
+    expect(errorMessage(i18n.t, limited)).toContain('5 دقيقة')
+  })
+
   it('unknown codes and other errors get the generic message', () => {
     expect(errorMessage(i18n.t, new ApiError(500, 'SOMETHING_NEW', 'x'))).toBe(fr.errors.UNKNOWN)
     expect(errorMessage(i18n.t, new Error('boom'))).toBe(fr.errors.UNKNOWN)

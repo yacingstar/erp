@@ -1,0 +1,181 @@
+# ============ PRODUCTION STACK (one VPS) ============
+# Run everything from this folder (deploy/):   docker compose -f compose.prod.yaml up -d
+# Secrets and settings come from deploy/.env (git-ignored; every variable is documented in .env.example).
+# Docker Compose reads .env automatically because it sits next to this file.
+#
+#   internet --443/80--> caddy (HTTPS, static SPA, /api/* -> backend) --> backend (Spring Boot, profile prod)
+#                                                                          |-> postgres (never published)
+#                                                                          '-> gotenberg (PDF, never published)
+#
+# Two networks: "edge" (caddy only: ports 80/443 and the internet for Let's Encrypt) and "internal"
+# (internal: true = no internet at all: postgres, gotenberg and the backend can't call out, nothing can call in).
+# Exact image tags everywhere: an update is a decision (change the tag, test, deploy), never a surprise.
+# NOT "erp": that is the dev stack of compose.yaml (its containers and its pgdata volume must never be touched)
+name: erp-prod
+
+x-logging: &logging
+  # Docker keeps the logs of each container: 5 files of 10 MB at most (rotation by Docker, nothing to do on the host).
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:18.6-trixie
+    restart: unless-stopped
+    environment:
+      # The image's superuser: used ONLY by postgres-init/10-erp-roles.sh (first start) and by restore.sh.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD in deploy/.env}
+      POSTGRES_DB: postgres
+      # read by postgres-init/10-erp-roles.sh
+      ERP_DB_OWNER_USER: ${ERP_DB_OWNER_USER:?set ERP_DB_OWNER_USER in deploy/.env}
+      ERP_DB_OWNER_PASSWORD: ${ERP_DB_OWNER_PASSWORD:?set ERP_DB_OWNER_PASSWORD in deploy/.env}
+      TZ: Africa/Algiers
+      PGTZ: Africa/Algiers
+    command:
+      - "postgres"
+      # sized for a 4 vCPU / 8 GB VPS shared with the backend and Gotenberg (container limit 2 GB below)
+      - "-c"
+      - "shared_buffers=512MB"
+      - "-c"
+      - "effective_cache_size=3GB"
+      - "-c"
+      - "work_mem=16MB"
+      - "-c"
+      - "maintenance_work_mem=256MB"
+      - "-c"
+      - "max_connections=50"
+      - "-c"
+      - "timezone=Africa/Algiers"
+      # never log statements (an ALTER ROLE ... PASSWORD would be in the log); slow queries only (> 1 s)
+      - "-c"
+      - "log_statement=none"
+      - "-c"
+      - "log_min_duration_statement=1000"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    shm_size: 256mb
+    mem_limit: 2g
+    networks: [internal]
+    # NO "ports:": the database is reachable only from the internal Docker network.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d erp -q"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging: *logging
+
+  gotenberg:
+    # SAME tag and options as compose.yaml (dev) and the tests (GotenbergImageTests checks the three agree).
+    image: gotenberg/gotenberg:8.40.0-chromium
+    restart: unless-stopped
+    command:
+      - "gotenberg"
+      - "--chromium-disable-javascript=true"
+      - "--chromium-allow-list=^file:///tmp/.*"
+    environment:
+      TZ: Africa/Algiers
+    mem_limit: 1g
+    networks: [internal]
+    # NO "ports:": only the backend reaches it (http://gotenberg:3000).
+    logging: *logging
+
+  backend:
+    image: erp-backend:${ERP_IMAGE_TAG:-latest}
+    build:
+      context: ../backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      gotenberg:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      ERP_DB_URL: jdbc:postgresql://postgres:5432/erp
+      ERP_DB_OWNER_USER: ${ERP_DB_OWNER_USER:?set ERP_DB_OWNER_USER in deploy/.env}
+      ERP_DB_OWNER_PASSWORD: ${ERP_DB_OWNER_PASSWORD:?set ERP_DB_OWNER_PASSWORD in deploy/.env}
+      ERP_APP_DB_PASSWORD: ${ERP_APP_DB_PASSWORD:?set ERP_APP_DB_PASSWORD in deploy/.env}
+      ERP_GOTENBERG_URL: http://gotenberg:3000
+      ERP_PUBLIC_BASE_URL: https://${ERP_DOMAIN:?set ERP_DOMAIN in deploy/.env}
+      # X-Forwarded-For / -Proto are believed ONLY from this address: caddy's fixed IP on the internal network below.
+      ERP_TRUSTED_PROXY_REGEX: '172\.30\.0\.10'
+      TZ: Africa/Algiers
+      # heap = 70 % of the container limit (2.5 GB -> ~1.75 GB); restart on OutOfMemoryError (restart policy)
+      JAVA_OPTS: "-XX:InitialRAMPercentage=25 -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Africa/Algiers"
+    mem_limit: 2560m
+    # docker stop waits up to 30 s (requests in progress finish: server.shutdown graceful, application-prod.yaml)
+    stop_grace_period: 30s
+    networks: [internal]
+    # NO "ports:": only caddy reaches it. The image's HEALTHCHECK calls /actuator/health/readiness inside the container.
+    logging: *logging
+
+  caddy:
+    image: erp-web:${ERP_IMAGE_TAG:-latest}
+    build:
+      # the repository root: the SPA type-check needs testdata/ too (frontend/Dockerfile.dockerignore sends only
+      # frontend/ and testdata/)
+      context: ..
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      ERP_DOMAIN: ${ERP_DOMAIN:?set ERP_DOMAIN in deploy/.env}
+      # tls {$ERP_TLS} in the Caddyfile: an e-mail = Let's Encrypt certificate (expiry notices go there)
+      ERP_TLS: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+      TZ: Africa/Algiers
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"     # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # certificates and ACME account: MUST persist, or every restart asks Let's Encrypt again (rate limits)
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 256m
+    networks:
+      edge: {}
+      internal:
+        ipv4_address: 172.30.0.10
+    logging: *logging
+
+  # ---------- tools (not started by "up"; used by backup.sh / restore.sh: docker compose run --rm restic ...) ----------
+  restic:
+    image: restic/restic:0.19.1
+    profiles: ["tools"]
+    environment:
+      # checked by backup.sh / restore.sh (not required by "up": backups are set up in DEPLOY.md step 6)
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${RESTIC_S3_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${RESTIC_S3_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${RESTIC_S3_REGION:-}
+      TZ: Africa/Algiers
+    # a fixed host name: restic groups and keeps the snapshots per host
+    hostname: erp-prod
+    volumes:
+      - ./backups:/backups
+      - ./restore:/restore
+      - restic_cache:/root/.cache/restic
+    networks: [edge]
+    logging: *logging
+
+networks:
+  edge: {}
+  internal:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+  restic_cache:

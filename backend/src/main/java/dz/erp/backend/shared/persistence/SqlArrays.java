@@ -3,6 +3,7 @@ package dz.erp.backend.shared.persistence;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.Collection;
 
 import org.springframework.jdbc.core.support.AbstractSqlTypeValue;
@@ -30,6 +31,13 @@ public final class SqlArrays {
 	public static AbstractSqlTypeValue text(Collection<String> values) {
 		String[] array = values.toArray(String[]::new);
 		return array("text", array);
+	}
+
+	/** Dates (null elements allowed), sent as java.sql.Date: the driver knows them in arrays. */
+	public static AbstractSqlTypeValue date(Collection<LocalDate> values) {
+		java.sql.Date[] array = values.stream().map(d -> d == null ? null : java.sql.Date.valueOf(d))
+			.toArray(java.sql.Date[]::new);
+		return array("date", array);
 	}
 
 	public static AbstractSqlTypeValue bool(Collection<Boolean> values) {

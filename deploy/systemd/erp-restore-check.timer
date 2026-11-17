@@ -1,0 +1,10 @@
+# The 1st of every month at 04:00 Algiers time (after the nightly backup).
+[Unit]
+Description=Monthly ERP restore test
+
+[Timer]
+OnCalendar=*-*-01 04:00:00 Africa/Algiers
+Persistent=true
+
+[Install]
+WantedBy=timers.target

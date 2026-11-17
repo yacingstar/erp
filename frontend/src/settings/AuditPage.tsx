@@ -36,6 +36,7 @@ export default function AuditPage() {
   const columns: TableColumnsType<AuditEntry> = [
     { key: 'at', title: t('audit.at'), render: (_v, e) => formatDateTime(e.at) },
     { key: 'user', title: t('audit.user'), render: (_v, e) => e.userName ?? t('audit.platform') },
+    { key: 'company', title: t('audit.company'), render: (_v, e) => e.companyName ?? t('audit.tenantLevel') },
     { key: 'action', title: t('audit.action'), render: (_v, e) => <Tag>{label('actions', e.action)}</Tag> },
     { key: 'entity', title: t('audit.entity'), render: (_v, e) => `${label('entities', e.entityType)} #${e.entityId}` },
     {

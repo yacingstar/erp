@@ -68,9 +68,9 @@ Confirmed project reference. Change it only by explicit decision.
 | i18n | react-i18next |
 | PDF | Thymeleaf HTML templates → Gotenberg (headless Chromium), module `printing`. Image `gotenberg/gotenberg:8.40.0-chromium` (exact tag, same in compose.yaml and the tests), reachable only by the backend. A4 documents + 80 mm counter ticket, FR / AR (right to left) / bilingual, Latin digits, drafts with a « BROUILLON » watermark, cancelled documents with their number and an « ANNULÉ / ملغى » watermark, Noto Sans + Noto Naskh Arabic embedded (OFL). Legal texts in `printing.LegalMentions` only |
 | Tests | JUnit + Testcontainers |
-| Deployment | Docker Compose (Nginx, Spring Boot, PostgreSQL, Gotenberg), GitHub Actions CI/CD |
+| Deployment | Docker Compose on one VPS (`deploy/compose.prod.yaml`): Caddy (automatic Let's Encrypt HTTPS, the SPA as static files, `/api/*` → backend), Spring Boot (profile `prod`), PostgreSQL 18, Gotenberg; only Caddy is published (80 / 443). GitHub Actions CI (backend tests, frontend lint / test / build, image build). Step by step: `DEPLOY.md` (prompt 25) |
 | Hosting | EU VPS (Hetzner/OVH) for dev/test/demo; Algerian host for production before first paying client. Start size 4 vCPU / 8 GB |
-| Operations | Nightly PostgreSQL backups to a second location, uptime + error monitoring |
+| Operations | Nightly backup 02:30 Algiers: `pg_dump -Fc` (role `erp_backup`) → restic (encrypted) → S3-compatible bucket at another provider, retention 7 daily / 4 weekly / 12 monthly, monthly restore test (`deploy/backup.sh`, `restore.sh`, systemd timers); external uptime monitor on `GET /api/health`; Docker log rotation |
 
 ## 4. Database foundations
 
@@ -111,7 +111,8 @@ Confirmed project reference. Change it only by explicit decision.
 | Audit | Every change writes an `audit_log` row (`USER_*`, `ACCESS_*`, `ROLE_*`, CLI `TENANT_UPDATE`: who, what, old → new), never a password, hash or session id |
 | Plan limits | `tenant.max_users` / `max_depots` (NULL = unlimited), set by the CLI (`onboard-tenant` / `update-tenant`). Creating / reactivating a user over the limit, creating / unarchiving a depot over it → 409 `PLAN_LIMIT_REACHED` (`resource`, `current`, `max`). Active users = active `app_user` rows of the tenant; active depots = active depots of all its companies |
 | Settings view | `platform.settings.view` (V22): reads company info, depots, stamp duty brackets (screens read-only); `.edit` still needed to change them. Granted to the OWNER / MANAGER system roles (by `system_code`) |
-| Audit journal | `platform.AuditTrail` (public API) writes one `audit_log` row in the caller's transaction, never a secret: `PRICE_CHANGE` (per cell old → new), `PRODUCT_COST_FIELDS` (TVA rate, base unit, lots / expiry), `PACKAGING_QTY_CHANGE`, `CUSTOMER_CREDIT_TERMS` (credit limit, price level), `COMPANY_SETTINGS` (changed fields), `IMPORT_*` (type, file, counts), `SALES_ / PURCHASE_VALIDATE` / `_CANCEL` (number, totals), `PURCHASE_ORDER_CLOSE`, `TRANSFER_VALIDATE / _CANCEL`, `COUNT_VALIDATE`, `PAYMENT_CANCEL / _BOUNCE`, `CASH_SESSION_OPEN / _CLOSE` (difference), plus the user / role / tenant rows of prompt 22. Screen « Paramètres > Journal d'audit » (`platform.audit.view`): filters user, entity, id, action, period; detail old → new. audit_log has no company column: the tenant's companies share one journal |
+| Audit per company | (prompt 25, V23) `audit_log.company_id` (composite FK): the company of the change (AuditTrail rows = the user's current company; an access = its company); NULL = tenant-level (users, roles, TENANT_UPDATE, an access moved between two companies). The journal shows an owner every row; anyone else the rows of the companies where one of their roles has `platform.audit.view`, and the tenant-level rows only with `platform.audit.view` in EVERY active company. Old rows back-filled by V23 |
+| Audit journal | `platform.AuditTrail` (public API) writes one `audit_log` row in the caller's transaction, never a secret: `PRICE_CHANGE` (per cell old → new), `PRODUCT_COST_FIELDS` (TVA rate, base unit, lots / expiry), `PACKAGING_QTY_CHANGE`, `CUSTOMER_CREDIT_TERMS` (credit limit, price level), `COMPANY_SETTINGS` (changed fields), `IMPORT_*` (type, file, counts), `SALES_ / PURCHASE_VALIDATE` / `_CANCEL` (number, totals), `PURCHASE_ORDER_CLOSE`, `TRANSFER_VALIDATE / _CANCEL`, `COUNT_VALIDATE`, `PAYMENT_CANCEL / _BOUNCE`, `CASH_SESSION_OPEN / _CLOSE` (difference), plus the user / role / tenant rows of prompt 22. Screen « Paramètres > Journal d'audit » (`platform.audit.view`): filters user, entity, id, action, period; detail old → new; column « Société » (see « Audit per company ») |
 | Optimistic locking | `version BIGINT` (V22) on draft documents (sales, purchases, transfers, counts, payments), products (the price grid is part of the product's version), customers, suppliers, company. The detail returns it, a PUT must send it (400 without), the row is locked and a different value → 409 `STALE_VERSION` (`currentVersion`); every save / validation / cancellation adds 1. The screens ask « Ce document a été modifié par quelqu'un d'autre : recharger ? » |
 
 ### Group 2 — Master data (`backend/src/main/resources/db/migration/V2__master_data.sql`)
@@ -339,14 +340,22 @@ refunds, a refund of an advance whose payment no longer counts is owed again (fr
    erp_admin only), which also sets `app.tenant_id` to the new tenant for the transaction; every other row is then
    inserted under normal RLS. Works with a non-superuser owner (policy `platform_create_tenant` FOR INSERT on
    tenant for the owner). Still to test there: the owner can `SET ROLE erp_admin` (V12 grants it WITH SET TRUE).
-- [ ] Deployment: a prod Spring profile without any default credentials (startup must fail if env vars are missing);
-   production owner role with CREATEROLE but not superuser; re-test owner_login_lookup there.
+- [x] Deployment: a prod Spring profile without any default credentials (startup must fail if env vars are missing);
+   production owner role with CREATEROLE but not superuser; re-test owner_login_lookup there. Done in prompt 25:
+   `application-prod.yaml` + `shared.config.ProductionSettingsCheck` (one clear list of every missing / dev value);
+   `deploy/postgres-init/10-erp-roles.sh` creates `erp_owner` (NOSUPERUSER, CREATEROLE, owns the database) and
+   `erp_backup`; `NonSuperuserOwnerProductionTests` runs V1..latest, afterMigrate, the owner_login_lookup /
+   owner_login_update / platform_create_tenant policies, the CLIs and login as in production: no fix was needed.
 - [x] Reversal rows must keep the original's move_type / kind and source; transfer legs must be TRANSFER_OUT/TRANSFER_IN,
    opposite amounts, different accounts. Done in V20 (the two `*_check_reversal` trigger functions).
 - [x] User management: when roles/access of a user change, invalidate that user's sessions (by principal_name).
    Done in prompt 22 (`platform.auth.UserSessions`, called after the commit): accesses, owner flag, deactivation,
    password reset, and a role's permission change (every user of that role).
-- [ ] Deployment: Secure cookies (prod profile, forward headers behind Nginx), Nginx rate limit on /api/auth/login.
+- [x] Deployment: Secure cookies (prod profile, forward headers behind Nginx), Nginx rate limit on /api/auth/login.
+   Done in prompt 25 with Caddy instead of Nginx: SESSION and XSRF-TOKEN Secure (+ HttpOnly / SameSite=Lax),
+   `server.forward-headers-strategy: native` trusting X-Forwarded-* from Caddy's fixed IP only; the rate limit is in the
+   app (`platform.auth.LoginRateLimiter`, no dependency): 10 FAILED logins / 5 min per client IP and per login → 429
+   TOO_MANY_ATTEMPTS + Retry-After (only failures count: a shop's cashiers share one public IP).
 - [x] Numbering: create next year's document_sequence rows on demand; public DocumentType enum in platform
    (`platform.DocumentNumbering` + `platform.DocumentType`; prefix of the new year derived from the previous one).
 - [x] Import performance: measure 20 000 products; if too slow, batch inserts (JdbcClient) or an async import job. Done in

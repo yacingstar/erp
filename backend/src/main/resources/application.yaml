@@ -53,3 +53,40 @@ erp:
     url: ${ERP_GOTENBERG_URL:http://localhost:3000}
     # Longest wait for one PDF; above it the request is answered 503 PRINT_UNAVAILABLE.
     timeout: 30s
+  # Public address of the ERP (links, startup log). Dev: the Vite server. Production: ERP_PUBLIC_BASE_URL (required).
+  public-base-url: http://localhost:5173
+  security:
+    # Secure flag on the XSRF-TOKEN cookie (HTTPS only). Dev runs on http://localhost: false. Production: true.
+    secure-cookies: false
+  login-rate-limit:
+    # POST /api/auth/login: at most this many FAILED attempts per window, per client IP and per login (phone / email);
+    # above: 429 TOO_MANY_ATTEMPTS + Retry-After. Only failures count, so 20 cashiers behind one office IP can all log
+    # in at 8:00. In memory (one backend instance).
+    max-failures-per-ip: 10
+    max-failures-per-login: 10
+    window: 5m
+
+management:
+  # Spring Boot Actuator: ONLY the health endpoint, nothing else (no env, beans, metrics, heap dump...).
+  # /actuator/health/liveness and /readiness are used by Docker (backend/Dockerfile HEALTHCHECK) inside the
+  # container; Caddy never forwards /actuator (404). The public uptime check is GET /api/health (status only).
+  endpoints:
+    access:
+      default: none
+    web:
+      exposure:
+        include: health
+    jmx:
+      exposure:
+        exclude: "*"
+  endpoint:
+    health:
+      access: read-only
+      probes:
+        enabled: true
+      show-details: never
+      show-components: never
+      group:
+        readiness:
+          # ready = started AND the database answers
+          include: readinessState, db

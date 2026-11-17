@@ -1,0 +1,12 @@
+# Every night at 02:30 Algiers time (also when the server's own timezone is something else).
+# Persistent=true: if the server was off at 02:30, the backup runs as soon as it is back.
+[Unit]
+Description=Nightly ERP backup at 02:30 Africa/Algiers
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Africa/Algiers
+Persistent=true
+RandomizedDelaySec=0
+
+[Install]
+WantedBy=timers.target

@@ -108,6 +108,7 @@
   "errors": {
     "INVALID_CREDENTIALS": "Identifiant ou mot de passe incorrect.",
     "ACCOUNT_LOCKED": "Compte bloqué après trop de mots de passe incorrects. Réessayez après le {{until}}.",
+    "TOO_MANY_ATTEMPTS": "Trop de tentatives de connexion depuis cet appareil ou pour cet identifiant. Réessayez dans {{retryAfterMinutes}} min.",
     "USER_INACTIVE": "Ce compte est désactivé. Contactez le responsable de votre entreprise.",
     "TENANT_INACTIVE": "L'accès de votre entreprise est suspendu. Contactez le support.",
     "SUBSCRIPTION_EXPIRED": "L'abonnement de votre entreprise a expiré le {{date}}. Contactez le support.",
@@ -1506,6 +1507,8 @@
     "title": "Journal d'audit",
     "at": "Date",
     "user": "Utilisateur",
+    "company": "Société",
+    "tenantLevel": "Toutes (utilisateurs, rôles, abonnement)",
     "action": "Action",
     "entity": "Élément",
     "entityId": "N° interne",

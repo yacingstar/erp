@@ -1,0 +1,16 @@
+# Nightly backup of the ERP database (deploy/backup.sh). Installed by DEPLOY.md step 6:
+#   sudo cp systemd/erp-backup.* /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now erp-backup.timer
+# Change User= and the paths if your deploy user / folder are not "erp" / /home/erp/erp.
+[Unit]
+Description=ERP database backup (pg_dump -> restic -> S3)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=erp
+WorkingDirectory=/home/erp/erp/deploy
+ExecStart=/home/erp/erp/deploy/backup.sh
+# a backup never runs for more than 2 hours
+TimeoutStartSec=2h

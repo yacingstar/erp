@@ -49,7 +49,15 @@ public final class TenantAdminCli {
 	}
 
 	public static void main(String command, String[] options) {
-		DbSettings db = DbSettings.fromEnvironment(System.getenv());
+		DbSettings db;
+		try {
+			db = DbSettings.fromEnvironment(System.getenv());
+		}
+		catch (IllegalArgumentException ex) {
+			System.err.println("Error: " + ex.getMessage());
+			System.exit(2);
+			return;
+		}
 		int code = UPDATE_COMMAND.equals(command) ? updateTenant(options, db, System.out, System.err)
 				: listTenants(options, db, System.out, System.err);
 		System.exit(code);

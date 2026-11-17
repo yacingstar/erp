@@ -26,6 +26,13 @@ class GotenbergImageTests {
 		}
 		// only reachable from this machine in dev, never published on the network
 		assertThat(compose).contains("\"127.0.0.1:3000:3000\"");
+
+		// production (report 25): the same image and the same options (and no port: ProductionComposeTests)
+		String prod = Files.readString(Path.of("..", "deploy", "compose.prod.yaml"), StandardCharsets.UTF_8);
+		assertThat(prod).contains("image: " + GotenbergTestContainer.IMAGE);
+		for (String option : GotenbergTestContainer.COMMAND) {
+			assertThat(prod).as("compose.prod.yaml command").contains("\"" + option + "\"");
+		}
 	}
 
 }
