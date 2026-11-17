@@ -1,0 +1,20 @@
+# ============ LOCAL TEST OF THE PRODUCTION STACK (on the developer's PC, never on the server) ============
+#   docker compose -f compose.prod.yaml -f compose.local.yaml --env-file .env.local up -d --build
+# What it changes (and only that):
+#   - Caddy uses its own local certificate authority ("tls internal") instead of Let's Encrypt: ERP_DOMAIN=localhost
+#     in .env.local, open https://localhost (the browser warns: the local CA is not trusted; curl -k).
+#   - restic writes to a local repository (a Docker volume) instead of the S3 bucket:
+#     RESTIC_REPOSITORY=/restic-repo in .env.local.
+# its own project: never mixed with the dev stack (erp) nor a production stack (erp-prod) on the same machine
+name: erp-local
+
+services:
+  caddy:
+    environment:
+      ERP_TLS: internal
+  restic:
+    volumes:
+      - restic_local_repo:/restic-repo
+
+volumes:
+  restic_local_repo:

@@ -7,3 +7,10 @@ frontend/dist/
 # only the root folder of the prompt reports (not the "reports" code packages)
 /reports/
 build/
+
+# production secrets and data on the server (deploy/): never in git
+deploy/.env
+deploy/.env.local
+deploy/backups/
+deploy/restore/
+deploy/logs/

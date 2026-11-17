@@ -50,6 +50,10 @@ public class TestcontainersConfiguration {
 			registry.add("spring.flyway.url", postgres::getJdbcUrl);
 			registry.add("spring.flyway.user", postgres::getUsername);
 			registry.add("spring.flyway.password", postgres::getPassword);
+			// The whole suite logs in from ONE address (MockMvc: 127.0.0.1) and many tests type wrong passwords on
+			// purpose: the per-IP login limit (10 failures / 5 min) is lifted here. The limit itself is tested by
+			// LoginRateLimiterTests and, with the real values, by NonSuperuserOwnerProductionTests.
+			registry.add("erp.login-rate-limit.max-failures-per-ip", () -> "1000000");
 		};
 	}
 

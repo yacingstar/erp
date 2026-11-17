@@ -1,0 +1,6 @@
+# Profile "prod": stop at once, with a clear message, when a required environment variable is missing
+# (dz.erp.backend.shared.config.ProductionSettingsCheck, report 25).
+org.springframework.boot.EnvironmentPostProcessor=\
+dz.erp.backend.shared.config.ProductionSettingsCheck
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+dz.erp.backend.shared.config.ProductionSettingsFailureAnalyzer

@@ -1,6 +1,8 @@
 package dz.erp.backend.platform.auth;
 
+import java.time.Duration;
 import java.util.Map;
+import java.util.Optional;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -14,8 +16,11 @@ import jakarta.validation.constraints.Size;
 
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
+import dz.erp.backend.shared.web.ApiError;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -38,6 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
  * GET  /api/auth/csrf            → {"headerName":"X-XSRF-TOKEN","token":"..."} (+ cookie XSRF-TOKEN)   anonymous
  * POST /api/auth/login           {"login":"0550...","password":"...","language":"ar"} → me              anonymous + CSRF
  *                                ("language" optional: the choice made on the login page, saved on the user)
+ *                                429 TOO_MANY_ATTEMPTS + Retry-After: too many failures (LoginRateLimiter)
  * POST /api/auth/select-company  {"companyId":12} → me                                                  logged in + CSRF
  * GET  /api/auth/me              → me                                                                    logged in
  * POST /api/auth/logout          → 204 (handled by Spring Security, see SecurityConfiguration)           CSRF
@@ -71,9 +77,12 @@ class AuthController {
 
 	private final CookieCsrfTokenRepository csrfTokenRepository;
 
+	private final LoginRateLimiter rateLimiter;
+
 	AuthController(AuthService authService, SecurityContextRepository securityContextRepository,
-			CookieCsrfTokenRepository csrfTokenRepository) {
+			CookieCsrfTokenRepository csrfTokenRepository, LoginRateLimiter rateLimiter) {
 		this.authService = authService;
+		this.rateLimiter = rateLimiter;
 		this.securityContextRepository = securityContextRepository;
 		this.csrfTokenRepository = csrfTokenRepository;
 	}
@@ -88,10 +97,34 @@ class AuthController {
 		return Map.of("headerName", token.getHeaderName(), "token", token.getToken());
 	}
 
+	/**
+	 * Refused at once (429, before the password is checked) when the client IP or the login already has too many
+	 * failures in the window; every failure (any exception: wrong password, unknown login, locked, inactive...) is
+	 * counted, a success clears the login's counter. The client IP is the proxy-checked remote address (see
+	 * {@link LoginRateLimiter}).
+	 */
 	@PostMapping("/login")
-	MeResponse login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
+	ResponseEntity<?> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
 			HttpServletResponse response) {
-		CurrentUser user = authService.login(body.login(), body.password());
+		String ip = request.getRemoteAddr();
+		Optional<Duration> wait = rateLimiter.blocked(ip, body.login());
+		if (wait.isPresent()) {
+			long seconds = wait.get().toSeconds();
+			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+				.header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
+				.body(new ApiError("TOO_MANY_ATTEMPTS",
+						"Trop de tentatives de connexion. Réessayez dans " + ((seconds + 59) / 60) + " min.",
+						Map.of("retryAfterSeconds", seconds, "retryAfterMinutes", (seconds + 59) / 60)));
+		}
+		CurrentUser user;
+		try {
+			user = authService.login(body.login(), body.password());
+		}
+		catch (RuntimeException ex) {
+			rateLimiter.recordFailure(ip, body.login());
+			throw ex;
+		}
+		rateLimiter.recordSuccess(body.login());
 		if (body.language() != null) {
 			// The person chose a language on the login page: it becomes their saved language.
 			CurrentUserContext.runAs(user, () -> authService.changeLanguage(user, body.language()));
@@ -106,7 +139,7 @@ class AuthController {
 		csrfTokenRepository.saveToken(csrfTokenRepository.generateToken(request), request, response);
 
 		storeInSession(user, request, response);
-		return CurrentUserContext.callAs(user, () -> authService.me(user));
+		return ResponseEntity.ok(CurrentUserContext.callAs(user, () -> authService.me(user)));
 	}
 
 	@PostMapping("/select-company")

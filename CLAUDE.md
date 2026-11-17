@@ -71,6 +71,9 @@ java -jar target\backend-0.0.1-SNAPSHOT.jar list-tenants
 - Database: env `ERP_DB_URL` (default `jdbc:postgresql://localhost:5432/erp`) + the owner credentials
   `ERP_DB_OWNER_USER` / `ERP_DB_OWNER_PASSWORD` (dev defaults `erp`/`erp`). The schema must be migrated (start
   the app once first).
+- Production (one VPS, Docker Compose, Caddy, backups): everything is in [DEPLOY.md](DEPLOY.md) and `deploy/`. There
+  the same CLIs run in the backend image: `docker compose -f compose.prod.yaml run --rm backend onboard-tenant ...`
+  (in `deploy/`); with `SPRING_PROFILES_ACTIVE=prod` they refuse the dev defaults above.
 - The Windows console may show accents wrongly (code page); the data in the database is correct (checked).
   `chcp 65001` before the command should fix the display (not tested).
 

@@ -266,7 +266,8 @@ class UserService {
 			Checked access = checkAccess(me, user.id(), request, null);
 			long accessId = repository.insertAccess(tenantId(), userId, access.companyId(), access.depotId(),
 					access.roleId());
-			audit.record("user_access", accessId, "ACCESS_ADD", null, accessValues(repository.access(accessId).orElseThrow()));
+			audit.recordForCompany(access.companyId(), "user_access", accessId, "ACCESS_ADD", null,
+					accessValues(repository.access(accessId).orElseThrow()));
 		});
 		sessions.endAll(userId);
 		return get(userId);
@@ -279,7 +280,9 @@ class UserService {
 			AccessRow before = accessOf(me, user.id(), accessId);
 			Checked access = checkAccess(me, user.id(), request, accessId);
 			repository.updateAccess(accessId, access.companyId(), access.depotId(), access.roleId());
-			audit.record("user_access", accessId, "ACCESS_UPDATE", accessValues(before),
+			// moved to another company: the row concerns two companies, it is tenant-level (NULL)
+			audit.recordForCompany(before.companyId() == access.companyId() ? before.companyId() : null,
+					"user_access", accessId, "ACCESS_UPDATE", accessValues(before),
 					accessValues(repository.access(accessId).orElseThrow()));
 		});
 		sessions.endAll(userId);
@@ -295,7 +298,8 @@ class UserService {
 				throw UserErrors.lastOwnAccess();
 			}
 			repository.deleteAccess(accessId);
-			audit.record("user_access", accessId, "ACCESS_REMOVE", accessValues(before), null);
+			audit.recordForCompany(before.companyId(), "user_access", accessId, "ACCESS_REMOVE", accessValues(before),
+					null);
 		});
 		sessions.endAll(userId);
 		return get(userId);

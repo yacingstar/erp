@@ -7,6 +7,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import dz.erp.backend.shared.web.ApiError;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -28,7 +29,7 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 
 /**
- * Spring Security for a JSON API used by a same-origin SPA (Vite proxies /api in dev, Nginx in production).
+ * Spring Security for a JSON API used by a same-origin SPA (Vite proxies /api in dev, Caddy in production).
  * <ul>
  *   <li>Authentication: our own POST /api/auth/login (no form login, no HTTP Basic); the logged-in user is kept in
  *       the HTTP session (Spring Session JDBC, cookie SESSION, httpOnly).</li>
@@ -52,10 +53,11 @@ class SecurityConfiguration {
 
 	/** Shared by the CSRF filter and the login endpoint (which issues a new token after login). */
 	@Bean
-	CookieCsrfTokenRepository csrfTokenRepository() {
+	CookieCsrfTokenRepository csrfTokenRepository(@Value("${erp.security.secure-cookies:false}") boolean secureCookies) {
 		CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();  // JS must read it
 		repository.setCookiePath("/");
-		repository.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));
+		// prod (application-prod.yaml): Secure = sent over HTTPS only, like the SESSION cookie
+		repository.setCookieCustomizer(cookie -> cookie.sameSite("Lax").secure(secureCookies));
 		return repository;
 	}
 
@@ -72,6 +74,10 @@ class SecurityConfiguration {
 		http
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+				// health: GET /api/health (status only, public through Caddy for the uptime monitor) and the Actuator
+				// probes (Docker healthcheck inside the container; Caddy never forwards /actuator)
+				.requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health", "/actuator/health/liveness",
+						"/actuator/health/readiness").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
 				.requestMatchers("/error").permitAll()
 				.anyRequest().authenticated())

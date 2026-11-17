@@ -31,9 +31,24 @@ public final class OnboardingCli {
 	record DbSettings(String url, String user, String password) {
 
 		static DbSettings fromEnvironment(Map<String, String> env) {
+			if (production(env)) {
+				// in the production container (SPRING_PROFILES_ACTIVE=prod) there is no default: all three are required
+				java.util.List<String> missing = java.util.stream.Stream.of("ERP_DB_URL", "ERP_DB_OWNER_USER",
+						"ERP_DB_OWNER_PASSWORD").filter(name -> env.getOrDefault(name, "").isBlank()).toList();
+				if (!missing.isEmpty()) {
+					throw new IllegalArgumentException("profile prod: missing environment variable(s) "
+							+ String.join(", ", missing) + " (deploy/.env)");
+				}
+			}
 			return new DbSettings(env.getOrDefault("ERP_DB_URL", "jdbc:postgresql://localhost:5432/erp"),
 					env.getOrDefault("ERP_DB_OWNER_USER", "erp"),          // DEV-ONLY defaults, like application.yaml
 					env.getOrDefault("ERP_DB_OWNER_PASSWORD", "erp"));
+		}
+
+		/** SPRING_PROFILES_ACTIVE contains "prod" (the backend container of deploy/compose.prod.yaml). */
+		static boolean production(Map<String, String> env) {
+			return java.util.Arrays.stream(env.getOrDefault("SPRING_PROFILES_ACTIVE", "").split(","))
+				.anyMatch(profile -> profile.strip().equals("prod"));
 		}
 
 	}
@@ -42,7 +57,16 @@ public final class OnboardingCli {
 	}
 
 	public static void main(String[] args) {
-		System.exit(run(args, DbSettings.fromEnvironment(System.getenv()), System.out, System.err));
+		DbSettings db;
+		try {
+			db = DbSettings.fromEnvironment(System.getenv());
+		}
+		catch (IllegalArgumentException ex) {
+			System.err.println("Error: " + ex.getMessage());
+			System.exit(2);
+			return;
+		}
+		System.exit(run(args, db, System.out, System.err));
 	}
 
 	static int run(String[] args, DbSettings db, PrintStream out, PrintStream err) {

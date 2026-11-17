@@ -125,12 +125,14 @@ describe('platform.settings.view: the Gérant reads the settings', () => {
 
 const ENTRIES: AuditEntry[] = [
   {
-    id: 12, at: '2026-11-16T09:30:00Z', userId: 1, userName: 'Propriétaire Démo', entityType: 'product', entityId: 5,
+    id: 12, at: '2026-11-16T09:30:00Z', userId: 1, userName: 'Propriétaire Démo', companyId: 9, companyName: 'Démo Grossiste SARL',
+    entityType: 'product', entityId: 5,
     action: 'PRICE_CHANGE', oldValues: { code: 'LAIT', prices: { 'Gros / PCS': 100 } },
     newValues: { code: 'LAIT', prices: { 'Gros / PCS': 120 } },
   },
   {
-    id: 11, at: '2026-11-16T09:00:00Z', userId: null, userName: null, entityType: 'tenant', entityId: 10,
+    id: 11, at: '2026-11-16T09:00:00Z', userId: null, userName: null, companyId: null, companyName: null, entityType: 'tenant',
+    entityId: 10,
     action: 'TENANT_UPDATE', oldValues: { status: 'ACTIVE' }, newValues: { status: 'SUSPENDED' },
   },
 ]
@@ -151,6 +153,9 @@ describe("Journal d'audit", () => {
     expect(await screen.findByText('Modification des prix')).toBeTruthy()
     expect(screen.getByText('Plateforme (administrateur)')).toBeTruthy() // the CLI row has no user
     expect(screen.getByText('Article #5')).toBeTruthy()
+    // the company of each row (V23); a tenant-level row (users, roles, subscription) says so
+    expect(screen.getByText('Démo Grossiste SARL')).toBeTruthy()
+    expect(screen.getByText('Toutes (utilisateurs, rôles, abonnement)')).toBeTruthy()
 
     fireEvent.mouseDown(screen.getByLabelText('Action'))
     const option = await waitFor(() => {

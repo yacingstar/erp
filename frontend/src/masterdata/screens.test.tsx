@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeLanguage } from '../i18n'
-import { EDITOR, fakeBackend, renderScreen, VIEWER, type FakeCall } from '../test/render'
+import { EDITOR, fakeBackend, makeMe, renderScreen, VIEWER, type FakeCall } from '../test/render'
 import CompanyPage from '../settings/CompanyPage'
 import DepotsPage from '../settings/DepotsPage'
 import StampDutyPage from '../settings/StampDutyPage'
@@ -368,7 +368,10 @@ describe('families and company screens', () => {
       phone: null, email: null, rc: null, nif: '123', nis: null, ai: null, rib: null, bankName: null, taxRegime: 'NORMAL', currency: 'DZD',
       updatedAt: '2026-11-01T10:00:00Z',
     }
-    const calls = fakeBackend((method) => (method === 'PUT' ? [200, { ...company, rib: '00799999000123456789' }] : [200, company]))
+    // a save also refreshes the session (CompanyPage invalidates `me`): /api/auth/me must answer a user, not the company
+    const calls = fakeBackend((method, url) =>
+      url === '/api/auth/me' ? [200, makeMe(EDITOR)]
+        : method === 'PUT' ? [200, { ...company, rib: '00799999000123456789' }] : [200, company])
     await renderScreen(<CompanyPage />)
     await waitFor(() => expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('Démo Grossiste SARL'))
     const currency = screen.getByLabelText('Devise') as HTMLInputElement

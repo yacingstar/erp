@@ -81,10 +81,12 @@ final class PartnerColumns {
 	 * The opening balance of a row (columns "Solde initial" / "Date solde initial", report 20), or null when the
 	 * amount cell is empty (nothing changes). Positive = the partner owes us (customer) / we owe it (supplier);
 	 * negative = the opposite; 0 = remove the existing opening balance. Date empty = today for a new balance, the
-	 * current date for an existing one. An existing partner's balance must stay >= the payments allocated to it.
+	 * current date for an existing one. An existing partner's balance must stay >= the payments allocated to it
+	 * ({@link PartnerOpeningBalances#refusal}).
+	 *
+	 * @param current the partner's current opening balance (read once for the whole file), null = none / new partner
 	 */
-	static Opening readOpening(RowChecker check, PartnerOpeningBalances balances, PartnerOpeningBalances.Partner kind,
-			Long existingId) {
+	static Opening readOpening(RowChecker check, PartnerOpeningBalances.Current current) {
 		BigDecimal amount = check.decimal("openingBalance", MIN_OPENING, false, 2, 16);
 		LocalDate date = check.date("openingBalanceDate");
 		if (amount == null) {
@@ -93,12 +95,11 @@ final class PartnerColumns {
 			}
 			return null;
 		}
-		if (existingId != null) {
-			Optional<String> refused = balances.checkChange(kind, existingId, amount);
+		if (current != null) {
+			Optional<String> refused = PartnerOpeningBalances.refusal(current, amount);
 			if (refused.isPresent()) {
-				BigDecimal allocated = balances.current(kind, existingId).map(PartnerOpeningBalances.Current::allocated)
-					.orElse(BigDecimal.ZERO);
-				check.error("openingBalance", refused.get(), RowChecker.params("value", amount, "allocated", allocated));
+				check.error("openingBalance", refused.get(),
+						RowChecker.params("value", amount, "allocated", current.allocated()));
 				return null;
 			}
 		}

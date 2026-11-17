@@ -4,6 +4,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import dz.erp.backend.platform.audit.AuditLog;
+import dz.erp.backend.shared.security.CurrentUser;
+import dz.erp.backend.shared.security.CurrentUserContext;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,6 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
  * RULES: only important changes (prices, imports, cost-relevant fields, credit terms, company settings, document
  * validations / cancellations, payment cancels / bounces, cash sessions...), and NEVER a secret (password, hash,
  * session id, token).
+ * <p>
+ * Every row written here belongs to the user's CURRENT company (audit_log.company_id, V23): all these changes are
+ * changes of one company. The audit screen shows it only to the users allowed to audit that company.
  */
 @Component
 public class AuditTrail {
@@ -36,7 +41,8 @@ public class AuditTrail {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void record(String entityType, long entityId, String action, Map<String, ?> oldValues,
 			Map<String, ?> newValues) {
-		log.record(entityType, entityId, action, oldValues, newValues);
+		Long companyId = CurrentUserContext.current().map(CurrentUser::companyId).orElse(null);
+		log.recordForCompany(companyId, entityType, entityId, action, oldValues, newValues);
 	}
 
 	/** An ordered map that accepts null values: {@code values("number", n, "totalTtc", ttc)}. */

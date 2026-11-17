@@ -1,0 +1,13 @@
+# Monthly restore TEST (deploy/restore.sh without --force: restores the latest snapshot into a throw-away database,
+# prints its contents, drops it; the real database is not touched). Optional, see DEPLOY.md step 6.
+[Unit]
+Description=ERP monthly restore test (latest snapshot into a throw-away database)
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=erp
+WorkingDirectory=/home/erp/erp/deploy
+ExecStart=/home/erp/erp/deploy/restore.sh
+TimeoutStartSec=2h

@@ -1,0 +1,97 @@
+# ============ CADDY: HTTPS + the SPA + /api/* -> backend ============
+# The site address comes from ERP_DOMAIN (deploy/.env), e.g. erp.example.dz. Caddy gets and renews its Let's Encrypt
+# certificate by itself (port 80 must be open for the HTTP challenge, certificates are kept in the caddy_data volume)
+# and redirects http:// to https://.
+{
+	# The admin API (localhost:2019) is not needed: the configuration changes only by restarting the container.
+	admin off
+}
+
+(security_headers) {
+	header {
+		# HTTPS only for one year, sub-domains included (after the first visit the browser refuses plain HTTP).
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		# The browser must trust the Content-Type we send (no "sniffing" of a JSON or an upload as HTML / script).
+		X-Content-Type-Options "nosniff"
+		# Other sites receive at most our origin (never the URL with an id or a search) in the Referer header.
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# Nobody may show the ERP inside a frame (clickjacking); old browsers read X-Frame-Options.
+		X-Frame-Options "DENY"
+		# Browser features the ERP never uses.
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		# Do not advertise the server software.
+		-Server
+		# "defer": applied after the backend answered, so these values replace the backend's own (no duplicates).
+		defer
+	}
+}
+
+{$ERP_DOMAIN} {
+	# Production: ERP_TLS = the ACME e-mail (Let's Encrypt certificate, expiry notices to that address).
+	# Local test (compose.local.yaml): ERP_TLS = internal (certificate from Caddy's own local CA).
+	tls {$ERP_TLS}
+
+	import security_headers
+
+	# gzip / zstd for HTML, JS, CSS, JSON (PDFs and images are already compressed: Caddy skips them).
+	encode zstd gzip
+
+	# Largest request body: 11 MB = spring.servlet.multipart.max-request-size (the 10 MB import file + the form
+	# around it). Between 10 and 11 MB the backend answers its own JSON FILE_TOO_LARGE; above 11 MB Caddy stops the
+	# upload before it reaches the backend (413, turned into the same JSON by handle_errors below).
+	request_body {
+		max_size 11MB
+	}
+
+	# Spring Boot Actuator is for Docker only (healthcheck inside the container), never public.
+	@actuator path /actuator /actuator/*
+	handle @actuator {
+		respond 404
+	}
+
+	handle /api/* {
+		# X-Forwarded-For / -Proto / -Host are set by Caddy itself: a value sent by the client is replaced (Caddy
+		# trusts no upstream proxy), and the backend believes them only from Caddy's fixed IP (ERP_TRUSTED_PROXY_REGEX).
+		reverse_proxy backend:8080
+		# API answers (JSON, PDF, Excel) are never cached by the browser or a proxy unless the backend says otherwise.
+		header ?Cache-Control "no-store"
+		# A CSP for JSON is useless; a strict one on a PDF can break the browser's PDF viewer. Only: no framing.
+		header Content-Security-Policy "frame-ancestors 'none'"
+	}
+
+	handle {
+		root * /srv
+		# Content-Security-Policy of the SPA (what the page may load), see DEPLOY.md "Security headers":
+		#   script-src 'self'            only our own bundles (Vite builds no inline script)
+		#   style-src 'self' 'unsafe-inline'  Ant Design (CSS-in-JS) inserts <style> elements at run time
+		#   img-src 'self' data: blob:   the company logo (/api/...), antd's inline SVG / data: images, previews
+		#   font-src 'self' data:        fonts of the bundle
+		#   connect-src 'self'           the SPA only calls /api on the same origin
+		#   frame-ancestors 'none', object-src 'none', base-uri 'self', form-action 'self'
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+
+		# Vite puts a content hash in every file name under /assets/ (index-Bx12f.js): a new version = a new name, so
+		# the browser may keep them one year. Everything else (index.html, favicon) is checked again at every visit,
+		# so a deployment is seen at once.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@notAssets not path /assets/*
+		header @notAssets Cache-Control "no-cache"
+
+		# SPA: /app/sales/... is a route of the React router, not a file -> index.html.
+		try_files {path} /index.html
+		file_server
+	}
+
+	# Errors produced by Caddy itself (not by the backend) for the API: JSON like the backend's, so the SPA can
+	# translate them (413 = upload too large).
+	handle_errors 413 {
+		header Content-Type "application/json; charset=utf-8"
+		respond `{"code":"FILE_TOO_LARGE","message":"Fichier trop volumineux.","details":{"maxBytes":10485760}}` 413
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

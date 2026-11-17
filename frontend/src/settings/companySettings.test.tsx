@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CompanySettings } from '../masterdata/types'
-import { fakeBackend, renderScreen, type FakeCall } from '../test/render'
+import { EDITOR, fakeBackend, makeMe, renderScreen, type FakeCall } from '../test/render'
 import CompanyPage from './CompanyPage'
 
 afterEach(() => {
@@ -36,10 +36,19 @@ const company: CompanySettings = {
   version: 1,
 }
 
+/**
+ * The company endpoints. A save also refreshes the session (`me`, CompanyPage invalidates ME_KEY): /api/auth/me must
+ * answer a user, not the company (else `me.permissions` is undefined and React reports unhandled errors).
+ */
+function companyBackend(method: string, url: string, body: unknown): [number, unknown] {
+  if (url === '/api/auth/me') return [200, makeMe(EDITOR)]
+  return method === 'PUT' ? [200, { ...company, ...(body as object) }] : [200, company]
+}
+
 /** Report 15 remark 10: PUT = the whole object, so a settings save that leaves the field out would reset it. */
 describe('Paramètres > Société: Autoriser le stock négatif', () => {
   it('saving the company info keeps allowNegativeStock (always sent)', async () => {
-    const calls = fakeBackend((method, _url, body) => (method === 'PUT' ? [200, { ...company, ...(body as object) }] : [200, company]))
+    const calls = fakeBackend(companyBackend)
     await renderScreen(<CompanyPage />)
     const toggle = await screen.findByRole('switch', { name: 'Autoriser le stock négatif' })
     expect(toggle.getAttribute('aria-checked')).toBe('true')
@@ -51,7 +60,7 @@ describe('Paramètres > Société: Autoriser le stock négatif', () => {
   })
 
   it('switching it off sends false (not a missing field)', async () => {
-    const calls = fakeBackend((method, _url, body) => (method === 'PUT' ? [200, { ...company, ...(body as object) }] : [200, company]))
+    const calls = fakeBackend(companyBackend)
     await renderScreen(<CompanyPage />)
     fireEvent.click(await screen.findByRole('switch', { name: 'Autoriser le stock négatif' }))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
@@ -62,7 +71,7 @@ describe('Paramètres > Société: Autoriser le stock négatif', () => {
 
 describe('Paramètres > Société: every field of reports 15 / 17 / 18 / 19 is always sent', () => {
   it('saving the company info keeps allowNegativeStock, maxDiscountPct, documentLanguage and capitalSocial', async () => {
-    const calls = fakeBackend((method, _url, body) => (method === 'PUT' ? [200, { ...company, ...(body as object) }] : [200, company]))
+    const calls = fakeBackend(companyBackend)
     await renderScreen(<CompanyPage />)
     fireEvent.change(await screen.findByLabelText('Raison sociale'), { target: { value: 'Démo Grossiste SPA' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
@@ -82,7 +91,7 @@ describe('Paramètres > Société: every field of reports 15 / 17 / 18 / 19 is a
   })
 
   it('changed values are sent; an emptied capital is sent as null, an emptied max discount as 0', async () => {
-    const calls = fakeBackend((method, _url, body) => (method === 'PUT' ? [200, { ...company, ...(body as object) }] : [200, company]))
+    const calls = fakeBackend(companyBackend)
     await renderScreen(<CompanyPage />)
     fireEvent.change(await screen.findByLabelText('Capital social'), { target: { value: '' } })
     fireEvent.change(screen.getByLabelText('Remise maximale sans autorisation'), { target: { value: '' } })

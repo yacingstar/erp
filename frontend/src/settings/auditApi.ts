@@ -12,6 +12,9 @@ export interface AuditEntry {
   /** null = the platform (CLI) */
   userId: number | null
   userName: string | null
+  /** null = a change of the whole tenant (users, roles, subscription), not of one company */
+  companyId: number | null
+  companyName: string | null
   entityType: string
   entityId: number
   action: string

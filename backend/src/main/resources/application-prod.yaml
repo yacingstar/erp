@@ -1,0 +1,62 @@
+# ============ PRODUCTION PROFILE ("prod") ============
+# Active with SPRING_PROFILES_ACTIVE=prod (deploy/compose.prod.yaml). Read AFTER application.yaml: every value here
+# replaces the dev one. NO default credential or URL: each ${VAR} below has no ":default", and
+# shared.config.ProductionSettingsCheck stops the start with a clear list when one is missing or still a dev value.
+# The values come from deploy/.env (documented in deploy/.env.example).
+spring:
+  datasource:
+    url: ${ERP_DB_URL}
+    username: erp_app
+    password: ${ERP_APP_DB_PASSWORD}
+  flyway:
+    user: ${ERP_DB_OWNER_USER}
+    password: ${ERP_DB_OWNER_PASSWORD}
+  output:
+    ansi:
+      enabled: never
+  lifecycle:
+    # docker stop: requests in progress get up to 20 s to finish (Docker kills after its own 10 s by default,
+    # compose.prod.yaml gives the backend stop_grace_period 30s)
+    timeout-per-shutdown-phase: 20s
+
+server:
+  # Behind Caddy: the client IP (X-Forwarded-For) and https (X-Forwarded-Proto) come from the proxy's headers, but
+  # ONLY when the request comes from the proxy itself (Tomcat RemoteIpValve, internal-proxies). From any other address
+  # the headers are ignored, so nobody can fake an IP for the login rate limit.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: ${ERP_TRUSTED_PROXY_REGEX}
+  shutdown: graceful
+  servlet:
+    session:
+      cookie:
+        # SESSION cookie: HTTPS only, not readable by JavaScript, not sent by cross-site POSTs.
+        secure: true
+        http-only: true
+        same-site: lax
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+
+erp:
+  gotenberg:
+    url: ${ERP_GOTENBERG_URL}
+  # The address users type (https://erp.example.dz). Checked at start (https only) and logged once.
+  public-base-url: ${ERP_PUBLIC_BASE_URL}
+  security:
+    # XSRF-TOKEN cookie: HTTPS only too (it stays readable by JavaScript: the SPA must copy it into a header).
+    secure-cookies: true
+
+logging:
+  # Console only: Docker keeps the output (json-file driver, 5 x 10 MB per container: deploy/compose.prod.yaml).
+  # INFO by default. Never logged: request bodies (passwords), SQL with parameters, session ids, passwords
+  # (the app never logs them; Hibernate SQL logging stays off).
+  level:
+    root: INFO
+    org.hibernate.SQL: OFF
+    org.hibernate.orm.jdbc.bind: OFF
+    org.springframework.security: WARN
+  charset:
+    console: UTF-8

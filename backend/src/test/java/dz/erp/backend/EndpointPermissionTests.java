@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import dz.erp.backend.platform.Permission;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -25,7 +26,9 @@ class EndpointPermissionTests extends IntegrationTestBase {
 
 	private static final Pattern CODE = Pattern.compile("hasAuthority\\('([^']+)'\\)");
 
+	/** The application's own mapping (Actuator, report 25, adds a second RequestMappingHandlerMapping bean). */
 	@Autowired
+	@Qualifier("requestMappingHandlerMapping")
 	private RequestMappingHandlerMapping mappings;
 
 	@Test

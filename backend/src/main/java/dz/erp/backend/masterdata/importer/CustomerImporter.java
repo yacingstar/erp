@@ -10,7 +10,6 @@ import java.util.Map;
 import jakarta.persistence.EntityManager;
 
 import dz.erp.backend.masterdata.PartnerOpeningBalances;
-import dz.erp.backend.masterdata.partner.Customer;
 import dz.erp.backend.masterdata.partner.CustomerRepository;
 import dz.erp.backend.masterdata.partner.CustomerTerms;
 import dz.erp.backend.masterdata.partner.PartnerFields;
@@ -18,8 +17,11 @@ import dz.erp.backend.masterdata.reference.PriceLevel;
 import dz.erp.backend.masterdata.reference.PriceLevelRepository;
 import dz.erp.backend.masterdata.reference.PriceLevelService;
 import dz.erp.backend.shared.security.CompanyScope;
+import dz.erp.backend.shared.security.CurrentUser;
+import dz.erp.backend.shared.security.CurrentUserContext;
 import dz.erp.backend.shared.web.FieldLimits;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,10 @@ import org.springframework.transaction.annotation.Transactional;
  * (report 20: the opening balance, written by the payments module in the SAME transaction, see
  * {@link PartnerColumns#readOpening}).
  * On update, empty cells keep the current values (so a credit limit can't be REMOVED by import).
+ * <p>
+ * Prompt 25 (item 0c): the existing customers and their opening balances are read ONCE for the whole file, and the
+ * rows are written in batches ({@link PartnerWrites}, {@link PartnerOpeningBalances#setAll}); same checks, same
+ * result as the former row-by-row JPA path.
  */
 @Component
 class CustomerImporter {
@@ -41,7 +47,7 @@ class CustomerImporter {
 			Columns.Spec.optional("priceLevel", "Niveau de prix"),
 			Columns.Spec.optional("creditLimit", "Plafond de crédit")));
 
-	private static final int BATCH = 200;
+	private static final String TABLE = "customer";
 
 	private final CustomerRepository customers;
 
@@ -53,16 +59,24 @@ class CustomerImporter {
 
 	private final PartnerOpeningBalances openingBalances;
 
+	private final JdbcClient jdbc;
+
 	CustomerImporter(CustomerRepository customers, PriceLevelRepository priceLevelRepository,
-			PriceLevelService priceLevels, EntityManager entityManager, PartnerOpeningBalances openingBalances) {
+			PriceLevelService priceLevels, EntityManager entityManager, PartnerOpeningBalances openingBalances,
+			JdbcClient jdbc) {
 		this.openingBalances = openingBalances;
 		this.customers = customers;
 		this.priceLevelRepository = priceLevelRepository;
 		this.priceLevels = priceLevels;
 		this.entityManager = entityManager;
+		this.jdbc = jdbc;
 	}
 
 	private record Plan(Long existingId, PartnerFields fields, CustomerTerms terms, PartnerColumns.Opening opening) {
+	}
+
+	/** A customer of the company as it is now (update: empty cells keep these values). */
+	private record Existing(long id, PartnerFields fields, CustomerTerms terms) {
 	}
 
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -71,6 +85,9 @@ class CustomerImporter {
 		Columns columns = Columns.resolve(table.headers(), COLUMNS);
 		Map<String, Long> idByCode = new HashMap<>();
 		customers.findKeysByCompanyId(scope.companyId()).forEach(k -> idByCode.put(k.code(), k.id()));
+		Map<Long, Existing> existingById = updateExisting ? existing(scope) : Map.of();
+		Map<Long, PartnerOpeningBalances.Current> openingByCustomer = updateExisting
+				? openingBalances.current(PartnerOpeningBalances.Partner.CUSTOMER, idByCode.values()) : Map.of();
 		Map<String, PriceLevel> levelByName = new HashMap<>();
 		priceLevelRepository.findByCompanyIdOrderBySortOrderAscNameAsc(scope.companyId())
 			.forEach(l -> levelByName.put(l.getName().toLowerCase(Locale.ROOT), l));
@@ -94,12 +111,11 @@ class CustomerImporter {
 					check.error("code", "DUPLICATE_CODE", RowChecker.params("value", code));
 				}
 			}
-			Customer existing = existingId == null || !updateExisting ? null
-					: customers.findByIdAndCompanyId(existingId, scope.companyId()).orElseThrow();
+			Existing existing = existingId == null || !updateExisting ? null : existingById.get(existingId);
 			PartnerFields fields = PartnerColumns.read(check, code, existing == null,
 					existing == null ? null : existing.fields());
-			PartnerColumns.Opening opening = PartnerColumns.readOpening(check, openingBalances,
-					PartnerOpeningBalances.Partner.CUSTOMER, existing == null ? null : existing.getId());
+			PartnerColumns.Opening opening = PartnerColumns.readOpening(check,
+					existing == null ? null : openingByCustomer.get(existing.id()));
 
 			String taxRegime = check.oneOf("taxRegime", List.of("NORMAL", "IFU"));
 			Boolean tvaExempt = check.yesNo("tvaExempt");
@@ -134,35 +150,59 @@ class CustomerImporter {
 							PartnerColumns.pick(creditLimit, now.creditLimit()));
 					toUpdate++;
 				}
-				plans.add(new Plan(existing == null ? null : existing.getId(), fields, terms, opening));
+				plans.add(new Plan(existing == null ? null : existing.id(), fields, terms, opening));
 			}
 		}
 
 		if (commit && !check.hasErrors()) {
-			int done = 0;
-			for (Plan plan : plans) {
-				long id;
-				if (plan.existingId() == null) {
-					id = customers.save(new Customer(scope, plan.fields(), plan.terms())).getId();
-				}
-				else {
-					customers.findByIdAndCompanyId(plan.existingId(), scope.companyId()).orElseThrow()
-						.apply(plan.fields(), plan.terms());
-					id = plan.existingId();
-				}
-				if (plan.opening() != null && (plan.existingId() != null || plan.opening().amount().signum() != 0)) {
-					entityManager.flush();                          // the customer row exists before its opening balance
-					openingBalances.set(PartnerOpeningBalances.Partner.CUSTOMER, id, plan.opening().amount(),
-							plan.opening().date());
-				}
-				if (++done % BATCH == 0) {
-					entityManager.flush();
-					entityManager.clear();
-				}
-			}
-			entityManager.flush();
+			write(scope, plans);
 		}
 		return new ImportOutcome(table.rows().size(), toCreate, toUpdate, check, List.of());
+	}
+
+	/** Every customer of the company, read once (instead of one SELECT per row of the file). */
+	private Map<Long, Existing> existing(CompanyScope scope) {
+		Map<Long, Existing> byId = new HashMap<>();
+		jdbc.sql("SELECT id, " + PartnerWrites.commonColumns() + ", tax_regime, tva_exempt, price_level_id, credit_limit"
+				+ " FROM customer WHERE company_id = ?")
+			.param(scope.companyId())
+			.query((rs, i) -> byId.put(rs.getLong("id"), new Existing(rs.getLong("id"), PartnerWrites.fields(rs),
+					new CustomerTerms(rs.getString("tax_regime"), rs.getBoolean("tva_exempt"),
+							rs.getLong("price_level_id"), rs.getBigDecimal("credit_limit")))))
+			.list();
+		return byId;
+	}
+
+	/** The writes of a valid file, in batches, then the opening balances (payments module, same transaction). */
+	private void write(CompanyScope scope, List<Plan> plans) {
+		entityManager.flush();                     // anything JPA created while checking exists before the batch writes
+		PartnerWrites.useCustomPlans(jdbc);
+		Long user = CurrentUserContext.current().map(CurrentUser::userId).orElse(null);
+		List<PartnerOpeningBalances.Change> openings = new ArrayList<>();
+		for (int from = 0; from < plans.size(); from += PartnerWrites.CHUNK) {
+			List<Plan> chunk = plans.subList(from, Math.min(plans.size(), from + PartnerWrites.CHUNK));
+			List<Plan> created = chunk.stream().filter(p -> p.existingId() == null).toList();
+			List<Plan> updated = chunk.stream().filter(p -> p.existingId() != null).toList();
+			Map<String, Long> newIds = PartnerWrites.insert(jdbc, TABLE, scope, user,
+					created.stream().map(Plan::fields).toList(), extras(created));
+			PartnerWrites.update(jdbc, TABLE, scope, user, updated.stream().map(Plan::existingId).toList(),
+					updated.stream().map(Plan::fields).toList(), extras(updated));
+			for (Plan plan : chunk) {
+				if (plan.opening() != null && (plan.existingId() != null || plan.opening().amount().signum() != 0)) {
+					long id = plan.existingId() != null ? plan.existingId() : newIds.get(plan.fields().code());
+					openings.add(new PartnerOpeningBalances.Change(id, plan.opening().amount(), plan.opening().date()));
+				}
+			}
+		}
+		openingBalances.setAll(PartnerOpeningBalances.Partner.CUSTOMER, openings);
+	}
+
+	private static List<PartnerWrites.Extra> extras(List<Plan> plans) {
+		return List.of(
+				PartnerWrites.Extra.text("tax_regime", plans.stream().map(p -> p.terms().taxRegime()).toList()),
+				PartnerWrites.Extra.bool("tva_exempt", plans.stream().map(p -> p.terms().tvaExempt()).toList()),
+				PartnerWrites.Extra.bigint("price_level_id", plans.stream().map(p -> p.terms().priceLevelId()).toList()),
+				PartnerWrites.Extra.numeric("credit_limit", plans.stream().map(p -> p.terms().creditLimit()).toList()));
 	}
 
 }
