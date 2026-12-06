@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.2</version>
+		<version>4.2.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>dz.erp</groupId>
@@ -28,7 +28,7 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
-		<spring-modulith.version>2.1.1</spring-modulith.version>
+		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<!-- master data import: Excel .xlsx (POI) and CSV (Commons CSV); not managed by Spring Boot -->
 		<poi.version>5.5.1</poi.version>
 		<commons-csv.version>1.14.1</commons-csv.version>
