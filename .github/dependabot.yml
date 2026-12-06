@@ -32,6 +32,11 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Majors of images (Java, PostgreSQL, Node...) are a decision, never an automatic bump.
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: docker
     directory: /frontend
@@ -43,8 +48,13 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Majors of images (Java, PostgreSQL, Node...) are a decision, never an automatic bump.
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
 
-  - package-ecosystem: docker
+  - package-ecosystem: docker-compose
     directory: /deploy
     schedule:
       interval: weekly
@@ -54,6 +64,11 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Majors of images (Java, PostgreSQL, Node...) are a decision, never an automatic bump.
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: github-actions
     directory: /
