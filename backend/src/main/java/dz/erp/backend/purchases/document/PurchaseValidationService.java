@@ -15,6 +15,7 @@ import dz.erp.backend.platform.AuditTrail;
 import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.platform.DocumentNumbering;
 import dz.erp.backend.platform.DocumentType;
+import dz.erp.backend.shared.logging.BusinessLog;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
@@ -184,6 +185,7 @@ public class PurchaseValidationService {
 		// the TVA breakdown is stored once, from the same result as the totals (V21)
 		taxes.store(doc, totals.taxes());
 		audit.record("purchase_document", doc.getId(), "PURCHASE_VALIDATE", null, auditValues(doc));
+		BusinessLog.log("document_validated", "type", doc.getDocType(), "id", doc.getId(), "number", number);
 		return read.detail(doc);
 	}
 
@@ -266,6 +268,7 @@ public class PurchaseValidationService {
 		after.put("cancelReason", reason);
 		audit.record("purchase_document", doc.getId(), "PURCHASE_CANCEL",
 				AuditTrail.values("status", PurchaseDocument.VALIDATED), after);
+		BusinessLog.log("document_cancelled", "type", doc.getDocType(), "id", doc.getId(), "number", doc.getNumber());
 		return read.detail(doc);
 	}
 

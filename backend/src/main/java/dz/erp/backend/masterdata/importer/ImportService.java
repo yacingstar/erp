@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import dz.erp.backend.platform.AuditTrail;
+import dz.erp.backend.shared.logging.BusinessLog;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.web.Errors;
 
@@ -78,6 +79,12 @@ public class ImportService {
 			}
 			return report(type, mode, onExisting, outcome, written);
 		});
+		if (commit) {
+			// after the transaction: committed, or refused with errors (then nothing was written)
+			BusinessLog.log("import_finished", "kind", type.path, "committed", report.committed(), "created",
+					report.committed() ? report.toCreate() : 0, "updated", report.committed() ? report.toUpdate() : 0,
+					"rejected", report.rowsWithErrors());
+		}
 		if (commit && !report.committed()) {
 			throw Errors.badRequest("IMPORT_HAS_ERRORS",
 					"Le fichier contient des erreurs : rien n'a été importé. Corrigez-les puis réessayez.",

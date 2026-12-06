@@ -22,8 +22,19 @@ export function isServerUnavailable(error: unknown): boolean {
  * The backend sends a stable `code` (e.g. ACCOUNT_LOCKED); its text is `errors.<code>` in fr.json / ar.json.
  * Server unreachable -> `errors.SERVER_UNAVAILABLE`. Unknown codes and non-API errors get the generic
  * `errors.UNKNOWN`.
+ * When the error has a `details.reference` (the backend's request id), " Réf. : K7Q2M9XA4TZB" is added to the
+ * message, whatever the code: the user can give it to support, who finds the request in the logs.
  */
 export function errorMessage(t: TFunction, error: unknown): string {
+  const message = baseMessage(t, error)
+  const reference = error instanceof ApiError ? error.details.reference : undefined
+  if (typeof reference === 'string' && reference.trim() !== '') {
+    return `${message} ${t('errors.reference', { reference })}`
+  }
+  return message
+}
+
+function baseMessage(t: TFunction, error: unknown): string {
   if (isServerUnavailable(error)) {
     return t('errors.SERVER_UNAVAILABLE')
   }

@@ -16,6 +16,7 @@ import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.platform.DocumentNumbering;
 import dz.erp.backend.platform.DocumentType;
 import dz.erp.backend.sales.stampduty.StampDutyRules;
+import dz.erp.backend.shared.logging.BusinessLog;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
@@ -185,6 +186,7 @@ public class SalesValidationService {
 		// the TVA breakdown is stored once, from the same result as the totals (V21): PDFs, journals, TVA summary
 		taxes.store(doc, totals.taxes());
 		audit.record("sales_document", doc.getId(), "SALES_VALIDATE", null, auditValues(doc));
+		BusinessLog.log("document_validated", "type", doc.getDocType(), "id", doc.getId(), "number", number);
 	}
 
 	/** What the audit row of a validation / cancellation keeps: number and totals (no secret). */
@@ -271,6 +273,7 @@ public class SalesValidationService {
 		after.put("cancelReason", reason);
 		audit.record("sales_document", doc.getId(), "SALES_CANCEL", AuditTrail.values("status", SalesDocument.VALIDATED),
 				after);
+		BusinessLog.log("document_cancelled", "type", doc.getDocType(), "id", doc.getId(), "number", doc.getNumber());
 		return read.detail(doc);
 	}
 

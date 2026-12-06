@@ -5,6 +5,8 @@ import java.io.IOException;
 import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.json.JsonMapper;
 
+import dz.erp.backend.shared.logging.BusinessLog;
+import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.web.ApiError;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -94,8 +96,13 @@ class SecurityConfiguration {
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.logout(logout -> logout
 				.logoutUrl("/api/auth/logout")                   // POST only, with CSRF token
-				.logoutSuccessHandler((request, response, authentication) ->
-						response.setStatus(HttpStatus.NO_CONTENT.value())))
+				.logoutSuccessHandler((request, response, authentication) -> {
+					// runs before CurrentUserFilter: the ids come from the authentication, not from the MDC
+					if (authentication != null && authentication.getPrincipal() instanceof CurrentUser user) {
+						BusinessLog.log("logout", "userId", user.userId(), "tenantId", user.tenantId().value());
+					}
+					response.setStatus(HttpStatus.NO_CONTENT.value());
+				}))
 			.exceptionHandling(errors -> errors
 				.authenticationEntryPoint((request, response, ex) -> writeError(jsonMapper, response,
 						HttpStatus.UNAUTHORIZED, ApiError.of("UNAUTHENTICATED", "Connexion requise.")))

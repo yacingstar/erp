@@ -18,6 +18,7 @@ import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.platform.CompanyDirectory.DepotInfo;
 import dz.erp.backend.platform.DocumentNumbering;
 import dz.erp.backend.platform.DocumentType;
+import dz.erp.backend.shared.logging.BusinessLog;
 import dz.erp.backend.shared.persistence.Specs;
 import dz.erp.backend.shared.persistence.Versions;
 import dz.erp.backend.shared.security.CompanyScope;
@@ -225,6 +226,7 @@ public class StockTransferService {
 		audit.record("stock_transfer", transfer.getId(), "TRANSFER_VALIDATE", null, AuditTrail.values("number", number,
 				"docDate", transfer.getDocDate(), "fromDepotId", transfer.getFromDepotId(), "toDepotId",
 				transfer.getToDepotId(), "lines", transferLines.size(), "status", transfer.getStatus()));
+		BusinessLog.log("document_validated", "type", "STOCK_TRANSFER", "id", transfer.getId(), "number", number);
 		return detail(transfer);
 	}
 
@@ -240,6 +242,8 @@ public class StockTransferService {
 		transfers.flush();
 		audit.record("stock_transfer", transfer.getId(), "TRANSFER_CANCEL", AuditTrail.values("status", "VALIDATED"),
 				AuditTrail.values("number", transfer.getNumber(), "status", transfer.getStatus(), "cancelReason", reason));
+		BusinessLog.log("document_cancelled", "type", "STOCK_TRANSFER", "id", transfer.getId(), "number",
+				transfer.getNumber());
 		return detail(transfer);
 	}
 

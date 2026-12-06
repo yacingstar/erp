@@ -66,6 +66,13 @@ erp:
     max-failures-per-login: 10
     window: 5m
 
+logging:
+  pattern:
+    # Dev: human-readable lines (Spring Boot's default pattern) + the request id after the level, e.g.
+    # "INFO [K7Q2M9XA4TZB] ... RequestIdFilter : GET /api/auth/me 200 12ms". Production writes JSON instead
+    # (application-prod.yaml), with requestId / tenantId / userId / companyId as fields.
+    level: "%5p [%X{requestId:-}]"
+
 management:
   # Spring Boot Actuator: ONLY the health endpoint, nothing else (no env, beans, metrics, heap dump...).
   # /actuator/health/liveness and /readiness are used by Docker (backend/Dockerfile HEALTHCHECK) inside the

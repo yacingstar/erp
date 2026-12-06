@@ -132,3 +132,5 @@ java -jar target\backend-0.0.1-SNAPSHOT.jar list-tenants
 - Don't commit unless the prompt says to.
 - At the end of every prompt, write your final report (what you did, test results,
   things noticed but not fixed) to reports/NN-short-name.md, NN = the prompt number.
+- The report is committed on the branch, with the code (reports/ is tracked in git). At the end of every
+  prompt, push the branch: `git push -u origin <branch>`. Never merge. Never push main.

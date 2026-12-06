@@ -78,3 +78,41 @@ describe('server unavailable', () => {
     expect(errorMessage(i18n.t, new ApiError(500, 'HTTP_ERROR', 'x'))).toBe("Une erreur inattendue s'est produite. Réessayez.")
   })
 })
+
+describe('error reference (request id)', () => {
+  it('a non-JSON error keeps the X-Request-Id header as details.reference', async () => {
+    fakeBackend(
+      () => new Response('<html>Internal error</html>', { status: 500, headers: { 'X-Request-Id': 'K7Q2M9XA4TZB' } }),
+    )
+    const error = await api.get('/things').catch((e: unknown) => e)
+    expect(error).toMatchObject({ status: 500, code: 'HTTP_ERROR', details: { reference: 'K7Q2M9XA4TZB' } })
+    expect(errorMessage(i18n.t, error)).toBe("Une erreur inattendue s'est produite. Réessayez. Réf. : K7Q2M9XA4TZB")
+  })
+
+  it('without the header, no reference', async () => {
+    fakeBackend(() => new Response('<html>Bad Gateway</html>', { status: 500 }))
+    const error = await api.get('/things').catch((e: unknown) => e)
+    expect(error).toMatchObject({ code: 'HTTP_ERROR', details: {} })
+    expect(errorMessage(i18n.t, error)).toBe("Une erreur inattendue s'est produite. Réessayez.")
+  })
+
+  it('INTERNAL_ERROR from the backend shows its message + the reference (fr and ar)', async () => {
+    const error = new ApiError(500, 'INTERNAL_ERROR', 'x', { reference: 'ABC123DEF456' })
+    expect(errorMessage(i18n.t, error)).toBe(
+      "Une erreur inattendue s'est produite. Réessayez ; si elle revient, donnez la référence au support. Réf. : ABC123DEF456",
+    )
+    await changeLanguage('ar')
+    expect(errorMessage(i18n.t, error)).toBe(
+      'حدث خطأ غير متوقع. حاول مرة أخرى؛ وإذا تكرر، أعطِ المرجع لفريق الدعم. المرجع: ABC123DEF456',
+    )
+  })
+
+  it('any code (here an unknown one) gets the reference; an empty reference is ignored', () => {
+    expect(errorMessage(i18n.t, new ApiError(500, 'SOMETHING_NEW', 'x', { reference: 'R1' }))).toBe(
+      "Une erreur inattendue s'est produite. Réessayez. Réf. : R1",
+    )
+    expect(errorMessage(i18n.t, new ApiError(409, 'INTERNAL_ERROR', 'x', { reference: '  ' }))).toBe(
+      "Une erreur inattendue s'est produite. Réessayez ; si elle revient, donnez la référence au support.",
+    )
+  })
+})

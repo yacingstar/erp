@@ -124,6 +124,8 @@
     "PASSWORD_UNCHANGED": "Le nouveau mot de passe doit être différent de l'actuel.",
     "NETWORK_ERROR": "Serveur indisponible, réessayez dans un instant.",
     "UNKNOWN": "Une erreur inattendue s'est produite. Réessayez.",
+    "INTERNAL_ERROR": "Une erreur inattendue s'est produite. Réessayez ; si elle revient, donnez la référence au support.",
+    "reference": "Réf. : {{reference}}",
     "SERVER_UNAVAILABLE": "Serveur indisponible, réessayez dans un instant.",
     "NOT_FOUND": "Élément introuvable (il a peut-être été supprimé).",
     "INVALID_REFERENCE": "Élément lié introuvable ou archivé.",
