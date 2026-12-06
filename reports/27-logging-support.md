@@ -12,7 +12,7 @@ No dependency added: SLF4J/Logback and structured (JSON) logging come with Sprin
 | `npm test` | **287 passed** (29 files), 4 of them new |
 | `tsc -b` | 0 errors |
 | `npm run lint` (oxlint) | **0 warnings, 0 errors**, run in `node:26.13.0-trixie-slim` (the Windows binary is blocked on this PC, see report 25) |
-| CI of the branch | __CI__ |
+| CI of the branch | **✓ success** — run [47666237253](https://github.com/yacingstar/erp/actions/runs/47666237253): backend ✓ (4m41s, full `mvnw test`), frontend ✓ (1m04s, lint + vitest + build), images ✓ (1m27s) |
 
 ## What a user and support now see
 
