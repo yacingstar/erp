@@ -11,7 +11,9 @@
  *    If the server answers 403 CSRF_INVALID (token expired or replaced), the token is refreshed and the call is
  *    retried ONCE.
  *  - Errors: always thrown as an ApiError {status, code, message, details} (the JSON error body of the backend).
- *    No network: code NETWORK_ERROR (status 0). A body that is not our JSON error: code HTTP_ERROR.
+ *    No network: code NETWORK_ERROR (status 0). A body that is not our JSON error: code HTTP_ERROR, with the
+ *    backend's request id (response header X-Request-Id, when there is one) as details.reference, so the user can
+ *    still give a reference to support. Our JSON errors carry it themselves (500 INTERNAL_ERROR).
  *  - 401 (not logged in / session ended): the "unauthorized handler" is called (it sends the user to the login
  *    page, see main.tsx), except when the call says `redirectOn401: false` (the login call itself, and /me which
  *    simply answers "nobody is logged in").
@@ -95,7 +97,8 @@ async function toApiError(response: Response): Promise<ApiError> {
   } catch {
     // not JSON (e.g. an HTML error page of a proxy)
   }
-  return new ApiError(response.status, 'HTTP_ERROR', `HTTP ${response.status}`)
+  const reference = response.headers.get('X-Request-Id')
+  return new ApiError(response.status, 'HTTP_ERROR', `HTTP ${response.status}`, reference ? { reference } : {})
 }
 
 async function send(method: Method, path: string, body: unknown, options: RequestOptions): Promise<Response> {

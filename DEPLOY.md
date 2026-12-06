@@ -295,6 +295,17 @@ docker compose -f compose.prod.yaml run --rm restic snapshots      # choose the 
    ```
    Docker keeps at most 5 × 10 MB of logs per container (older lines are deleted automatically). Passwords, session
    ids and request bodies are never logged.
+
+   **A user gives you an error reference** (the message says e.g. "Réf. : K7Q2M9XA4TZB"; every response also carries
+   it in the `X-Request-Id` header):
+   ```bash
+   docker compose -f compose.prod.yaml logs backend | grep K7Q2M9XA4TZB
+   ```
+   The backend writes one JSON object per line (ECS format). Useful fields: `requestId` (the reference: every line
+   of that request has it), `tenantId` / `userId` / `companyId` (who, as ids; look them up with `list-tenants` or in
+   the database), `log.level` (`ERROR` = a bug: the `error.stack_trace` field says where), `message` (e.g.
+   `POST /api/sales/documents/12/validate 500 85ms`, or a business line `event=document_validated type=INVOICE
+   id=12 number=...`), `@timestamp` (UTC).
 3. **Disk space** (the database, the images and the local dump live on the VPS disk):
    ```bash
    df -h /                        # keep "Use%" under 80 %

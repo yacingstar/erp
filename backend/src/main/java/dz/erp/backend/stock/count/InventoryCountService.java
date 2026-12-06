@@ -19,6 +19,7 @@ import dz.erp.backend.platform.CompanyDirectory;
 import dz.erp.backend.platform.CompanyDirectory.DepotInfo;
 import dz.erp.backend.platform.DocumentNumbering;
 import dz.erp.backend.platform.DocumentType;
+import dz.erp.backend.shared.logging.BusinessLog;
 import dz.erp.backend.shared.persistence.Specs;
 import dz.erp.backend.shared.persistence.Versions;
 import dz.erp.backend.shared.security.CompanyScope;
@@ -257,6 +258,7 @@ public class InventoryCountService {
 		audit.record("inventory_count", count.getId(), "COUNT_VALIDATE", null, AuditTrail.values("number", number,
 				"kind", count.getKind(), "docDate", count.getDocDate(), "depotId", count.getDepotId(), "lines",
 				countLines.size(), "moves", moves.size()));
+		BusinessLog.log("document_validated", "type", "INVENTORY_COUNT", "id", count.getId(), "number", number);
 		return detail(count);
 	}
 

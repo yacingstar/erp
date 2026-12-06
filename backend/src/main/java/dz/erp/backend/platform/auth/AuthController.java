@@ -14,9 +14,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+import dz.erp.backend.shared.logging.BusinessLog;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
 import dz.erp.backend.shared.web.ApiError;
+import dz.erp.backend.shared.web.ApiException;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -109,6 +111,7 @@ class AuthController {
 		String ip = request.getRemoteAddr();
 		Optional<Duration> wait = rateLimiter.blocked(ip, body.login());
 		if (wait.isPresent()) {
+			BusinessLog.log("login_refused", "reason", "TOO_MANY_ATTEMPTS", "ip", ip);
 			long seconds = wait.get().toSeconds();
 			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
 				.header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
@@ -122,6 +125,8 @@ class AuthController {
 		}
 		catch (RuntimeException ex) {
 			rateLimiter.recordFailure(ip, body.login());
+			// reason code only (never the login typed or the password)
+			BusinessLog.log("login_refused", "reason", ex instanceof ApiException api ? api.code() : "ERROR", "ip", ip);
 			throw ex;
 		}
 		rateLimiter.recordSuccess(body.login());
@@ -139,6 +144,7 @@ class AuthController {
 		csrfTokenRepository.saveToken(csrfTokenRepository.generateToken(request), request, response);
 
 		storeInSession(user, request, response);
+		BusinessLog.log("login", "userId", user.userId(), "tenantId", user.tenantId().value());
 		return ResponseEntity.ok(CurrentUserContext.callAs(user, () -> authService.me(user)));
 	}
 
@@ -147,6 +153,8 @@ class AuthController {
 			HttpServletResponse response) {
 		CurrentUser user = authService.selectCompany(CurrentUserContext.require(), body.companyId());
 		storeInSession(user, request, response);
+		BusinessLog.log("company_switch", "userId", user.userId(), "tenantId", user.tenantId().value(), "companyId",
+				user.companyId());
 		return CurrentUserContext.callAs(user, () -> authService.me(user));
 	}
 

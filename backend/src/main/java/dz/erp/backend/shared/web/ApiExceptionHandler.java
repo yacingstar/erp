@@ -8,12 +8,16 @@ import java.util.regex.Pattern;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -22,15 +26,20 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 /**
  * Turns exceptions thrown by controllers into JSON errors ({@link ApiError}) instead of HTML pages.
  * Errors raised by Spring Security filters (not logged in, CSRF) are answered by the security configuration.
+ * Anything not handled by a specific method below ends in {@link #handleUnexpected}: 500 INTERNAL_ERROR with the
+ * request id as {@code details.reference} (the user gives it to support, who finds it in the logs).
  */
 @RestControllerAdvice
 class ApiExceptionHandler {
 
 	private static final Log logger = LogFactory.getLog(ApiExceptionHandler.class);
+
+	static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
 	/** PostgreSQL error messages name the constraint: ... violates unique constraint "product_company_id_code_key". */
 	private static final Pattern CONSTRAINT = Pattern.compile("constraint \"([^\"]+)\"");
@@ -142,6 +151,42 @@ class ApiExceptionHandler {
 	ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex) {
 		return ResponseEntity.status(HttpStatus.FORBIDDEN)
 			.body(ApiError.of("FORBIDDEN", "Vous n'avez pas la permission de faire cette action."));
+	}
+
+	/**
+	 * Last resort: every other exception.
+	 * <ul>
+	 *   <li>Spring MVC's own HTTP errors ({@link ErrorResponse}: 404 no such resource, 405 method not allowed, 415...)
+	 *       keep their status and are answered {@code HTTP_<status>}; not an error of ours, so no ERROR log.</li>
+	 *   <li>Spring Security's "not authenticated" is rethrown: its filter answers 401 as before.</li>
+	 *   <li>The client went away (download cancelled): nothing to answer, nothing to log above DEBUG.</li>
+	 *   <li>Anything else is a bug or an outage: logged ONCE here, at ERROR with the stack trace (the MDC adds
+	 *       requestId / tenantId / userId), answered 500 INTERNAL_ERROR + {@code details.reference}.</li>
+	 * </ul>
+	 */
+	@ExceptionHandler(Exception.class)
+	ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) throws Exception {
+		if (ex instanceof AuthenticationException) {
+			throw ex;
+		}
+		if (DisconnectedClientHelper.isClientDisconnectedException(ex)) {
+			logger.debug("client disconnected: " + ex);
+			return null;
+		}
+		if (ex instanceof ErrorResponse errorResponse) {
+			int status = errorResponse.getStatusCode().value();
+			if (logger.isDebugEnabled()) {
+				logger.debug("answered HTTP_" + status + ": " + ex);
+			}
+			return ResponseEntity.status(status)
+				.headers(errorResponse.getHeaders())
+				.body(ApiError.of("HTTP_" + status, errorResponse.getBody().getTitle()));
+		}
+		logger.error("unexpected error: " + request.getMethod() + " " + request.getRequestURI(), ex);
+		String reference = RequestIdFilter.currentId(request);
+		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+			.body(new ApiError(INTERNAL_ERROR, "Une erreur inattendue s'est produite.",
+					reference == null ? Map.of() : Map.of("reference", reference)));
 	}
 
 	private static String constraintName(Throwable ex) {

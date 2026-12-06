@@ -12,6 +12,7 @@ import dz.erp.backend.platform.DocumentType;
 import dz.erp.backend.payments.treasury.TreasuryAccount;
 import dz.erp.backend.payments.treasury.TreasuryAccounts;
 import dz.erp.backend.payments.treasury.TreasuryLedger;
+import dz.erp.backend.shared.logging.BusinessLog;
 import dz.erp.backend.shared.security.CompanyScope;
 import dz.erp.backend.shared.security.CurrentUser;
 import dz.erp.backend.shared.security.CurrentUserContext;
@@ -100,6 +101,7 @@ public class PaymentActions {
 		p.snapshot(reads.snapshot(p));
 		p.validate(number, currentUserId());
 		payments.flush();
+		BusinessLog.log("payment_validated", "id", p.getId(), "number", number, "direction", p.getDirection());
 	}
 
 	/**
@@ -128,6 +130,7 @@ public class PaymentActions {
 				AuditTrail.values("number", p.getNumber(), "direction", p.getDirection(), "method", p.getMethod(),
 						"amount", p.getAmount(), "customerId", p.getCustomerId(), "supplierId", p.getSupplierId(),
 						"status", p.getStatus(), "cancelReason", reason));
+		BusinessLog.log("payment_cancelled", "id", p.getId(), "number", p.getNumber(), "direction", p.getDirection());
 		return reads.detail(p);
 	}
 

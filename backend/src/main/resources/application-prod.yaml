@@ -60,3 +60,8 @@ logging:
     org.springframework.security: WARN
   charset:
     console: UTF-8
+  structured:
+    format:
+      # One JSON object per line (Elastic Common Schema, built into Spring Boot, no extra library). The MDC keys
+      # requestId, tenantId, userId, companyId are fields of every line written during a request.
+      console: ecs
