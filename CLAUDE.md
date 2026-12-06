@@ -120,8 +120,7 @@ java -jar target\backend-0.0.1-SNAPSHOT.jar list-tenants
 
 ## 6. Working rules for Claude
 
-- Each step works on its own branch (the prompt names it). Never commit to main and never merge
-  unless the prompt says so.
+- Each step works on its own branch (the prompt names it). Never commit to main.
 - Do ONLY what the prompt asks. If something else looks wrong or missing, mention it at the end;
   don't fix it.
 - Never add a dependency without saying so and why.
@@ -129,8 +128,7 @@ java -jar target\backend-0.0.1-SNAPSHOT.jar list-tenants
   result honestly.
 - The developer is an intermediate dev who is learning: at the end, explain what you changed and
   WHY, in simple words, file by file, in a short list.
-- Don't commit unless the prompt says to.
 - At the end of every prompt, write your final report (what you did, test results,
   things noticed but not fixed) to reports/NN-short-name.md, NN = the prompt number.
-- The report is committed on the branch, with the code (reports/ is tracked in git). At the end of every
-  prompt, push the branch: `git push -u origin <branch>`. Never merge. Never push main.
+- Commit the work and the report on the branch (reports/ is tracked in git). Do NOT push, do NOT open a pull
+  request, never merge, never touch main: the developer pushes the branch and opens the pull request himself.
