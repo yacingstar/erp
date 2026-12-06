@@ -7,7 +7,7 @@
 # The Caddyfile is NOT baked in: compose.prod.yaml mounts deploy/Caddyfile (change it without rebuilding).
 
 # ---------- 1. build: same Node.js version as dev (26.13.0), npm ci = exactly package-lock.json ----------
-FROM node:26.13.0-trixie-slim AS build
+FROM node:26.14.0-trixie-slim AS build
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
