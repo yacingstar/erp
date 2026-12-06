@@ -8,7 +8,7 @@
 # Exact image tags: Temurin 25.0.5+8 (Java 25 LTS) on Ubuntu 24.04 "noble".
 
 # ---------- 1. build: the Maven wrapper (same Maven version as dev), tests skipped (CI runs them) ----------
-FROM eclipse-temurin:25.0.5_8-jdk-noble AS build
+FROM eclipse-temurin:26.0.2.1_1-jdk-noble AS build
 WORKDIR /build
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests \
                 extracted/application
 
 # ---------- 2. runtime: JRE only, non-root ----------
-FROM eclipse-temurin:25.0.5_8-jre-noble
+FROM eclipse-temurin:26.0.2.1_1-jre-noble
 # a fixed non-root user (no package is installed: nothing to download from the Ubuntu mirrors at build time)
 RUN groupadd --system --gid 10001 erp \
     && useradd --system --uid 10001 --gid erp --no-create-home --home-dir /app --shell /usr/sbin/nologin erp
