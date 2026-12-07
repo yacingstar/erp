@@ -3,7 +3,9 @@ package dz.erp.backend.platform.onboarding;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -28,6 +30,8 @@ import org.testcontainers.utility.MountableFile;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import dz.erp.backend.ProductionComposeTests;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -39,7 +43,7 @@ import org.springframework.test.context.ActiveProfiles;
  * PRODUCTION DATABASE ROLES, proven (BLUEPRINT "Pending hardening": prod owner with CREATEROLE but not superuser,
  * re-test owner_login_lookup there). Everything runs as in deploy/compose.prod.yaml:
  * <ul>
- *   <li>PostgreSQL {@value #POSTGRES_IMAGE} (the tag of compose.prod.yaml, checked by ProductionComposeTests) starts
+ *   <li>PostgreSQL (the image of the "postgres" service, read from compose.prod.yaml) starts
  *       with deploy/postgres-init/10-erp-roles.sh: the image superuser creates erp_owner (NOSUPERUSER, CREATEROLE),
  *       erp_backup and the database erp, and is never used again by the application;</li>
  *   <li>the application starts with the profile "prod" (application-prod.yaml, settings as environment variables,
@@ -58,8 +62,8 @@ import org.springframework.test.context.ActiveProfiles;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class NonSuperuserOwnerProductionTests {
 
-	/** Same exact tag as deploy/compose.prod.yaml (ProductionComposeTests checks it). */
-	static final String POSTGRES_IMAGE = "postgres:18.6-trixie";
+	/** Read from deploy/compose.prod.yaml, so a version bump there cannot drift from this test. */
+	private static final String POSTGRES_IMAGE = postgresImage();
 
 	private static final String OWNER_PASSWORD = "owner-0123456789abcdef";
 
@@ -75,6 +79,15 @@ class NonSuperuserOwnerProductionTests {
 		.withEnv("TZ", "Africa/Algiers")
 		.withCopyFileToContainer(MountableFile.forHostPath(Path.of("..", "deploy", "postgres-init", "10-erp-roles.sh"), 0755),
 				"/docker-entrypoint-initdb.d/10-erp-roles.sh");
+
+	private static String postgresImage() {
+		try {
+			return ProductionComposeTests.postgresImage();
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
 
 	/** The production environment variables (deploy/.env + compose.prod.yaml), as system properties. */
 	private static final Map<String, String> SETTINGS = new LinkedHashMap<>();
