@@ -1,0 +1,12 @@
+{
+  "name": "erp-screenshots",
+  "private": true,
+  "description": "Dev-only: takes the README screenshots from a running dev stack (read-only, uses an installed browser).",
+  "type": "module",
+  "scripts": {
+    "shoot": "node shoot.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}
