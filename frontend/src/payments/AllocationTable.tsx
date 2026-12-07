@@ -100,7 +100,7 @@ export function AllocationTable(props: AllocationTableProps) {
       />
       <Flex wrap gap={24} justify="end">
         <Typography.Text>
-          {t('payments.allocations.allocated')} : <strong data-testid="allocated">{money(summary.allocated)}</strong>
+          {t('payments.allocations.allocated')}{t('common.colon')}<strong data-testid="allocated">{money(summary.allocated)}</strong>
         </Typography.Text>
         <Typography.Text type={summary.unallocated > 0 ? 'warning' : undefined}>
           {props.restLabel ?? t('payments.allocations.advance')} :{' '}

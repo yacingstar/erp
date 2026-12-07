@@ -107,10 +107,10 @@ export default function StatementPage() {
         <>
           <Flex wrap gap={24}>
             <Typography.Text>
-              {t('payments.statement.opening')} : <strong data-testid="statement-opening">{money(s?.openingBalance)}</strong>
+              {t('payments.statement.opening')}{t('common.colon')}<strong data-testid="statement-opening">{money(s?.openingBalance)}</strong>
             </Typography.Text>
             <Typography.Text>
-              {t('payments.statement.closing')} : <strong data-testid="statement-closing">{money(s?.closingBalance)}</strong>
+              {t('payments.statement.closing')}{t('common.colon')}<strong data-testid="statement-closing">{money(s?.closingBalance)}</strong>
             </Typography.Text>
           </Flex>
           <Table<StatementLine>

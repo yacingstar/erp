@@ -526,7 +526,7 @@ function PaymentEditor({ direction, id, refundPartner }: { direction: Direction;
                 ]}
               />
               <Typography.Text>
-                {t('payments.allocations.advance')} : <strong data-testid="detail-unallocated">{formatMoney(detail.unallocated, detail.currency)}</strong>
+                {t('payments.allocations.advance')}{t('common.colon')}<strong data-testid="detail-unallocated">{formatMoney(detail.unallocated, detail.currency)}</strong>
                 {freeAdvance > 0 && <Tag color="orange" style={{ marginInlineStart: 8 }}>{t('payments.allocations.advanceTag')}</Tag>}
               </Typography.Text>
               {freeAdvance > 0 && canWrite && (

@@ -91,7 +91,7 @@ function place(result: DocumentErrors, name: string, message: string, t: TFuncti
     const index = Number(match[1])
     const field = match[2]
     const label = field !== '' ? t(`documents.lineField.${field}`, { defaultValue: '' }) : ''
-    result.lines[index] = label !== '' ? `${label} : ${message}` : message
+    result.lines[index] = label !== '' ? `${label}${t('common.colon')}${message}` : message
   } else {
     result.fields[name] = message
   }

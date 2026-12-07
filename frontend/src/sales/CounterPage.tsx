@@ -487,7 +487,7 @@ export default function CounterPage() {
                 </Typography.Title>
                 {cash && Number(totals.stampDuty) !== 0 && (
                   <Typography.Text type="secondary">
-                    {t('documents.totals.stampDuty')} : {formatMoney(totals.stampDuty, currency)}
+                    {t('documents.totals.stampDuty')}{t('common.colon')}{formatMoney(totals.stampDuty, currency)}
                   </Typography.Text>
                 )}
                 {cash && (
@@ -504,7 +504,7 @@ export default function CounterPage() {
                     />
                     {change !== null && (
                       <Typography.Text strong type={change < 0 ? 'danger' : 'success'} style={{ fontSize: 20 }} data-testid="counter-change">
-                        {t('sales.counter.changeToGive')} : {formatMoney(change, currency)}
+                        {t('sales.counter.changeToGive')}{t('common.colon')}{formatMoney(change, currency)}
                       </Typography.Text>
                     )}
                   </Flex>
@@ -644,7 +644,7 @@ function LastSalePanel({ sale, currency }: { sale: LastSale; currency: string })
         <Flex vertical gap={4}>
           {sale.change !== null && (
             <Typography.Text strong style={{ fontSize: 22 }} data-testid="last-sale-change">
-              {t('sales.counter.changeToGive')} : {formatMoney(sale.change, currency)}
+              {t('sales.counter.changeToGive')}{t('common.colon')}{formatMoney(sale.change, currency)}
             </Typography.Text>
           )}
           {!sale.ticketOpened && (

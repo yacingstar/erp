@@ -25,7 +25,7 @@ public final class UserDto {
 	 */
 	public record Request(@NotBlank @Size(max = FieldLimits.NAME) String fullName,
 			@Size(max = FieldLimits.CODE) String phone, @Email @Size(max = FieldLimits.TEXT) String email,
-			@NotNull @Pattern(regexp = "fr|ar") String language, Boolean owner) {
+			@NotNull @Pattern(regexp = "fr|ar|en") String language, Boolean owner) {
 
 		public Request {
 			fullName = Inputs.clean(fullName);

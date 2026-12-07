@@ -7,7 +7,8 @@ import { usePermissionCatalogue } from './usersApi'
 
 /**
  * The permissions of a role as grouped checkboxes (antd form control: `value` / `onChange`), each with its
- * description in the current language (French or Arabic, from the backend catalogue) and its code.
+ * description in the current language (permissionNames.* in the json files; the backend catalogue's French / Arabic
+ * text if a new code is not translated yet) and its code.
  * A manager who is not the owner can't give a permission they don't have (PERMISSION_ESCALATION on the server): those
  * boxes are disabled while unticked (an already ticked one can still be removed).
  */
@@ -62,7 +63,7 @@ export function PermissionChecklist({
                   disabled={disabled || (!selected.has(p.code) && !grantable(p.code))}
                   onChange={(e) => set([p.code], e.target.checked)}
                 >
-                  {arabic ? p.descriptionAr : p.descriptionFr}{' '}
+                  {t(`permissionNames.${p.code}`, { defaultValue: arabic ? p.descriptionAr : p.descriptionFr })}{' '}
                   <Typography.Text type="secondary" style={{ fontSize: 12 }} dir="ltr">
                     {p.code}
                   </Typography.Text>

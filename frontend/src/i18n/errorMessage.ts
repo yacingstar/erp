@@ -73,6 +73,6 @@ function valuesFor(error: ApiError): Record<string, unknown> {
 function usedByText(usedBy: unknown): string {
   if (typeof usedBy !== 'object' || usedBy === null) return ''
   return Object.entries(usedBy)
-    .map(([kind, count]) => `${i18n.t(`usedBy.${kind}`, { defaultValue: kind })} : ${String(count)}`)
+    .map(([kind, count]) => `${i18n.t(`usedBy.${kind}`, { defaultValue: kind })}${i18n.t('common.colon')}${String(count)}`)
     .join(', ')
 }

@@ -17,12 +17,14 @@
     "archived": "Archivé",
     "archivedShort": "archivé",
     "status": "Statut",
-    "continue": "Continuer"
+    "continue": "Continuer",
+    "colon": " : "
   },
   "language": {
     "label": "Langue",
     "fr": "Français",
-    "ar": "العربية"
+    "ar": "العربية",
+    "en": "English"
   },
   "login": {
     "title": "Connexion",
@@ -561,6 +563,7 @@
     "backToList": "Retour à la liste",
     "cancelledBecause": "Annulé : {{reason}}",
     "validatedAt": "Validé le {{date}}",
+    "dueDateValue": "Date d'échéance : {{date}}",
     "status": {
       "DRAFT": "Brouillon",
       "VALIDATED": "Validé",
@@ -784,7 +787,8 @@
       "balance": "Solde",
       "unitCost": "Coût unitaire",
       "opening": "Solde initial",
-      "closing": "Solde final"
+      "closing": "Solde final",
+      "depotBalance": "{{depot}} : {{quantity}}"
     },
     "moveTypes": {
       "PURCHASE_IN": "Entrée achat",
@@ -1362,6 +1366,71 @@
     "PAYMENTS": "Paiements & trésorerie",
     "PLATFORM": "Paramètres",
     "REPORTS": "Rapports"
+  },
+  "permissionNames": {
+    "masterdata": {
+      "view": "Voir les produits, clients, fournisseurs, familles, unités, taux de TVA",
+      "edit": "Créer / modifier / archiver les produits, clients, fournisseurs, familles, unités",
+      "prices": {
+        "edit": "Modifier les prix de vente (niveaux gros / demi-gros / détail)"
+      },
+      "cost": {
+        "view": "Voir les prix de revient (CMUP), les coûts d'achat et les marges"
+      }
+    },
+    "sales": {
+      "view": "Voir les proformas, BL, factures et avoirs",
+      "create": "Créer / modifier / supprimer les brouillons de vente",
+      "validate": "Valider une proforma, un BL ou une facture",
+      "cancel": "Annuler une proforma ou un BL validé",
+      "credit_note": "Créer et valider les avoirs et retours clients",
+      "price_override": "Changer le prix ou la remise sur une ligne de vente",
+      "credit_override": "Valider une vente qui dépasse le plafond de crédit du client",
+      "counter": "Vente comptoir (créer, valider et encaisser)"
+    },
+    "purchases": {
+      "view": "Voir les bons de commande, réceptions, factures et avoirs fournisseurs",
+      "create": "Créer / modifier / supprimer les brouillons d'achat",
+      "validate": "Valider un bon de commande, une réception ou une facture fournisseur",
+      "cancel": "Annuler un bon de commande ou une réception validés",
+      "credit_note": "Créer et valider les avoirs et retours fournisseurs"
+    },
+    "stock": {
+      "view": "Voir le stock par dépôt et l'historique des mouvements",
+      "adjust": "Saisir le stock initial et les ajustements",
+      "transfer": "Créer et valider les transferts entre dépôts",
+      "count": "Créer et valider les inventaires"
+    },
+    "payments": {
+      "view": "Voir les règlements, les créances / dettes et les relevés clients / fournisseurs",
+      "receive": "Encaisser un règlement client",
+      "pay": "Payer un fournisseur",
+      "cancel": "Annuler un règlement, marquer un chèque / une traite impayé"
+    },
+    "treasury": {
+      "view": "Voir les comptes de trésorerie et leurs soldes",
+      "edit": "Gérer les comptes de trésorerie et les virements entre comptes",
+      "cash_session": "Ouvrir et clôturer une session de caisse"
+    },
+    "platform": {
+      "users": {
+        "manage": "Gérer les utilisateurs, rôles et accès"
+      },
+      "settings": {
+        "edit": "Modifier la société, les dépôts, la numérotation, la TVA et le droit de timbre",
+        "view": "Voir les informations de la société, les dépôts et le droit de timbre (sans modifier)"
+      },
+      "audit": {
+        "view": "Voir le journal d'audit"
+      }
+    },
+    "reports": {
+      "sales": "Rapports de ventes (journalier, top produits / clients)",
+      "margins": "Rapports de marges (utilise les prix de revient)",
+      "stock": "Rapports de stock et valeur du stock",
+      "finance": "Créances, balance âgée, récapitulatif TVA",
+      "accounting_export": "Export comptable (Excel / CSV des factures et règlements)"
+    }
   },
   "plan": {
     "users": "Utilisateurs : {{current}} / {{max}}",
