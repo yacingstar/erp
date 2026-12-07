@@ -30,7 +30,7 @@
 		<java.version>25</java.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<!-- master data import: Excel .xlsx (POI) and CSV (Commons CSV); not managed by Spring Boot -->
-		<poi.version>5.5.1</poi.version>
+		<poi.version>6.0.0</poi.version>
 		<commons-csv.version>1.14.1</commons-csv.version>
 		<!-- tests only: reads the text of the generated PDFs (printing tests); not managed by Spring Boot -->
 		<pdfbox.version>3.0.8</pdfbox.version>
