@@ -160,7 +160,7 @@ nothing for an unknown answer.
 |---|---|
 | startup | `Migrating schema "public" to version "18 - user management and plan limits"`, started in 23 s |
 | owner login / plan | 200 / users 1 (unlimited), depots 1 (unlimited) |
-| create « Caissier Live PRIN » | 201, id 4, phone `+213551764292`, temp password of 12 chars, `mustChangePassword: true` |
+| create « Caissier Live PRIN » | 201, id 4, phone `+213550000099`, temp password of 12 chars, `mustChangePassword: true` |
 | access PRIN / Caissier | 201 |
 | cashier login with the temp password | 200, `mustChangePassword: true` |
 | `GET /treasury/counter-bank-accounts` before the change | **403 PASSWORD_CHANGE_REQUIRED** |
@@ -171,7 +171,7 @@ nothing for an unknown answer.
 | SPA routes `/app/settings/users`, `/app/settings/roles`, `/choose-password` | 200 |
 | `audit_log` | `USER_CREATE`, `ACCESS_ADD`, `USER_PASSWORD_RESET` by user 3, no secret |
 
-**Dev data left behind** (users are deactivated, never deleted): user 4 « Caissier Live PRIN » (0551764292), active, with
+**Dev data left behind** (users are deactivated, never deleted): user 4 « Caissier Live PRIN » (0550000099), active, with
 a temporary password nobody needs. Reset it from the screen to use it, or deactivate it.
 
 I could not click through the screens in a real browser; jsdom tests, the build and the calls above cover them. Please
