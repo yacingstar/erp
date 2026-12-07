@@ -24,6 +24,7 @@ import {
   type UserListItem,
   type UserRequest,
 } from './usersApi'
+import { systemName } from '../i18n/systemLabels'
 
 interface UserForm {
   fullName: string
@@ -172,7 +173,7 @@ export default function UsersPage() {
                 <Flex vertical>
                   {row.accesses.map((a) => (
                     <span key={a.id}>
-                      {a.roleName} · {a.depotCode ?? t('users.accesses.allDepots')}
+                      {systemName('role', a.roleName)} · {a.depotCode ?? t('users.accesses.allDepots')}
                       {companies.length > 1 ? ` · ${a.companyName}` : ''}
                     </span>
                   ))}

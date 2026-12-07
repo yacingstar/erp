@@ -8,6 +8,7 @@ import { formatMoney, formatQuantity } from '../format/number'
 import { errorMessage } from '../i18n/errorMessage'
 import { queryOf, stockApi, STOCK_KEY } from './api'
 import type { ValuationItem } from './types'
+import { codeAndName, unitCode } from '../i18n/systemLabels'
 
 /**
  * Stock > Valorisation: quantity x CMUP per product (all depots or one), and the total value of ALL products.
@@ -31,7 +32,7 @@ export default function ValuationPage() {
   const columns: TableColumnsType<ValuationItem> = [
     { key: 'code', title: t('fields.code'), dataIndex: 'productCode' },
     { key: 'name', title: t('products.designation'), dataIndex: 'nameFr' },
-    { key: 'qty', title: t('stock.levels.quantity'), align: 'end', render: (_v, row) => `${formatQuantity(row.quantity)} ${row.baseUnitCode}` },
+    { key: 'qty', title: t('stock.levels.quantity'), align: 'end', render: (_v, row) => `${formatQuantity(row.quantity)} ${unitCode(row.baseUnitCode)}` },
     { key: 'cmup', title: t('stock.valuation.cmup'), align: 'end', render: (_v, row) => formatMoney(row.cmup, currency, 'price') },
     { key: 'value', title: t('stock.valuation.value'), align: 'end', render: (_v, row) => formatMoney(row.value, currency) },
   ]
@@ -49,7 +50,7 @@ export default function ValuationPage() {
           placeholder={t('stock.allDepots')}
           value={depotId}
           onChange={setDepotId}
-          options={me.depots.map((d) => ({ value: d.id, label: `${d.code} — ${d.name}` }))}
+          options={me.depots.map((d) => ({ value: d.id, label: codeAndName('depot', d) }))}
         />
         <Card size="small">
           <Statistic

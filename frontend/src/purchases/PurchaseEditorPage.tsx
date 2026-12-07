@@ -56,6 +56,7 @@ import { PaidStatusTag } from '../payments/InstrumentStatusTag'
 import { ReceptionStatusTag } from './ReceptionStatusTag'
 import { ReasonModal } from '../payments/ReasonModal'
 import type { PaymentMethod, PurchaseDetail, PurchaseDocType, PurchaseRequest } from './types'
+import { unitCode } from '../i18n/systemLabels'
 
 const third = { xs: 24, md: 8 } as const
 const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'CHEQUE', 'TRANSFER', 'CARD', 'TERM']
@@ -248,7 +249,7 @@ function PurchaseEditor({ docType, id }: { docType: PurchaseDocType; id: number 
             title: t('purchases.lines.unitCost'),
             render: (_v: unknown, line: EditorLine) => {
               const server = line.id === undefined ? undefined : serverLines.get(line.id)
-              return server?.unitCost === undefined ? '' : `${formatPrice(server.unitCost)} / ${server.baseUnitCode}`
+              return server?.unitCost === undefined ? '' : `${formatPrice(server.unitCost)} / ${unitCode(server.baseUnitCode)}`
             },
           },
         ]
@@ -257,7 +258,7 @@ function PurchaseEditor({ docType, id }: { docType: PurchaseDocType; id: number 
 
   function baseQty(line: EditorLine, field: 'qtyBase' | 'receivedQtyBase' | 'remainingQtyBase') {
     const server = line.id === undefined ? undefined : serverLines.get(line.id)
-    return server === undefined ? '' : `${formatQuantity(server[field] ?? 0)} ${server.baseUnitCode}`
+    return server === undefined ? '' : `${formatQuantity(server[field] ?? 0)} ${unitCode(server.baseUnitCode)}`
   }
 
   const receiptOptions = [

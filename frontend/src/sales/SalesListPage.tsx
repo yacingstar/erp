@@ -11,6 +11,7 @@ import { formatMoney } from '../format/number'
 import { PaidStatusTag } from '../payments/InstrumentStatusTag'
 import { KIND_OF_TYPE, SALES_LIST_KEY, salesApi, salesPath, TYPE_OF_KIND } from './api'
 import type { SalesDocType, SalesListItem } from './types'
+import { systemName } from '../i18n/systemLabels'
 
 const TYPES: SalesDocType[] = ['PROFORMA', 'DELIVERY', 'INVOICE', 'CREDIT_NOTE']
 type CounterChoice = 'all' | 'counter' | 'notCounter'
@@ -37,7 +38,7 @@ export default function SalesListPage() {
   const columns: TableColumnsType<SalesListItem> = [
     { key: 'number', title: t('documents.fields.number'), dataIndex: 'number', sorter: true, render: (n?: string) => n ?? t('documents.noNumber') },
     { key: 'docDate', title: t('documents.fields.docDate'), dataIndex: 'docDate', sorter: true, render: formatDate },
-    { key: 'customerName', title: t('documents.fields.customer'), dataIndex: 'customerName', sorter: true },
+    { key: 'customerName', title: t('documents.fields.customer'), dataIndex: 'customerName', sorter: true, render: (name: string) => systemName('customer', name) },
     {
       key: 'status',
       title: t('common.status'),
@@ -59,7 +60,7 @@ export default function SalesListPage() {
             key: 'paymentMethod',
             title: t('sales.fields.paymentMethod'),
             dataIndex: 'paymentMethod',
-            render: (m?: string) => (m === undefined ? '' : t(`sales.paymentMethods.${m}`)),
+            render: (m?: string) => (m == null ? '' : t(`sales.paymentMethods.${m}`)),
           },
         ]
       : []),
@@ -78,7 +79,7 @@ export default function SalesListPage() {
             title: t('payments.remaining'),
             dataIndex: 'remainingTtc',
             align: 'end' as const,
-            render: (value?: number) => (value === undefined ? '' : formatMoney(value)),
+            render: (value?: number) => (value == null ? '' : formatMoney(value)),
           },
         ]
       : []),

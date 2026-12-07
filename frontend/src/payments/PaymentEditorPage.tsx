@@ -36,6 +36,7 @@ import { DIRECTION_OF_KIND, isRefundOf, PAYMENTS_KEY, paymentPath, paymentsApi, 
 import { InstrumentStatusTag } from './InstrumentStatusTag'
 import { ReasonModal } from './ReasonModal'
 import { isInstrumentMethod, PAYMENT_METHOD_CODES, type Direction, type PartnerType, type PaymentDetail, type PaymentMethodCode } from './types'
+import { codeAndName, systemName } from '../i18n/systemLabels'
 
 const half = { xs: 24, md: 12 } as const
 
@@ -224,7 +225,7 @@ function PaymentEditor({ direction, id, refundPartner }: { direction: Direction;
       title: t('payments.actions.validateTitle'),
       content: t('payments.actions.validateText', {
         amount: formatMoney(saved.amount, saved.currency),
-        partner: saved.partner.name,
+        partner: systemName('customer', saved.partner.name),
         advance: formatMoney(saved.unallocated, saved.currency),
       }),
       okText: t('documents.actions.validate'),
@@ -412,7 +413,7 @@ function PaymentEditor({ direction, id, refundPartner }: { direction: Direction;
                     loading={accounts.loading}
                     options={
                       detail?.treasuryAccount !== undefined && !accountOptions.some((o) => o.value === detail.treasuryAccount?.id)
-                        ? [{ value: detail.treasuryAccount.id, label: `${detail.treasuryAccount.code} — ${detail.treasuryAccount.name}` }, ...accountOptions]
+                        ? [{ value: detail.treasuryAccount.id, label: codeAndName('account', detail.treasuryAccount) }, ...accountOptions]
                         : accountOptions
                     }
                     notFoundContent={t('payments.fields.noAccount')}

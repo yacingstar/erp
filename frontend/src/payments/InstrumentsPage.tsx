@@ -19,6 +19,7 @@ import { InstrumentStatusTag } from './InstrumentStatusTag'
 import { DUE_SOON_DAYS, portfolioQuery, type PortfolioTab } from './paymentLogic'
 import { ReasonModal } from './ReasonModal'
 import type { InstrumentItem, InstrumentStatus } from './types'
+import { systemName } from '../i18n/systemLabels'
 
 
 const TABS: PortfolioTab[] = ['IN_HAND', 'DEPOSITED', 'CLEARED', 'BOUNCED', 'DUE_SOON']
@@ -109,7 +110,7 @@ export default function InstrumentsPage() {
     { key: 'method', title: t('payments.fields.method'), render: (_v, r) => t(`payments.methods.${r.method}`) },
     { key: 'instrumentNumber', title: t('payments.fields.instrumentNumber'), dataIndex: 'instrumentNumber' },
     { key: 'bank', title: t('payments.fields.instrumentBank'), dataIndex: 'instrumentBank' },
-    { key: 'partner', title: t('payments.fields.partner'), render: (_v, r) => `${r.partnerName}${r.direction === 'OUT' ? ` (${t('payments.instruments.paid')})` : ''}` },
+    { key: 'partner', title: t('payments.fields.partner'), render: (_v, r) => `${systemName('customer', r.partnerName)}${r.direction === 'OUT' ? ` (${t('payments.instruments.paid')})` : ''}` },
     { key: 'drawer', title: t('payments.fields.drawerName'), dataIndex: 'drawerName' },
     { key: 'number', title: t('documents.fields.number'), dataIndex: 'number' },
     { key: 'status', title: t('common.status'), render: (_v, r) => <InstrumentStatusTag status={r.instrumentStatus} /> },

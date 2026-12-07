@@ -12,6 +12,7 @@ import { WILAYA_OPTIONS } from '../masterdata/wilayas'
 import { PlanUsageNote } from './PlanUsageNote'
 import { PLAN_KEY } from './usersApi'
 import { useQueryClient } from '@tanstack/react-query'
+import { systemName } from '../i18n/systemLabels'
 
 interface DepotForm {
   code: string
@@ -59,11 +60,11 @@ export default function DepotsPage() {
         onNew={drawer.openNew}
         onOpen={(row) => drawer.openEdit(row.id)}
         archive={archive}
-        rowLabel={(row) => row.name}
+        rowLabel={(row) => systemName('depot', row.name, row.code)}
         note={<PlanUsageNote resource="depots" />}
         columns={[
           { key: 'code', title: t('fields.code'), dataIndex: 'code' },
-          { key: 'name', title: t('fields.name'), dataIndex: 'name' },
+          { key: 'name', title: t('fields.name'), dataIndex: 'name', render: (name: string, row) => systemName('depot', name, row.code) },
           { key: 'wilaya', title: t('fields.wilaya'), dataIndex: 'wilaya' },
           { key: 'phone', title: t('fields.phone'), dataIndex: 'phone' },
           activeColumn(t),

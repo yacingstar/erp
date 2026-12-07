@@ -11,6 +11,7 @@ import { DocumentStatusTag } from '../documents/DocumentStatusTag'
 import { formatDate } from '../format/date'
 import { COUNT_LIST_KEY, stockApi, TRANSFER_LIST_KEY } from './api'
 import type { CountKind, CountListItem, TransferListItem } from './types'
+import { codeAndName } from '../i18n/systemLabels'
 
 function DepotFilter(props: { value?: number; onChange: (value?: number) => void }) {
   const { t } = useTranslation()
@@ -23,7 +24,7 @@ function DepotFilter(props: { value?: number; onChange: (value?: number) => void
       placeholder={t('stock.allDepots')}
       value={props.value}
       onChange={props.onChange}
-      options={me.depots.map((d) => ({ value: d.id, label: `${d.code} — ${d.name}` }))}
+      options={me.depots.map((d) => ({ value: d.id, label: codeAndName('depot', d) }))}
     />
   )
 }

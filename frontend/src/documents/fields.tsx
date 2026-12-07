@@ -12,6 +12,7 @@ import { useSession } from '../auth/session'
 import type { Page } from '../crud/listQuery'
 import { useDebouncedValue } from '../crud/useDebouncedValue'
 import type { PartnerListItem } from '../masterdata/types'
+import { codeAndName, systemName } from '../i18n/systemLabels'
 
 export function DateInput(props: { value?: Dayjs | null; onChange?: (value: Dayjs | null) => void; disabled?: boolean; id?: string }) {
   return <DatePicker {...props} style={{ width: '100%' }} format="DD/MM/YYYY" />
@@ -31,7 +32,7 @@ export function DepotSelect(props: {
 }) {
   const { me } = useSession()
   const { currentLabel, ...rest } = props
-  const options = me.depots.map((depot) => ({ value: depot.id, label: `${depot.code} — ${depot.name}` }))
+  const options = me.depots.map((depot) => ({ value: depot.id, label: codeAndName('depot', depot) }))
   if (props.value !== undefined && currentLabel !== undefined && !options.some((o) => o.value === props.value)) {
     options.unshift({ value: props.value, label: currentLabel })
   }
@@ -67,9 +68,9 @@ export function CustomerSelect(props: {
     staleTime: 30_000,
   })
   const items = list.data?.items ?? []
-  const options = items.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))
+  const options = items.map((c) => ({ value: c.id, label: codeAndName('customer', c) }))
   if (props.value !== undefined && props.currentLabel !== undefined && !options.some((o) => o.value === props.value)) {
-    options.unshift({ value: props.value, label: props.currentLabel })
+    options.unshift({ value: props.value, label: systemName('customer', props.currentLabel) })
   }
   return (
     <Select

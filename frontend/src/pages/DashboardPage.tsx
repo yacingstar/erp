@@ -17,6 +17,7 @@ import { companyName } from '../layout/companyName'
 import { DASHBOARD_KEY, reportsApi } from '../reports/api'
 import { changeVersusLastYear } from '../reports/reportLogic'
 import type { Dashboard, TopRow } from '../reports/types'
+import { systemName, unitCode } from '../i18n/systemLabels'
 
 const SalesChart = lazy(() => import('../reports/SalesChart'))
 
@@ -206,10 +207,10 @@ function TopTable({ id, title, rows, money, withQuantity = false, to }: {
         locale={{ emptyText: t('dashboard.noSales') }}
         columns={[
           { key: 'code', title: t('fields.code'), dataIndex: 'code' },
-          { key: 'name', title: t('dashboard.name'), render: (_v, r) => (arabic && r.labelAr ? r.labelAr : r.label) },
+          { key: 'name', title: t('dashboard.name'), render: (_v, r) => (arabic && r.labelAr ? r.labelAr : systemName('customer', r.label, r.code)) },
           ...(withQuantity
             ? [{ key: 'qty', title: t('reports.columns.quantity'), align: 'end' as const,
-                render: (_v: unknown, r: TopRow) => `${formatQuantity(r.quantity)} ${r.unit ?? ''}` }]
+                render: (_v: unknown, r: TopRow) => `${formatQuantity(r.quantity)} ${unitCode(r.unit ?? '')}` }]
             : []),
           { key: 'ht', title: t('reports.columns.ht'), align: 'end', render: (_v, r) => money(r.ht) },
         ]}

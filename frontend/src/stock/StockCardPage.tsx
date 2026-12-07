@@ -13,6 +13,7 @@ import { errorMessage } from '../i18n/errorMessage'
 import { queryOf, stockApi, STOCK_KEY } from './api'
 import { documentLink } from './documentLink'
 import type { CardMove, DepotQuantity } from './types'
+import { codeAndName, unitCode } from '../i18n/systemLabels'
 
 /**
  * Stock > Fiche article: every move of one product, oldest first, with the running balance of its depot (the real
@@ -109,7 +110,7 @@ export default function StockCardPage() {
           placeholder={t('stock.allDepots')}
           value={depotId}
           onChange={(value?: number) => set({ depotId: value })}
-          options={me.depots.map((d) => ({ value: d.id, label: `${d.code} — ${d.name}` }))}
+          options={me.depots.map((d) => ({ value: d.id, label: codeAndName('depot', d) }))}
         />
         <DatePicker.RangePicker
           aria-label={t('documents.list.dates')}
@@ -131,7 +132,7 @@ export default function StockCardPage() {
                 size="small"
                 column={{ xs: 1, md: 3 }}
                 items={[
-                  { key: 'product', label: t('documents.lines.product'), children: `${card.data.productCode} — ${card.data.nameFr} (${card.data.baseUnitCode})` },
+                  { key: 'product', label: t('documents.lines.product'), children: `${card.data.productCode} — ${card.data.nameFr} (${unitCode(card.data.baseUnitCode)})` },
                   ...(card.data.from !== null ? [{ key: 'opening', label: t('stock.card.opening'), children: balances(card.data.openingBalances) }] : []),
                   { key: 'closing', label: t('stock.card.closing'), children: <span data-testid="closing">{balances(card.data.closingBalances)}</span> },
                 ]}

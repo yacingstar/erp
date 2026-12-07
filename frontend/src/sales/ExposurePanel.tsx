@@ -4,6 +4,7 @@ import { formatMoney } from '../format/number'
 import { errorMessage } from '../i18n/errorMessage'
 import { useExposure } from './exposure'
 import type { CustomerExposure } from './types'
+import { codeAndName, systemName } from '../i18n/systemLabels'
 
 /**
  * Side panel of the sales editor (and the counter's chosen customer): price level, payment terms, credit limit,
@@ -37,7 +38,7 @@ export function ExposureView({ exposure: e, currency }: { exposure: CustomerExpo
   const money = (value: number) => formatMoney(value, currency)
   return (
     <>
-      <Typography.Text strong>{`${e.customerCode} — ${e.customerName}`}</Typography.Text>
+      <Typography.Text strong>{codeAndName('customer', { code: e.customerCode, name: e.customerName })}</Typography.Text>
       <div style={{ margin: '4px 0 8px' }}>
         {e.counterCustomer && <Tag color="blue">{t('sales.counterCustomer')}</Tag>}
         {e.tvaExempt && <Tag color="purple">{t('sales.mentions.customerTvaExempt')}</Tag>}
@@ -45,7 +46,7 @@ export function ExposureView({ exposure: e, currency }: { exposure: CustomerExpo
       </div>
       <Descriptions size="small" column={1}>
         <Descriptions.Item label={t('sales.exposure.priceLevel')}>
-          <span data-exposure="priceLevel">{e.priceLevelName ?? '—'}</span>
+          <span data-exposure="priceLevel">{e.priceLevelName ? systemName('priceLevel', e.priceLevelName) : '—'}</span>
         </Descriptions.Item>
         <Descriptions.Item label={t('sales.exposure.paymentTerms')}>
           <span data-exposure="paymentTerms">{t('sales.exposure.days', { count: e.paymentTermsDays })}</span>

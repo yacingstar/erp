@@ -1649,5 +1649,45 @@
       "user_access": "صلاحية وصول",
       "role": "دور"
     }
+  },
+  "systemLabels": {
+    "roles": {
+      "owner": "المالك",
+      "manager": "المسير",
+      "cashier": "أمين الصندوق",
+      "storekeeper": "أمين المخزن",
+      "sales": "المندوب التجاري"
+    },
+    "priceLevels": {
+      "wholesale": "جملة",
+      "semiWholesale": "نصف جملة",
+      "retail": "تجزئة"
+    },
+    "customers": {
+      "counter": "زبون المنضدة"
+    },
+    "accounts": {
+      "mainCashBox": "الصندوق الرئيسي"
+    },
+    "depots": {
+      "main": "المستودع الرئيسي"
+    },
+    "units": {
+      "pcs": "قطعة",
+      "kg": "كيلوغرام",
+      "l": "لتر",
+      "m": "متر"
+    },
+    "unitCodes": {
+      "PCS": "PCS",
+      "KG": "KG",
+      "L": "L",
+      "M": "M"
+    },
+    "taxRates": {
+      "tva19": "الرسم 19%",
+      "tva9": "الرسم 9%",
+      "exempt": "معفى"
+    }
   }
 }

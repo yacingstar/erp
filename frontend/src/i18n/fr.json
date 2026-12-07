@@ -1649,5 +1649,45 @@
       "user_access": "Accès",
       "role": "Rôle"
     }
+  },
+  "systemLabels": {
+    "roles": {
+      "owner": "Propriétaire",
+      "manager": "Gérant",
+      "cashier": "Caissier",
+      "storekeeper": "Magasinier",
+      "sales": "Commercial"
+    },
+    "priceLevels": {
+      "wholesale": "Gros",
+      "semiWholesale": "Demi-gros",
+      "retail": "Détail"
+    },
+    "customers": {
+      "counter": "Client comptoir"
+    },
+    "accounts": {
+      "mainCashBox": "Caisse principale"
+    },
+    "depots": {
+      "main": "Dépôt principal"
+    },
+    "units": {
+      "pcs": "Pièce",
+      "kg": "Kilogramme",
+      "l": "Litre",
+      "m": "Mètre"
+    },
+    "unitCodes": {
+      "PCS": "PCS",
+      "KG": "KG",
+      "L": "L",
+      "M": "M"
+    },
+    "taxRates": {
+      "tva19": "TVA 19%",
+      "tva9": "TVA 9%",
+      "exempt": "Exonéré"
+    }
   }
 }

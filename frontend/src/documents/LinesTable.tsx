@@ -6,6 +6,7 @@ import { formatMoney, formatPrice, formatQuantity, formatRate } from '../format/
 import type { ProductDetail } from '../masterdata/types'
 import { needsLot } from './productLookup'
 import type { EditorLine } from './types'
+import { unitCode } from '../i18n/systemLabels'
 
 export interface LinesTableOptions {
   /** packaging select (carton, palette...); default true */
@@ -102,7 +103,7 @@ export function LinesTable(props: LinesTableProps) {
       width: 170,
       render: (_v, line, index) => {
         const product = props.products.get(line.productId)
-        const unit = product?.baseUnitCode ?? ''
+        const unit = unitCode(product?.baseUnitCode ?? '')
         const packagings = product?.packagings ?? []
         const name = (id: number | null) =>
           id === null ? t('documents.lines.baseUnit', { unit }) : (packagings.find((p) => p.id === id)?.name ?? '…')

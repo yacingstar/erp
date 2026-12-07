@@ -22,6 +22,7 @@ import { closingDifference, isCancellable } from './cashLogic'
 import { OpenSessionModal } from './OpenSessionModal'
 import { ReasonModal } from './ReasonModal'
 import type { CashAccount, CashSession, Movement, SessionReport } from './types'
+import { codeAndName } from '../i18n/systemLabels'
 
 export default function CashBoxesPage() {
   const { t } = useTranslation()
@@ -60,7 +61,7 @@ function CashBoxCard({ box, currency, onOpen }: { box: CashAccount; currency: st
       data-testid={`cash-box-${box.code}`}
       title={
         <Flex gap={8} align="center" wrap>
-          <span>{`${box.code} — ${box.name}`}</span>
+          <span>{codeAndName('account', box)}</span>
           <Tag>{box.depotCode}</Tag>
           {session !== undefined ? <Tag color="green">{t('payments.cash.statusOpen')}</Tag> : <Tag color="red">{t('payments.cash.statusClosed')}</Tag>}
         </Flex>

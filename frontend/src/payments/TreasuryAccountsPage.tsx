@@ -11,6 +11,7 @@ import { DepotSelect } from '../documents/fields'
 import { formatMoney } from '../format/number'
 import { TREASURY_KEY, treasuryAccounts } from './api'
 import type { AccountKind, TreasuryAccount, TreasuryAccountRequest } from './types'
+import { systemName } from '../i18n/systemLabels'
 
 const KINDS: AccountKind[] = ['CASH', 'BANK', 'CCP']
 const half = { xs: 24, md: 12 } as const
@@ -49,10 +50,10 @@ export default function TreasuryAccountsPage() {
             void queryClient.invalidateQueries({ queryKey: TREASURY_KEY })
           },
         }}
-        rowLabel={(row) => row.name}
+        rowLabel={(row) => systemName('account', row.name, row.code)}
         columns={[
           { key: 'code', title: t('fields.code'), dataIndex: 'code' },
-          { key: 'name', title: t('fields.name'), dataIndex: 'name' },
+          { key: 'name', title: t('fields.name'), dataIndex: 'name', render: (name: string, row) => systemName('account', name, row.code) },
           { key: 'kind', title: t('payments.accounts.kind'), render: (_v, a) => <Tag>{t(`payments.accounts.kinds.${a.kind}`)}</Tag> },
           { key: 'depot', title: t('documents.fields.depot'), dataIndex: 'depotCode' },
           { key: 'bank', title: t('payments.accounts.bankName'), render: (_v, a) => [a.bankName, a.accountNumber].filter(Boolean).join(' · ') },

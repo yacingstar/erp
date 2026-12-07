@@ -15,6 +15,7 @@ import { errorMessage } from '../i18n/errorMessage'
 import { PAYMENTS_KEY, statementPath, statementsApi } from './api'
 import { AGING_BUCKETS } from './paymentLogic'
 import type { AgingRow, PartnerType } from './types'
+import { systemName } from '../i18n/systemLabels'
 
 
 function AgingPage({ partnerType }: { partnerType: PartnerType }) {
@@ -31,7 +32,7 @@ function AgingPage({ partnerType }: { partnerType: PartnerType }) {
   const isCustomer = partnerType === 'CUSTOMER'
 
   const columns: TableColumnsType<AgingRow> = [
-    { key: 'partner', title: t(isCustomer ? 'documents.fields.customer' : 'documents.fields.supplier'), render: (_v, r) => `${r.partnerCode ?? ''} — ${r.partnerName ?? ''}` },
+    { key: 'partner', title: t(isCustomer ? 'documents.fields.customer' : 'documents.fields.supplier'), render: (_v, r) => `${r.partnerCode ?? ''} — ${systemName('customer', r.partnerName ?? '', r.partnerCode)}` },
     ...AGING_BUCKETS.map((bucket) => ({
       key: bucket,
       title: t(`payments.aging.${bucket}`),

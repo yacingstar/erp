@@ -11,6 +11,7 @@ import { formatRate } from '../format/number'
 import { isLanguage, type Language } from '../i18n'
 import { priceLevels, taxRates, units, useFamilyTree } from './api'
 import type { FamilyNode, Unit } from './types'
+import { systemName, unitCode } from '../i18n/systemLabels'
 
 export interface SelectOption {
   value: number
@@ -31,7 +32,8 @@ function withArchivedMark(t: TFunction, label: string, active: boolean): string 
 
 /** The name of a unit in the user's language (French if there is no Arabic name). */
 export function unitName(unit: Pick<Unit, 'nameFr' | 'nameAr'>, language: Language): string {
-  return language === 'ar' && unit.nameAr ? unit.nameAr : unit.nameFr
+  if (language === 'ar' && unit.nameAr) return unit.nameAr
+  return systemName('unit', unit.nameFr)
 }
 
 function useLanguage(): Language {
@@ -47,7 +49,7 @@ export function useUnitOptions() {
     () =>
       query.data?.map((unit) => ({
         value: unit.id,
-        label: withArchivedMark(t, `${unit.code} — ${unitName(unit, language)}`, unit.active),
+        label: withArchivedMark(t, `${unitCode(unit.code)} — ${unitName(unit, language)}`, unit.active),
         disabled: !unit.active,
       })) ?? [],
     [query.data, t, language],
@@ -77,7 +79,7 @@ export function usePriceLevelOptions() {
     () =>
       query.data?.map((level) => ({
         value: level.id,
-        label: withArchivedMark(t, level.name, level.active),
+        label: withArchivedMark(t, systemName('priceLevel', level.name), level.active),
         disabled: !level.active,
       })) ?? [],
     [query.data, t],

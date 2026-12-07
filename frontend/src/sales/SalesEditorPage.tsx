@@ -60,6 +60,7 @@ import {
   type SalesHeader,
 } from './salesDocument'
 import type { CustomerExposure, SalesDetail, SalesDocType, SalesRequest } from './types'
+import { systemName } from '../i18n/systemLabels'
 
 const half = { xs: 24, md: 12 } as const
 
@@ -716,7 +717,7 @@ function BillDeliveriesModal(props: {
   const currency = props.delivery.currency
   return (
     <ModalShell
-      title={t('sales.bill.title', { customer: props.delivery.customer.name })}
+      title={t('sales.bill.title', { customer: systemName('customer', props.delivery.customer.name) })}
       okText={t('sales.bill.create')}
       okDisabled={chosen.length === 0}
       busy={busy}

@@ -12,6 +12,7 @@ import {
   type UserAccess,
   type UserDetail,
 } from './usersApi'
+import { codeAndName, systemName } from '../i18n/systemLabels'
 
 /** "All depots" in the depot select (the API's depotId null). */
 const ALL_DEPOTS = 0
@@ -46,7 +47,7 @@ export function AccessesTab({ user, readOnly }: { user: UserDetail; readOnly: bo
   function remove(access: UserAccess) {
     modal.confirm({
       title: t('users.accesses.removeTitle'),
-      content: t('users.accesses.removeText', { company: access.companyName, role: access.roleName }),
+      content: t('users.accesses.removeText', { company: access.companyName, role: systemName('role', access.roleName) }),
       okText: t('users.accesses.remove'),
       okButtonProps: { danger: true },
       cancelText: t('common.cancel'),
@@ -76,9 +77,9 @@ export function AccessesTab({ user, readOnly }: { user: UserDetail; readOnly: bo
           {
             key: 'depot',
             title: t('users.accesses.depot'),
-            render: (_v, a) => (a.depotId === null ? t('users.accesses.allDepots') : `${a.depotCode} — ${a.depotName}`),
+            render: (_v, a) => (a.depotId === null ? t('users.accesses.allDepots') : codeAndName('depot', { code: a.depotCode ?? '', name: a.depotName ?? '' })),
           },
-          { key: 'role', title: t('users.accesses.role'), dataIndex: 'roleName' },
+          { key: 'role', title: t('users.accesses.role'), dataIndex: 'roleName', render: (name: string) => systemName('role', name) },
           {
             key: 'actions',
             width: 160,
@@ -187,7 +188,7 @@ function AccessModal({
           <Select
             options={[
               { value: ALL_DEPOTS, label: t('users.accesses.allDepots') },
-              ...depots.map((d) => ({ value: d.id, label: `${d.code} — ${d.name}` })),
+              ...depots.map((d) => ({ value: d.id, label: codeAndName('depot', d) })),
             ]}
           />
         </Form.Item>
@@ -195,7 +196,7 @@ function AccessModal({
           <Select
             showSearch
             optionFilterProp="label"
-            options={roles.map((r) => ({ value: r.id, label: r.system ? `${r.name} (${t('roles.systemShort')})` : r.name }))}
+            options={roles.map((r) => ({ value: r.id, label: r.system ? `${systemName('role', r.name)} (${t('roles.systemShort')})` : r.name }))}
           />
         </Form.Item>
       </Form>
