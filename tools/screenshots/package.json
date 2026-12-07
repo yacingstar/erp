@@ -1,6 +1,7 @@
 {
   "name": "erp-screenshots",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Dev-only: takes the README screenshots from a running dev stack (read-only, uses an installed browser).",
   "type": "module",
   "scripts": {
