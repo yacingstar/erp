@@ -589,7 +589,7 @@ function ValidatedInfo({ detail }: { detail: PurchaseDetail | undefined }) {
   return (
     <Typography.Text type="secondary">
       {t('documents.validatedAt', { date: formatDate(detail.validatedAt.slice(0, 10)) })}
-      {detail.dueDate !== undefined ? ` · ${t('documents.fields.dueDate')} : ${formatDate(detail.dueDate)}` : ''}
+      {detail.dueDate !== undefined ? ` · ${t('documents.dueDateValue', { date: formatDate(detail.dueDate) })}` : ''}
     </Typography.Text>
   )
 }

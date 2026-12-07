@@ -1,6 +1,6 @@
 # ERP Grossiste
 
-A multi-tenant ERP for Algerian wholesale distributors, in French and Arabic.
+A multi-tenant ERP for Algerian wholesale distributors, in English, French and Arabic (right to left).
 
 Algerian wholesalers (grossistes) buy from manufacturers and importers and sell to shops, restaurants and smaller
 resellers, often from several depots. They issue proformas, delivery notes and invoices with Algerian legal mentions
@@ -12,17 +12,21 @@ Status: Portfolio project — complete v1, not in production.
 
 ## Screenshots
 
-| Dashboard (French) | Dashboard (Arabic, right to left) |
-|---|---|
-| ![Dashboard in French](docs/screenshots/dashboard-fr.png) | ![Dashboard in Arabic](docs/screenshots/dashboard-ar.png) |
+| Dashboard |
+|---|
+| ![Dashboard](docs/screenshots/dashboard-en.png) |
 
 | Validated sales invoice | Products |
 |---|---|
-| ![Sales invoice FA-2026-00001](docs/screenshots/invoice-fr.png) | ![Product list](docs/screenshots/products-fr.png) |
+| ![Sales invoice FA-2026-00001](docs/screenshots/invoice-en.png) | ![Product list](docs/screenshots/products-en.png) |
 
 | Customer statement | Counter sale |
 |---|---|
-| ![Customer statement](docs/screenshots/statement-fr.png) | ![Counter sale screen](docs/screenshots/counter-fr.png) |
+| ![Customer statement](docs/screenshots/statement-en.png) | ![Counter sale screen](docs/screenshots/counter-en.png) |
+
+| Dashboard in French | Dashboard in Arabic |
+|---|---|
+| ![Dashboard in French](docs/screenshots/dashboard-fr.png) | ![Dashboard in Arabic, right to left](docs/screenshots/dashboard-ar.png) |
 
 Printed invoice: [French](reports/30-screens/invoice-FA-2026-00001-fr.pdf) /
 [Arabic](reports/30-screens/invoice-FA-2026-00001-ar.pdf).
@@ -30,6 +34,9 @@ Printed invoice: [French](reports/30-screens/invoice-FA-2026-00001-fr.pdf) /
 All data in the screenshots is fictitious, created by the demo data script.
 
 ## What it does
+
+The interface is in English, French or Arabic (right to left), chosen by each user. Printed documents and the
+accountant exports stay in French, Arabic or bilingual, as used in Algeria.
 
 **Master data**
 - Products with base unit, packagings, barcodes, TVA rate, three price levels (gros, demi-gros, détail) and cost.
@@ -211,7 +218,7 @@ Production deployment (one VPS, Docker Compose, Caddy, backups) is described in 
 | Path | Content |
 |---|---|
 | [backend/](backend/) | Spring Boot application: one package per module, Flyway migrations, tests |
-| [frontend/](frontend/) | React single-page app, French and Arabic |
+| [frontend/](frontend/) | React single-page app, English, French and Arabic |
 | [deploy/](deploy/) | Production Compose file, Caddyfile, backup and restore scripts, systemd timers |
 | [tools/seed-demo/](tools/seed-demo/) | Script that fills a fresh tenant with demo data through the REST API |
 | [tools/screenshots/](tools/screenshots/) | Script that takes the screenshots of this README from a running dev stack |

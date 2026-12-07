@@ -264,11 +264,19 @@ class AccountIntegrationTests {
 				"{\"login\":\"" + phone + "\",\"password\":\"" + PASSWORD + "\",\"language\":\"fr\"}");
 		assertThat(french.body(backToFrench).at("/user/language").asString()).isEqualTo("fr");
 
-		ApiClient english = client();
-		MvcResult refused = english.post("/api/auth/login",
+		ApiClient english = client(); // English: a third interface language since prompt 33 (V24)
+		MvcResult inEnglish = english.post("/api/auth/login",
 				"{\"login\":\"" + phone + "\",\"password\":\"" + PASSWORD + "\",\"language\":\"en\"}");
+		assertThat(english.body(inEnglish).at("/user/language").asString()).isEqualTo("en");
+		ApiClient backToFrenchAgain = client();
+		backToFrenchAgain.post("/api/auth/login",
+				"{\"login\":\"" + phone + "\",\"password\":\"" + PASSWORD + "\",\"language\":\"fr\"}");
+
+		ApiClient german = client();
+		MvcResult refused = german.post("/api/auth/login",
+				"{\"login\":\"" + phone + "\",\"password\":\"" + PASSWORD + "\",\"language\":\"de\"}");
 		assertThat(status(refused)).isEqualTo(400);
-		assertThat(code(english, refused)).isEqualTo("VALIDATION_ERROR");
+		assertThat(code(german, refused)).isEqualTo("VALIDATION_ERROR");
 		ApiClient wrongPassword = client();
 		wrongPassword.post("/api/auth/login",
 				"{\"login\":\"" + phone + "\",\"password\":\"wrong-one\",\"language\":\"ar\"}");
@@ -295,8 +303,11 @@ class AccountIntegrationTests {
 			.as("kept for the next login").isEqualTo("ar");
 
 		MvcResult english = client.put("/api/auth/me/language", "{\"language\":\"en\"}");
-		assertThat(status(english)).isEqualTo(400);
-		assertThat(code(client, english)).isEqualTo("VALIDATION_ERROR");
+		assertThat(status(english)).isEqualTo(200);
+		assertThat(client.body(english).at("/user/language").asString()).isEqualTo("en");
+		MvcResult german = client.put("/api/auth/me/language", "{\"language\":\"de\"}");
+		assertThat(status(german)).isEqualTo(400);
+		assertThat(code(client, german)).isEqualTo("VALIDATION_ERROR");
 
 		MvcResult noCsrf = client.putWithoutCsrf("/api/auth/me/language", "{\"language\":\"fr\"}");
 		assertThat(status(noCsrf)).isEqualTo(403);
@@ -305,7 +316,7 @@ class AccountIntegrationTests {
 		ApiClient anonymous = client();
 		assertThat(status(anonymous.put("/api/auth/me/language", "{\"language\":\"fr\"}"))).isEqualTo(401);
 		assertThat(owner.sql("SELECT language FROM app_user WHERE id = ?").param(id).query(String.class).single())
-			.isEqualTo("ar");
+			.as("the refused requests changed nothing: still the English saved above").isEqualTo("en");
 	}
 
 	// ---------- c) the current company is re-checked on every request ----------

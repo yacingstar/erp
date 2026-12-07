@@ -50,16 +50,16 @@ import org.springframework.web.bind.annotation.RestController;
  * GET  /api/auth/me              → me                                                                    logged in
  * POST /api/auth/logout          → 204 (handled by Spring Security, see SecurityConfiguration)           CSRF
  * POST /api/auth/change-password {"currentPassword","newPassword"} → 204                                 logged in + CSRF
- * PUT  /api/auth/me/language     {"language":"fr"|"ar"} → me                                            logged in + CSRF
+ * PUT  /api/auth/me/language     {"language":"fr"|"ar"|"en"} → me                                        logged in + CSRF
  * </pre>
  */
 @RestController
 @RequestMapping("/api/auth")
 class AuthController {
 
-	/** {@code language} is optional ("fr" or "ar"): when present it is saved on the user (the login-page choice wins). */
+	/** {@code language} is optional ("fr", "ar" or "en"): when present it is saved on the user (the login-page choice wins). */
 	record LoginRequest(@NotBlank @Size(max = 254) String login, @NotBlank @Size(max = 200) String password,
-			@Pattern(regexp = "fr|ar") String language) {
+			@Pattern(regexp = "fr|ar|en") String language) {
 	}
 
 	record SelectCompanyRequest(@NotNull @Positive Long companyId) {
@@ -70,7 +70,7 @@ class AuthController {
 			@NotNull @Size(max = 200) String newPassword) {
 	}
 
-	record LanguageRequest(@NotNull @Pattern(regexp = "fr|ar") String language) {
+	record LanguageRequest(@NotNull @Pattern(regexp = "fr|ar|en") String language) {
 	}
 
 	private final AuthService authService;

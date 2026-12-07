@@ -4,7 +4,7 @@ import { useSwitchLanguage } from '../auth/actions'
 import { currentLanguage, type Language } from '../i18n'
 import { errorMessage } from '../i18n/errorMessage'
 
-/** FR / العربية switch. Logged in: the choice is also saved as the user's language. */
+/** Français / English / العربية switch (each language written in itself). Logged in: the choice is also saved as the user's language. */
 export function LanguageSwitch() {
   const { t } = useTranslation()
   const { message } = App.useApp()
@@ -19,6 +19,7 @@ export function LanguageSwitch() {
       }
       options={[
         { label: t('language.fr'), value: 'fr' },
+        { label: t('language.en'), value: 'en' },
         { label: t('language.ar'), value: 'ar' },
       ]}
     />

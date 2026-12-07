@@ -344,6 +344,15 @@ class ReportsIntegrationTests extends ReportsTestBase {
 			int h = headerRow(sheet, "الرمز");
 			assertThat(texts(sheet.getRow(h))).contains("الزبون", "المبلغ خارج الرسم");
 		}
+		// the English interface sends lang=en: exports stay French (legal use in Algeria), no error
+		try (XSSFWorkbook en = xlsx(s.owner(), today("/api/reports/sales.xlsx?groupBy=PRODUCT&lang=en"), null)) {
+			Sheet sheet = en.getSheetAt(0);
+			assertThat(sheet.isRightToLeft()).isFalse();
+			assertThat(texts(sheet.getRow(headerRow(sheet, "Code")))).contains("Produit", "Montant HT");
+		}
+		try (XSSFWorkbook en = xlsx(s.owner(), "/api/reports/accounting/vat.xlsx?lang=en", null)) {
+			assertThat(en.getSheetAt(0).isRightToLeft()).isFalse();
+		}
 		try (XSSFWorkbook m = xlsx(s.owner(), today("/api/reports/margins.xlsx?groupBy=PRODUCT"), "marges.xlsx")) {
 			Sheet sheet = m.getSheetAt(0);
 			int h = headerRow(sheet, "Code");

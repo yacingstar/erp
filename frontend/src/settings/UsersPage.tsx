@@ -274,6 +274,7 @@ export default function UsersPage() {
               <Select
                 options={[
                   { value: 'fr', label: t('language.fr') },
+                  { value: 'en', label: t('language.en') },
                   { value: 'ar', label: t('language.ar') },
                 ]}
               />

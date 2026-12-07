@@ -68,7 +68,7 @@ function CashBoxCard({ box, currency, onOpen }: { box: CashAccount; currency: st
       extra={
         <Flex gap={8} align="center">
           <Typography.Text>
-            {t('payments.cash.balance')} : <strong data-testid="box-balance">{money(box.balance)}</strong>
+            {t('payments.cash.balance')}{t('common.colon')}<strong data-testid="box-balance">{money(box.balance)}</strong>
           </Typography.Text>
           {session === undefined && hasPermission('treasury.cash_session') && (
             <Button type="primary" onClick={onOpen}>
@@ -380,7 +380,7 @@ export function CloseModal({ session, currency, onClose, onDone }: { session: Ca
       <Flex vertical gap={8}>
         {error !== null && <Alert type="error" showIcon title={error} />}
         <Typography.Text>
-          {t('payments.cash.expectedSoFar')} : <strong data-testid="close-expected">{money(session.expectedAmount)}</strong>
+          {t('payments.cash.expectedSoFar')}{t('common.colon')}<strong data-testid="close-expected">{money(session.expectedAmount)}</strong>
         </Typography.Text>
         <label htmlFor="counted-amount">{t('payments.cash.counted')}</label>
         <DecimalInput id="counted-amount" aria-label={t('payments.cash.counted')} value={counted} onChange={setCounted} autoFocus />

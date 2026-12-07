@@ -1,10 +1,12 @@
 /**
- * Translations (i18next + react-i18next). Every visible text goes through t('key'); the texts live in fr.json
- * and ar.json (same keys in both files, checked by a test).
+ * Translations (i18next + react-i18next). Every visible text goes through t('key'); the texts live in fr.json,
+ * ar.json and en.json (same keys and placeholders in the three files, checked by a test). French is the default.
+ * English is for the interface only: printed documents and exports stay French / Arabic / bilingual.
  *
  * When the language changes, everything follows it in ONE place (the 'languageChanged' listener below):
- *  - <html lang dir>: "ar" + "rtl" for Arabic, "fr" + "ltr" for French;
- *  - dayjs (dates, month names of the antd date picker): locale "ar-dz" or "fr";
+ *  - <html lang dir>: "ar" + "rtl" for Arabic, "fr" / "en" + "ltr" for French / English;
+ *  - dayjs (dates, month names of the antd date picker): locale "ar-dz", "fr" or "en-gb" (British English, so
+ *    the short date 'L' stays DD/MM/YYYY like in French);
  *  - localStorage, so the login page opens in the last language used on this computer.
  * The antd locale and direction follow it too, in LocaleProvider.tsx.
  *
@@ -17,17 +19,19 @@ import dayjs from 'dayjs'
 import localizedFormat from 'dayjs/plugin/localizedFormat'
 import 'dayjs/locale/fr'
 import 'dayjs/locale/ar-dz'
+import 'dayjs/locale/en-gb'
 import fr from './fr.json'
 import ar from './ar.json'
+import en from './en.json'
 
-export const LANGUAGES = ['fr', 'ar'] as const
+export const LANGUAGES = ['fr', 'ar', 'en'] as const
 export type Language = (typeof LANGUAGES)[number]
 
 const STORAGE_KEY = 'erp.language'
 const DEFAULT_LANGUAGE: Language = 'fr'
 
 export function isLanguage(value: unknown): value is Language {
-  return value === 'fr' || value === 'ar'
+  return value === 'fr' || value === 'ar' || value === 'en'
 }
 
 export function directionOf(language: Language): 'ltr' | 'rtl' {
@@ -57,11 +61,14 @@ function storeLanguage(language: Language): void {
   }
 }
 
+/** dayjs locale per language. en-gb (not en): day first, DD/MM/YYYY, Monday first, like French. */
+const DAYJS_LOCALES: Record<Language, string> = { fr: 'fr', ar: 'ar-dz', en: 'en-gb' }
+
 /** Applies a language to everything outside React: the <html> element, dayjs and localStorage. */
 function applyLanguage(language: Language): void {
   document.documentElement.lang = language
   document.documentElement.dir = directionOf(language)
-  dayjs.locale(language === 'ar' ? 'ar-dz' : 'fr')
+  dayjs.locale(DAYJS_LOCALES[language])
   storeLanguage(language)
 }
 
@@ -73,6 +80,7 @@ void i18n.use(initReactI18next).init({
   resources: {
     fr: { translation: fr },
     ar: { translation: ar },
+    en: { translation: en },
   },
   lng: readStoredLanguage(),
   fallbackLng: DEFAULT_LANGUAGE,

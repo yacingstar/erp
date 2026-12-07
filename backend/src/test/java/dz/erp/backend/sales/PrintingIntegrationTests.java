@@ -130,6 +130,34 @@ class PrintingIntegrationTests extends SalesTestBase {
 		assertThat(pdf(s.owner(), SALES + "/" + id + "/pdf?lang=xx").code()).isEqualTo("VALIDATION_ERROR");
 	}
 
+	/**
+	 * Prompt 33: English is an INTERFACE language only. A user whose language is 'en' gets "en" from /me, and
+	 * printing with the default language still works and is French (no English print exists). The Excel exports with
+	 * lang=en (French headers) are checked in ReportsIntegrationTests.
+	 */
+	@Test
+	void englishUserGetsEnFromMeAndPrintsInFrench() {
+		JsonNode invoice = validatedSale(s.owner(), salesDoc("INVOICE", s, c1, List.of(sale(a, "2")),
+				"paymentMethod", "CASH"));
+		String phone = createUser(s.tenant(), s.companyId(), SystemRole.MANAGER);
+		Res saved = login(phone, PASSWORD).put("/api/auth/me/language", body("language", "en"));
+		assertThat(saved.status()).as("%s", saved.body()).isEqualTo(200);
+		assertThat(saved.at("/user/language").asString()).isEqualTo("en");
+
+		Api english = login(phone, PASSWORD); // a new login: the saved language comes back from the database
+		assertThat(english.get("/api/auth/me").at("/user/language").asString()).isEqualTo("en");
+
+		PdfDoc pdf = pdf(english, SALES + "/" + invoice.at("/id").asLong() + "/pdf").assertPdf();
+		assertThat(pdf.text()).contains("FACTURE", invoice.at("/number").asString(), "Mode de règlement");
+		assertThat(pdf.hasArabic()).isFalse();
+		assertThat(pdf(english, SALES + "/" + invoice.at("/id").asLong() + "/pdf?lang=en").code())
+			.as("there is no English print: ?lang=en is refused like any unknown value")
+			.isEqualTo("VALIDATION_ERROR");
+
+		Res other = login(phone, PASSWORD).put("/api/auth/me/language", body("language", "de"));
+		assertThat(other.code()).isEqualTo("VALIDATION_ERROR");
+	}
+
 	@Test
 	void draftPrintsWithWatermarkAndWithoutNumber() {
 		Res draft = createSale(s.owner(), salesDoc("INVOICE", s, c1, List.of(sale(a, "2")), "paymentMethod", "TERM"));

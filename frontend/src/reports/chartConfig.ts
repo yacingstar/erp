@@ -7,6 +7,7 @@
  * (format/number.ts: "1 234,56", Latin digits in both languages).
  */
 import { formatAmount, formatDecimal } from '../format/number'
+import i18n from '../i18n'
 import type { DayAmount } from './types'
 
 export interface SalesChartOptions {
@@ -57,7 +58,7 @@ export function salesChartConfig(days: readonly DayAmount[], options: SalesChart
           textDirection: options.rtl ? 'rtl' : 'ltr',
           callbacks: {
             label: (item: { parsed: { y: number | null } }) =>
-              `${options.label} : ${formatAmount(item.parsed.y ?? 0)} ${options.currencySymbol}`,
+              `${options.label}${i18n.t('common.colon')}${formatAmount(item.parsed.y ?? 0)} ${options.currencySymbol}`,
           },
         },
       },

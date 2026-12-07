@@ -7,7 +7,8 @@ import java.util.Map;
 import static java.util.Map.entry;
 
 /**
- * Texts of the Excel files, in French and Arabic (the user's language, {@code ?lang=fr|ar}). The Arabic texts reuse
+ * Texts of the Excel files, in French and Arabic (the user's language, {@code ?lang=fr|ar}; any other value, such as
+ * the English interface's {@code en}, gives French: exports stay French / Arabic for legal use). The Arabic texts reuse
  * the screens' / printed documents' words where they exist; the others are to be checked by a native speaker
  * (BLUEPRINT "Arabic review"). {@code {0}}, {@code {1}}: values put in by {@link #get(String, Object...)}.
  */

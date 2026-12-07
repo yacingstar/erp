@@ -132,7 +132,7 @@ class AuthRepository {
 	}
 
 	/**
-	 * The user changes their own interface language ('fr' or 'ar', also checked by the column's CHECK).
+	 * The user changes their own interface language ('fr', 'ar' or 'en', also checked by the column's CHECK).
 	 * Nothing is written when it is already that language (login sends it every time: no needless updated_at).
 	 */
 	void updateLanguage(long userId, String language) {

@@ -47,7 +47,7 @@ export function TemporaryPasswordModal({ value, onClose }: { value: TemporaryPas
           <Typography.Text>{t('users.password.intro', { name: value.name })}</Typography.Text>
           {value.login !== null && (
             <Typography.Text>
-              {t('users.password.login')} : <Typography.Text strong>{value.login}</Typography.Text>
+              {t('users.password.login')}{t('common.colon')}<Typography.Text strong>{value.login}</Typography.Text>
             </Typography.Text>
           )}
           <Flex align="center" gap={12} wrap>

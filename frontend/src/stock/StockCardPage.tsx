@@ -91,7 +91,7 @@ export default function StockCardPage() {
   ]
 
   const balances = (list: DepotQuantity[]) =>
-    list.length === 0 ? '—' : list.map((b) => `${b.depotCode} : ${formatQuantity(b.quantity)}`).join(' · ')
+    list.length === 0 ? '—' : list.map((b) => t('stock.card.depotBalance', { depot: b.depotCode, quantity: formatQuantity(b.quantity) })).join(' · ')
 
   return (
     <Flex vertical gap={16}>

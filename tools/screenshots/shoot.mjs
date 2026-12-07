@@ -3,14 +3,19 @@
  * README screenshots, taken from a RUNNING dev stack through the real UI (dev-only tool).
  *
  *   cd tools/screenshots && npm install
- *   node shoot.mjs --base-url http://localhost:5173 --login 0550000030 --password <pwd>
+ *   node shoot.mjs --base-url http://localhost:5173 --login 0550000030 --password <pwd> [--lang en]
  *
  * Options (or env variables):
  *   --base-url      SHOOT_BASE_URL      default http://localhost:5173
  *   --login         SHOOT_LOGIN         phone or email of the owner of the demo tenant
  *   --password      SHOOT_PASSWORD      never written anywhere by this script
  *   --browser-path  SHOOT_BROWSER_PATH  another Chromium-based browser (default: the installed Microsoft Edge)
+ *   --lang          SHOOT_LANG          fr | en | ar, default en: the language of the shots (file names end in -<lang>)
  *   --out           default <repo>/docs/screenshots
+ *
+ * Shots: dashboard, invoice, products, statement, counter in --lang ("<name>-<lang>.png"), plus the dashboard in the
+ * two other languages (dashboard-fr.png / dashboard-ar.png / dashboard-en.png), through the app's own language switch.
+ * The texts the script looks for (search placeholders, dialog titles) come from the app's json files of that language.
  *
  * Browser: playwright-core drives a browser already installed on the machine; it never downloads one.
  *  - Microsoft Edge (found in Program Files): normal Playwright launch, channel "msedge".
@@ -19,11 +24,11 @@
  *    first tab; the scale factor comes from --force-device-scale-factor, the viewport from the window size.
  *
  * Read-only: every API call other than GET is aborted, except login, company selection and the user's language
- * preference (the language switch saves it; the script switches back to French). The counter-sale basket lives only
- * in the page: no sale is ever sent.
+ * preference (the language switch saves it; at the end the script switches back to French, the default). The
+ * counter-sale basket lives only in the page: no sale is ever sent.
  */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -61,6 +66,17 @@ const baseUrl = (args['base-url'] ?? process.env.SHOOT_BASE_URL ?? 'http://local
 const login = args.login ?? process.env.SHOOT_LOGIN
 const password = args.password ?? process.env.SHOOT_PASSWORD
 const outDir = resolve(args.out ?? join(HERE, '..', '..', 'docs', 'screenshots'))
+const LANGS = ['fr', 'en', 'ar']
+const lang = args.lang ?? process.env.SHOOT_LANG ?? 'en'
+if (!LANGS.includes(lang)) {
+  console.error(`--lang must be one of ${LANGS.join(', ')}`)
+  process.exit(2)
+}
+/** The app's own texts, per language (frontend/src/i18n/<lang>.json). */
+const TEXTS = Object.fromEntries(
+  LANGS.map((l) => [l, JSON.parse(readFileSync(join(HERE, '..', '..', 'frontend', 'src', 'i18n', `${l}.json`), 'utf8'))]),
+)
+const text = TEXTS[lang]
 if (!login || !password) {
   console.error('Usage: node shoot.mjs --base-url http://localhost:5173 --login <phone> --password <pwd>')
   process.exit(2)
@@ -218,10 +234,15 @@ async function apiGet(page, path) {
   return response.json()
 }
 
-async function switchLanguage(page, label) {
-  await page.locator('.ant-segmented-item').filter({ hasText: label }).first().click()
-  const lang = label === 'العربية' ? 'ar' : 'fr'
-  await page.waitForFunction((l) => document.documentElement.lang === l, lang)
+/** Clicks the app's language switch (its label in that language: Français / English / العربية). */
+async function switchLanguage(page, to) {
+  if ((await page.evaluate(() => document.documentElement.lang)) === to) return
+  await page.locator('.ant-segmented-item').filter({ hasText: TEXTS[to].language[to] }).first().click()
+  await page.waitForFunction((l) => document.documentElement.lang === l, to)
+  if ((await page.evaluate(() => document.documentElement.dir)) !== (to === 'ar' ? 'rtl' : 'ltr')) {
+    throw new Error(`${to}: wrong text direction`)
+  }
+  await settle(page)
 }
 
 // ---------- run ----------
@@ -240,9 +261,10 @@ try {
     return route.abort('blockedbyclient')
   })
 
-  // login through the real login page, in French (the login page reads its language from localStorage)
+  // login through the real login page, in --lang (the login page reads its language from localStorage; the login
+  // saves it as the user's language: the script switches back to French, the default, at the end)
   await page.goto(`${baseUrl}/login`)
-  await page.evaluate(() => localStorage.setItem('erp.language', 'fr'))
+  await page.evaluate((l) => localStorage.setItem('erp.language', l), lang)
   await page.reload()
   await page.locator('input[autocomplete="username"]').fill(login)
   await page.locator('input[autocomplete="current-password"]').fill(password)
@@ -257,21 +279,18 @@ try {
   const me = await apiGet(page, '/auth/me')
   log(`logged in, company: ${me.currentCompany?.tradeName ?? me.currentCompany?.legalName}`)
 
-  // 1. dashboard FR
+  // 1. the dashboard in the three languages (the app's own switch), --lang last
   await page.goto(`${baseUrl}/app`)
-  await shoot(session, 'dashboard-fr.png')
-
-  // 2. dashboard AR (the app's own switch), then back to French
-  await switchLanguage(page, 'العربية')
-  if ((await page.evaluate(() => document.documentElement.dir)) !== 'rtl') throw new Error('dashboard-ar: not RTL')
-  await shoot(session, 'dashboard-ar.png')
-  await switchLanguage(page, 'Français')
   await settle(page)
+  for (const l of [...LANGS.filter((x) => x !== lang), lang]) {
+    await switchLanguage(page, l)
+    await shoot(session, `dashboard-${l}.png`)
+  }
 
   // 3. the validated invoice, opened from the invoice list
   await page.goto(`${baseUrl}/app/sales/invoices`)
   await settle(page)
-  const search = page.getByPlaceholder('Numéro ou nom du client')
+  const search = page.getByPlaceholder(text.sales.searchPlaceholder)
   await search.fill(INVOICE_NUMBER)
   await search.press('Enter')
   const row = page.locator('.ant-table-row').filter({ hasText: INVOICE_NUMBER }).first()
@@ -285,13 +304,13 @@ try {
   const fullHeight = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight))
   await session.setSize(INVOICE_WIDTH, Math.max(HEIGHT, fullHeight))
   await page.evaluate(() => window.scrollTo(0, 0))
-  await shoot(session, 'invoice-fr.png')
+  await shoot(session, `invoice-${lang}.png`)
   await session.setSize(WIDTH, HEIGHT)
 
   // 4. products
   await page.goto(`${baseUrl}/app/masterdata/products`)
   await page.locator('.ant-table-row').first().waitFor()
-  await shoot(session, 'products-fr.png')
+  await shoot(session, `products-${lang}.png`)
 
   // 5. statement of C006
   const customers = await apiGet(page, `/masterdata/customers?q=${STATEMENT_CUSTOMER}&page=0&size=20`)
@@ -299,12 +318,12 @@ try {
   if (!customer) throw new Error(`customer ${STATEMENT_CUSTOMER} not found`)
   await page.goto(`${baseUrl}/app/payments/statements?partnerType=CUSTOMER&partnerId=${customer.id}`)
   await page.locator('[data-testid="statement-closing"]').filter({ hasText: /\d/ }).waitFor()
-  await shoot(session, 'statement-fr.png')
+  await shoot(session, `statement-${lang}.png`)
 
   // 6. counter sale with 2 products in the basket (never validated: F9 is never pressed, POSTs are blocked)
   await page.goto(`${baseUrl}/app/sales/counter`)
   await settle(page)
-  const depotDialog = page.locator('.ant-modal').filter({ hasText: 'Choisissez le dépôt' })
+  const depotDialog = page.locator('.ant-modal').filter({ hasText: text.sales.counter.chooseDepot })
   if (await depotDialog.isVisible()) {
     log('choosing the depot (stored in this browser profile only)')
     // the depot whose cash box has an OPEN session (else the screen shows « Caisse fermée »; opening one = a write)
@@ -315,13 +334,18 @@ try {
     await page.locator('.ant-select-dropdown .ant-select-item-option').filter({ hasText: `${open.depotCode} — ` }).click()
     await settle(page)
   }
-  const scan = page.getByPlaceholder('Scanner / code, code-barres ou nom puis Entrée')
+  const scan = page.getByPlaceholder(text.documents.scan.placeholder)
   for (const [index, code] of COUNTER_PRODUCTS.entries()) {
     await scan.fill(code)
     await scan.press('Enter')
     await page.waitForFunction((n) => document.querySelectorAll('.ant-table-row').length >= n, index + 1)
   }
-  await shoot(session, 'counter-fr.png')
+  await shoot(session, `counter-${lang}.png`)
+
+  // back to French, the default (the login and the switch saved --lang as the account's language)
+  await page.goto(`${baseUrl}/app`)
+  await settle(page)
+  await switchLanguage(page, 'fr')
 } finally {
   await session.close()
 }
