@@ -9,6 +9,7 @@ import { askReload, isStaleVersion } from '../api/staleVersion'
 import { products, usePriceGrid, useSavePrices } from './api'
 import { cellKey, cellsToSave, effectivePrice, priceProblem, valuesFromGrid, type CellValues } from './priceGrid'
 import type { PriceGrid, PriceLevelColumn, PriceRow } from './types'
+import { systemName, unitCode } from '../i18n/systemLabels'
 
 interface PricesTabProps {
   productId: number
@@ -68,7 +69,7 @@ export function PriceGridEditor({ grid, baseUnitCode, canEdit, onDirtyChange }: 
           disabled={!canEdit}
           status={problem === null ? undefined : 'error'}
           placeholder={placeholder}
-          aria-label={`${level.name} — ${row.name}`}
+          aria-label={`${systemName('priceLevel', level.name)} — ${row.name}`}
           style={{ minWidth: 130 }}
           onChange={(next) => setValues((current) => ({ ...current, [key]: next }))}
         />
@@ -82,7 +83,7 @@ export function PriceGridEditor({ grid, baseUnitCode, canEdit, onDirtyChange }: 
   return (
     <Flex vertical gap={12}>
       <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-        {t('prices.help', { unit: baseUnitCode })}
+        {t('prices.help', { unit: unitCode(baseUnitCode) })}
       </Typography.Paragraph>
       {!canEdit && <Alert type="info" showIcon title={t('prices.readOnly')} />}
       {alertText !== null && <Alert type="error" showIcon title={alertText} />}
@@ -99,14 +100,14 @@ export function PriceGridEditor({ grid, baseUnitCode, canEdit, onDirtyChange }: 
             title: t('prices.level'),
             render: (_value, level) => (
               <Flex gap={8} align="center">
-                {level.name}
+                {systemName('priceLevel', level.name)}
                 {level.isDefault && <Tag color="blue">{t('priceLevels.default')}</Tag>}
               </Flex>
             ),
           },
           ...(baseRow === undefined
             ? []
-            : [{ key: 'base', title: t('prices.baseUnit', { unit: baseUnitCode }), render: (_value: unknown, level: PriceLevelColumn) => cell(level, baseRow) }]),
+            : [{ key: 'base', title: t('prices.baseUnit', { unit: unitCode(baseUnitCode) }), render: (_value: unknown, level: PriceLevelColumn) => cell(level, baseRow) }]),
           ...packagingRows.map((row) => ({
             key: `pack-${row.packagingId}`,
             title: `${row.name} (× ${formatQuantity(row.qtyPerPackage)})`,

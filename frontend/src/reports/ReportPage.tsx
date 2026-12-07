@@ -21,6 +21,7 @@ import { useFamilyTreeOptions } from '../masterdata/options'
 import { exportUrl, REPORTS_KEY, reportParams, reportsApi, type ReportFilters } from './api'
 import { initialFilters } from './reportLogic'
 import type { GroupRow, ReportRow } from './types'
+import { systemName, unitCode } from '../i18n/systemLabels'
 
 export type FilterKind = 'depot' | 'customer' | 'supplier' | 'family' | 'moveType'
 
@@ -106,7 +107,10 @@ export function ReportPage<R extends ReportRow>({ definition }: { definition: Re
       case 'TYPE':
         return t(`stock.moveTypes.${row.key}`)
       default:
-        return (language === 'ar' && row.labelAr ? row.labelAr : row.label) ?? ''
+        if (language === 'ar' && row.labelAr) return row.labelAr
+        if (dimension === 'CUSTOMER') return systemName('customer', row.label ?? '', row.code)
+        if (dimension === 'DEPOT') return systemName('depot', row.label ?? '', row.code)
+        return row.label ?? ''
     }
   }
 
@@ -118,10 +122,10 @@ export function ReportPage<R extends ReportRow>({ definition }: { definition: Re
     { key: 'group', title: t(`reports.dimensions.${dimension}`), render: (_v, r) => groupLabel(r) },
     ...(withQuantity
       ? [{ key: 'quantity', title: t('reports.columns.quantity'), align: 'end' as const,
-          render: (_v: unknown, r: R) => (r.quantity === null || r.quantity === undefined ? '' : `${formatQuantity(r.quantity)} ${r.unit ?? ''}`) }]
+          render: (_v: unknown, r: R) => (r.quantity === null || r.quantity === undefined ? '' : `${formatQuantity(r.quantity)} ${unitCode(r.unit ?? '')}`) }]
       : []),
     ...(dimension === 'PRODUCT' && definition.id === 'stock-moves'
-      ? [{ key: 'unit', title: t('reports.columns.unit'), render: (_v: unknown, r: R) => r.unit ?? '' }]
+      ? [{ key: 'unit', title: t('reports.columns.unit'), render: (_v: unknown, r: R) => unitCode(r.unit ?? '') }]
       : []),
     ...amountColumns.map((c) => ({
       key: c.key,

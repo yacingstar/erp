@@ -14,6 +14,7 @@ import { errorMessage } from '../i18n/errorMessage'
 import { useFamilyTreeOptions } from '../masterdata/options'
 import { queryOf, stockApi, STOCK_KEY } from './api'
 import type { LevelItem, LotQuantity } from './types'
+import { codeAndName, unitCode } from '../i18n/systemLabels'
 
 /**
  * Stock > Niveaux: quantity per depot + product (sum of its lots), filters depot / family / "sous le minimum" / q
@@ -55,7 +56,7 @@ export default function StockLevelsPage() {
       align: 'end',
       render: (_v, row) => (
         <span data-quantity={row.productCode}>
-          {formatQuantity(row.quantity)} {row.baseUnitCode}
+          {formatQuantity(row.quantity)} {unitCode(row.baseUnitCode)}
         </span>
       ),
     },
@@ -103,7 +104,7 @@ export default function StockLevelsPage() {
           placeholder={t('stock.allDepots')}
           value={depotId}
           onChange={setDepotId}
-          options={me.depots.map((d) => ({ value: d.id, label: `${d.code} — ${d.name}` }))}
+          options={me.depots.map((d) => ({ value: d.id, label: codeAndName('depot', d) }))}
         />
         <TreeSelect
           allowClear
@@ -138,7 +139,7 @@ export default function StockLevelsPage() {
         rowClassName={(row) => (row.belowMin ? 'row-below-min' : '')}
         expandable={{
           rowExpandable: (row) => row.lots.length > 0,
-          expandedRowRender: (row) => <LotsTable lots={row.lots} unit={row.baseUnitCode} />,
+          expandedRowRender: (row) => <LotsTable lots={row.lots} unit={unitCode(row.baseUnitCode)} />,
         }}
         pagination={{
           current: page + 1,

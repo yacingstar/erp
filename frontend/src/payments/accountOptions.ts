@@ -1,6 +1,7 @@
 import { useSession } from '../auth/session'
 import { useActiveAccounts, useCashAccounts } from './api'
 import type { AccountKind, Direction, PaymentMethodCode } from './types'
+import { codeAndName } from '../i18n/systemLabels'
 
 export interface AccountOption {
   value: number
@@ -30,12 +31,12 @@ export function useAccountOptions(): { options: AccountOption[]; loading: boolea
   const cash = useCashAccounts(!canView && hasPermission('treasury.cash_session'))
   if (canView) {
     return {
-      options: (all.data ?? []).map((a) => ({ value: a.id, label: `${a.code} — ${a.name}`, kind: a.kind })),
+      options: (all.data ?? []).map((a) => ({ value: a.id, label: codeAndName('account', a), kind: a.kind })),
       loading: all.isFetching,
     }
   }
   return {
-    options: (cash.data ?? []).map((a) => ({ value: a.id, label: `${a.code} — ${a.name}`, kind: 'CASH' as const })),
+    options: (cash.data ?? []).map((a) => ({ value: a.id, label: codeAndName('account', a), kind: 'CASH' as const })),
     loading: cash.isFetching,
   }
 }

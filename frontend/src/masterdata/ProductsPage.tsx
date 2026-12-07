@@ -17,6 +17,7 @@ import { useFamilyTreeOptions, useTaxRateOptions, useUnitOptions } from './optio
 import { PackagingsTab } from './PackagingsTab'
 import { PricesTab } from './PricesTab'
 import type { ProductDetail, ProductListItem } from './types'
+import { unitCode } from '../i18n/systemLabels'
 
 /** The values of the product form (the field names are those of the API request). */
 interface ProductFormValues {
@@ -101,7 +102,7 @@ export default function ProductsPage() {
             render: (_value, row) => (language === 'ar' && row.nameAr ? <span dir="rtl">{row.nameAr}</span> : row.nameFr),
           },
           { key: 'family', title: t('products.family'), dataIndex: 'familyName' },
-          { key: 'unit', title: t('products.unit'), dataIndex: 'baseUnitCode' },
+          { key: 'unit', title: t('products.unit'), dataIndex: 'baseUnitCode', render: (code: string) => unitCode(code) },
           {
             key: 'tax',
             title: t('products.tax'),

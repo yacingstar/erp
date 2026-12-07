@@ -10,6 +10,7 @@ import { useDrawerSelection } from '../crud/useDrawerSelection'
 import { formatRate } from '../format/number'
 import { priceLevels, taxRates, units } from './api'
 import type { PriceLevel, TaxRate, Unit } from './types'
+import { systemName } from '../i18n/systemLabels'
 
 /**
  * Référentiels: the three small reference tables of the company, as tabs: TVA rates, units, price levels.
@@ -57,7 +58,7 @@ function TaxRatesTab() {
         editPermission="masterdata.edit"
         columns={[
           { key: 'code', title: t('fields.code'), dataIndex: 'code' },
-          { key: 'name', title: t('fields.name'), dataIndex: 'name' },
+          { key: 'name', title: t('fields.name'), dataIndex: 'name', render: (name: string, row) => systemName('taxRate', name, row.code) },
           { key: 'rate', title: t('taxRates.rate'), dataIndex: 'rate', align: 'end', render: (rate: number) => `${formatRate(rate)} %` },
           activeColumn(t),
         ]}
@@ -205,7 +206,7 @@ function PriceLevelsTab() {
             dataIndex: 'name',
             render: (name: string, row) => (
               <Flex gap={8} align="center">
-                {name}
+                {systemName('priceLevel', name)}
                 {row.isDefault && <Tag color="blue">{t('priceLevels.default')}</Tag>}
               </Flex>
             ),
@@ -217,7 +218,7 @@ function PriceLevelsTab() {
         onNew={drawer.openNew}
         onOpen={(row) => drawer.openEdit(row.id)}
         archive={{ ...archive, disabledReason: (row) => (row.isDefault ? t('errors.CANNOT_ARCHIVE_DEFAULT') : null) }}
-        rowLabel={(row) => row.name}
+        rowLabel={(row) => systemName('priceLevel', row.name)}
       />
       <EntityDrawer<PriceLevelForm, PriceLevel>
         open={drawer.open}

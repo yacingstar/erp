@@ -47,6 +47,7 @@ import { isConfirmationError, sendWithConfirmations, useSaleConfirmations } from
 import { counterMethods, missingChequeFields, type ChequeFields } from './counterPayment'
 import { taxFlags } from './salesDocument'
 import type { PaymentMethod, SalesConfirmations, SalesDetail } from './types'
+import { codeAndName, systemName } from '../i18n/systemLabels'
 
 interface LastSale {
   id: number
@@ -126,7 +127,7 @@ export default function CounterPage() {
   const [serverSaysClosed, setServerSaysClosed] = useState(false)
   const cashBlocked = sessionClosed || (serverSaysClosed && openBox === undefined)
   // CARD / TRANSFER: the active BANK / CCP accounts (sales.counter endpoint: a cashier can read them too)
-  const bankOptions = (useCounterBankAccounts().data ?? []).map((a) => ({ value: a.id, label: `${a.code} — ${a.name}` }))
+  const bankOptions = (useCounterBankAccounts().data ?? []).map((a) => ({ value: a.id, label: codeAndName('account', a) }))
   const canOverridePrice = hasPermission('sales.price_override')
   const confirmations = useSaleConfirmations({
     currency: me.currentCompany?.currency,
@@ -358,10 +359,10 @@ export default function CounterPage() {
                 style={{ minWidth: 200 }}
                 value={depotId}
                 onChange={chooseDepot}
-                options={me.depots.map((d) => ({ value: d.id, label: `${d.code} — ${d.name}` }))}
+                options={me.depots.map((d) => ({ value: d.id, label: codeAndName('depot', d) }))}
               />
             ) : (
-              depot !== undefined && <Tag>{`${depot.code} — ${depot.name}`}</Tag>
+              depot !== undefined && <Tag>{codeAndName('depot', depot)}</Tag>
             )}
           </Flex>
           <Flex align="center" gap={12}>
@@ -445,7 +446,7 @@ export default function CounterPage() {
                 style={isComptoir ? undefined : { borderColor: token.colorWarning, background: token.colorWarningBg }}
               >
                 <Typography.Text strong style={{ fontSize: 18 }} data-testid="counter-customer">
-                  {isComptoir ? t('sales.counterCustomer') : (exposure.data?.customerName ?? '…')}
+                  {isComptoir ? t('sales.counterCustomer') : systemName('customer', exposure.data?.customerName ?? '…')}
                 </Typography.Text>
                 {!isComptoir && exposure.data !== undefined && (
                   <div style={{ marginTop: 8 }}>
@@ -571,7 +572,7 @@ export default function CounterPage() {
           style={{ width: '100%' }}
           placeholder={t('sales.counter.chooseDepot')}
           onChange={chooseDepot}
-          options={me.depots.map((d) => ({ value: d.id, label: `${d.code} — ${d.name}` }))}
+          options={me.depots.map((d) => ({ value: d.id, label: codeAndName('depot', d) }))}
         />
       </Modal>
       {me.depots.length === 0 && <Result status="warning" title={t('sales.counter.noDepot')} />}

@@ -4,6 +4,7 @@ import { DecimalInput } from '../components/DecimalInput'
 import { decimalRule, email, LIMITS, maxLength, required } from '../crud/rules'
 import { usePriceLevelOptions } from './options'
 import { WILAYA_OPTIONS } from './wilayas'
+import { systemName } from '../i18n/systemLabels'
 
 /** The values of the customer / supplier form (the field names are those of the API request). */
 export interface PartnerFormValues {
@@ -157,7 +158,7 @@ export function PartnerFormFields({ customer, codeLocked = false }: { customer: 
                   options={levels.options}
                   placeholder={
                     levels.defaultLevel
-                      ? t('customers.defaultLevel', { name: levels.defaultLevel.name })
+                      ? t('customers.defaultLevel', { name: systemName('priceLevel', levels.defaultLevel.name) })
                       : t('customers.defaultLevelShort')
                   }
                 />

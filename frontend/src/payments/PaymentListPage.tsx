@@ -11,6 +11,7 @@ import { formatMoney } from '../format/number'
 import { DIRECTION_OF_KIND, PAYMENT_LIST_KEY, paymentPath, paymentsApi, refundPath, useActiveAccounts, writePermission } from './api'
 import { InstrumentStatusTag } from './InstrumentStatusTag'
 import { PAYMENT_METHOD_CODES, type PaymentListItem, type PaymentMethodCode } from './types'
+import { codeAndName, systemName } from '../i18n/systemLabels'
 
 /**
  * Paiements > Encaissements (IN, from customers) / Décaissements (OUT, to suppliers): the shared DocumentListPage
@@ -34,15 +35,15 @@ export default function PaymentListPage() {
   const columns: TableColumnsType<PaymentListItem> = [
     { key: 'number', title: t('documents.fields.number'), dataIndex: 'number', sorter: true, render: (n?: string) => n ?? t('documents.noNumber') },
     { key: 'paymentDate', title: t('payments.fields.date'), dataIndex: 'paymentDate', sorter: true, render: formatDate },
-    { key: 'partner', title: t(isIn ? 'documents.fields.customer' : 'documents.fields.supplier'), dataIndex: 'partnerName' },
+    { key: 'partner', title: t(isIn ? 'documents.fields.customer' : 'documents.fields.supplier'), dataIndex: 'partnerName', render: (name: string) => systemName('customer', name) },
     {
       key: 'method',
       title: t('payments.fields.method'),
       render: (_v, row) => (
         <>
           {t(`payments.methods.${row.method}`)}
-          {row.instrumentNumber !== undefined && ` ${row.instrumentNumber}`}{' '}
-          {row.instrumentStatus !== undefined && row.status === 'VALIDATED' && <InstrumentStatusTag status={row.instrumentStatus} />}
+          {row.instrumentNumber != null && ` ${row.instrumentNumber}`}{' '}
+          {row.instrumentStatus != null && row.status === 'VALIDATED' && <InstrumentStatusTag status={row.instrumentStatus} />}
         </>
       ),
     },
@@ -98,7 +99,7 @@ export default function PaymentListPage() {
               placeholder={t('payments.allAccounts')}
               value={accountId}
               onChange={setAccountId}
-              options={(accounts.data ?? []).map((a) => ({ value: a.id, label: `${a.code} — ${a.name}` }))}
+              options={(accounts.data ?? []).map((a) => ({ value: a.id, label: codeAndName('account', a) }))}
             />
           )}
         </>

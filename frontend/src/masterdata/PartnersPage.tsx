@@ -17,6 +17,7 @@ import { usePriceLevelOptions } from './options'
 import { PartnerFormFields, type PartnerFormValues } from './PartnerFormFields'
 import type { CustomerDetail, CustomerRequest, PartnerListItem, SupplierRequest } from './types'
 import { WILAYA_OPTIONS } from './wilayas'
+import { systemName } from '../i18n/systemLabels'
 
 /** The code of the customer used for counter sales: it can't be archived and its code can't change. */
 const COUNTER_CODE = 'COMPTOIR'
@@ -88,10 +89,10 @@ export function PartnersPage({ kind }: { kind: 'customer' | 'supplier' }) {
         onNew={drawer.openNew}
         onOpen={(row) => drawer.openEdit(row.id)}
         archive={{ ...archive, allowed: (row) => !(isCustomer && row.code === COUNTER_CODE) }}
-        rowLabel={(row) => row.name}
+        rowLabel={(row) => systemName('customer', row.name, row.code)}
         columns={[
           { key: 'code', title: t('fields.code'), dataIndex: 'code', sorter: true },
-          { key: 'name', title: t('partner.name'), dataIndex: 'name', sorter: true },
+          { key: 'name', title: t('partner.name'), dataIndex: 'name', sorter: true, render: (name: string, row) => systemName('customer', name, row.code) },
           { key: 'phone', title: t('fields.phone'), dataIndex: 'phone' },
           { key: 'wilaya', title: t('fields.wilaya'), dataIndex: 'wilaya', sorter: true },
           ...(isCustomer

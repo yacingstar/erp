@@ -221,7 +221,7 @@ describe('Paramètres > Rôles: role editor', () => {
   it('shows the Arabic descriptions in Arabic', async () => {
     rolesBackend()
     await renderScreen(<RolesPage />, { permissions: MANAGER, language: 'ar' })
-    fireEvent.click(await screen.findByText('Caissier'))
+    fireEvent.click(await screen.findByText('أمين الصندوق'))
     expect(await screen.findByRole('checkbox', { name: /البيع في الشباك/ })).toBeTruthy()
     expect(screen.getByRole('group', { name: 'المبيعات' })).toBeTruthy()
     await changeLanguage('fr')

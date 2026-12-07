@@ -19,6 +19,7 @@ import { errorMessage } from '../i18n/errorMessage'
 import { exportUrl, REPORTS_KEY, reportParams, reportsApi, type ReportFilters } from './api'
 import { currentMonth } from './reportLogic'
 import type { CashJournalRow } from './types'
+import { codeAndName, systemName } from '../i18n/systemLabels'
 
 export default function CashJournalPage() {
   const { t } = useTranslation()
@@ -62,7 +63,7 @@ export default function CashJournalPage() {
     { key: 'at', title: t('reports.cash.at'), render: (_v, r) => formatDateTime(r.at) },
     { key: 'type', title: t('reports.cash.type'), render: (_v, r) => typeOf(r) },
     { key: 'label', title: t('reports.cash.label'), render: (_v, r) => r.label ?? '' },
-    { key: 'reference', title: t('reports.cash.reference'), render: (_v, r) => [r.paymentNumber, r.partnerName].filter(Boolean).join(' — ') },
+    { key: 'reference', title: t('reports.cash.reference'), render: (_v, r) => [r.paymentNumber, r.partnerName && systemName('customer', r.partnerName)].filter(Boolean).join(' — ') },
     { key: 'in', title: t('reports.cash.in'), align: 'end', render: (_v, r) => money(r.amountIn) },
     { key: 'out', title: t('reports.cash.out'), align: 'end', render: (_v, r) => money(r.amountOut) },
     { key: 'balance', title: t('reports.cash.balance'), align: 'end', render: (_v, r) => (r.rowType === 'MOVEMENT' ? money(r.balance) : '') },
@@ -98,7 +99,7 @@ export default function CashJournalPage() {
           loading={accounts.isFetching}
           value={accountId}
           onChange={(id: number) => setFilters((f) => ({ ...f, accountId: id }))}
-          options={cashBoxes.map((a) => ({ value: a.id, label: `${a.code} — ${a.name}` }))}
+          options={cashBoxes.map((a) => ({ value: a.id, label: codeAndName('account', a) }))}
         />
         <DatePicker.RangePicker
           aria-label={t('reports.period')}

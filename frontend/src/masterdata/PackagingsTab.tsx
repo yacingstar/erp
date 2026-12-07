@@ -8,6 +8,7 @@ import { errorMessage } from '../i18n/errorMessage'
 import { formatQuantity } from '../format/number'
 import { usePackagingMutations } from './api'
 import type { Packaging } from './types'
+import { unitCode } from '../i18n/systemLabels'
 
 interface PackagingForm {
   name: string
@@ -99,7 +100,7 @@ export function PackagingsTab({ productId, packagings, baseUnitCode, canEdit }: 
   return (
     <Flex vertical gap={12}>
       <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-        {t('packagings.help', { unit: baseUnitCode })}
+        {t('packagings.help', { unit: unitCode(baseUnitCode) })}
       </Typography.Paragraph>
       {alertText !== null && <Alert type="error" showIcon title={alertText} />}
 
@@ -135,7 +136,7 @@ export function PackagingsTab({ productId, packagings, baseUnitCode, canEdit }: 
             },
             {
               key: 'qty',
-              title: t('packagings.qty', { unit: baseUnitCode }),
+              title: t('packagings.qty', { unit: unitCode(baseUnitCode) }),
               align: 'end',
               render: (_value, row) =>
                 isEditing(row) ? (

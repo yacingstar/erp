@@ -8,6 +8,7 @@ import { LIMITS, maxLength, required } from '../crud/rules'
 import { useDrawerSelection } from '../crud/useDrawerSelection'
 import { PermissionChecklist } from './PermissionChecklist'
 import { roles, type Role, type RoleRequest } from './usersApi'
+import { systemName } from '../i18n/systemLabels'
 
 /**
  * Paramètres > Rôles (platform.users.manage): the ready-made roles (Propriétaire, Gérant, Caissier…: read-only,
@@ -25,7 +26,7 @@ export default function RolesPage() {
 
   function duplicate(role: Role) {
     setCopy((previous) => ({
-      values: { name: t('roles.copyName', { name: role.name }), permissions: role.permissions },
+      values: { name: t('roles.copyName', { name: role.system ? systemName('role', role.name) : role.name }), permissions: role.permissions },
       n: (previous?.n ?? 0) + 1,
     }))
     drawer.openNew()
@@ -46,7 +47,7 @@ export default function RolesPage() {
           drawer.openNew()
         }}
         onOpen={(row) => drawer.openEdit(row.id)}
-        rowLabel={(row) => row.name}
+        rowLabel={(row) => (row.system ? systemName('role', row.name) : row.name)}
         note={<Alert type="info" showIcon title={t('roles.note')} />}
         archive={{ ...archive, allowed: (row) => !row.system }}
         columns={[
@@ -55,7 +56,7 @@ export default function RolesPage() {
             title: t('fields.name'),
             render: (_v, row) => (
               <Flex gap={6} align="center">
-                {row.name}
+                {row.system ? systemName('role', row.name) : row.name}
                 {row.system ? <Tag color="blue">{t('roles.system')}</Tag> : <Tag>{t('roles.custom')}</Tag>}
               </Flex>
             ),
@@ -85,12 +86,12 @@ export default function RolesPage() {
         open={drawer.open}
         onClose={drawer.close}
         formKey={drawer.isEdit ? drawer.formKey : `new-${copy?.n ?? 0}`}
-        title={detail ? detail.name : t('roles.new')}
+        title={detail ? (detail.system ? systemName('role', detail.name) : detail.name) : t('roles.new')}
         loading={drawer.loading}
         loadError={drawer.loadError}
         readOnly={system}
         width={720}
-        initialValues={detail ? { name: detail.name, permissions: detail.permissions } : (copy?.values ?? { permissions: [] })}
+        initialValues={detail ? { name: detail.system ? systemName('role', detail.name) : detail.name, permissions: detail.permissions } : (copy?.values ?? { permissions: [] })}
         save={(values) => (detail ? roles.update(detail.id, values) : roles.create(values))}
         onSaved={(saved) => {
           void archive.refresh()

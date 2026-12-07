@@ -1649,5 +1649,45 @@
       "user_access": "Access",
       "role": "Role"
     }
+  },
+  "systemLabels": {
+    "roles": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "cashier": "Cashier",
+      "storekeeper": "Storekeeper",
+      "sales": "Salesperson"
+    },
+    "priceLevels": {
+      "wholesale": "Wholesale",
+      "semiWholesale": "Semi-wholesale",
+      "retail": "Retail"
+    },
+    "customers": {
+      "counter": "Counter customer"
+    },
+    "accounts": {
+      "mainCashBox": "Main cash box"
+    },
+    "depots": {
+      "main": "Main depot"
+    },
+    "units": {
+      "pcs": "Piece",
+      "kg": "Kilogram",
+      "l": "Litre",
+      "m": "Metre"
+    },
+    "unitCodes": {
+      "PCS": "pcs",
+      "KG": "kg",
+      "L": "L",
+      "M": "m"
+    },
+    "taxRates": {
+      "tva19": "VAT 19%",
+      "tva9": "VAT 9%",
+      "exempt": "Exempt"
+    }
   }
 }
