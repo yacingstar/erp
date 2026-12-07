@@ -11,8 +11,8 @@ do not contradict it; it changes only by explicit decision of the developer.
 ## 2. Stack
 
 - Java 25 (LTS)
-- Spring Boot 4.1.2
-- Spring Modulith 2.1.1 (module boundaries enforced)
+- Spring Boot 4.2.0
+- Spring Modulith 2.2.0 (module boundaries enforced)
 - Maven, via the wrapper (`mvnw`) in `backend/`
 - PostgreSQL 18 (Docker, see `compose.yaml`)
 - Flyway for migrations
@@ -76,6 +76,25 @@ java -jar target\backend-0.0.1-SNAPSHOT.jar list-tenants
   (in `deploy/`); with `SPRING_PROFILES_ACTIVE=prod` they refuse the dev defaults above.
 - The Windows console may show accents wrongly (code page); the data in the database is correct (checked).
   `chcp 65001` before the command should fix the display (not tested).
+
+Demo data (screenshots, video, README) — a FRESH demo tenant filled through the real REST API by
+`tools/seed-demo/seed.mjs` (plain Node, no dependency, nothing to install). On a clean dev database:
+1. `docker compose up -d` at the repo root.
+2. In `backend/`: `.\mvnw -q package -DskipTests`, then start the app (`.\mvnw spring-boot:run`, or
+   `java -jar target\backend-0.0.1-SNAPSHOT.jar`) and wait for "Started BackendApplication".
+3. In `backend/`, onboard the demo tenant (prints the owner's password once):
+   ```
+   java -jar target\backend-0.0.1-SNAPSHOT.jar onboard-tenant --name "Démo Grossiste" --company "Démo Grossiste SARL" --owner-name "Propriétaire Démo" --owner-phone 0550000001 --owner-email demo@example.dz --subscription-until 2027-12-31
+   ```
+4. At the repo root: `node tools/seed-demo/seed.mjs --base-url http://localhost:8080 --login 0550000001 --password <printed password>`
+   (about 1 minute, ~930 API calls). Add `--new-password <pwd>` only if the API asks for a password change first.
+- It refuses (exit 1, nothing changed) when the tenant already has products: one run per fresh tenant. Any API error
+  stops it at once (exit 1, error code + message printed); a half-filled tenant is not reused: onboard another one.
+- Same data at every run (fixed random seed); the document dates cover the 90 days before the day it runs. Counter
+  sales and cash sessions are always today (the API dates them itself).
+- It prints a summary (counts per kind) and the temporary passwords of the 2 demo users it creates (their logins:
+  0770 + the tenant id on 4 digits + 01 / 02).
+- Then `npm run dev` in `frontend/` and log in at http://localhost:5173 with the owner's phone and password.
 
 ## 4. Database rules (always follow)
 
