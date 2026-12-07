@@ -10,7 +10,7 @@ branch `feature/auth` deleted).
 | Tenant | Démo Grossiste (id 10), subscription until 2027-12-31 |
 | Company | Démo Grossiste SARL (id 9), depot PRIN (id 7) |
 | Login (phone) | **0550000001** (stored as `+213550000001`), or email `demo@example.dz` |
-| Password | **3jfD2a5itvAv** |
+| Password | <printed by onboard-tenant> |
 
 The owner sees everything (35 permissions). There is no "change password" endpoint yet.
 

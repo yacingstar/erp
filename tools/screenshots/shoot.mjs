@@ -36,6 +36,7 @@ const EDGE_PATHS = [
 ]
 const WIDTH = 1440
 const HEIGHT = 900
+const INVOICE_WIDTH = 1700 // the lines table of an invoice (up to « Marge ») does not fit in WIDTH
 const SCALE = 2
 const CDP_PORT = 9339
 const INVOICE_NUMBER = 'FA-2026-00001'
@@ -90,7 +91,7 @@ async function openEdge() {
   return {
     context,
     page,
-    setHeight: (height) => page.setViewportSize({ width: WIDTH, height }),
+    setSize: (width, height) => page.setViewportSize({ width, height }),
     capture: (file) => page.screenshot({ path: file, animations: 'disabled' }),
     close: () => browser.close(),
   }
@@ -138,34 +139,34 @@ async function openOtherChromium(executable) {
   // in some headless builds. The viewport size is set through the window size, minus the window frame measured here.
   const cdp = await context.newCDPSession(page)
   const { windowId } = await cdp.send('Browser.getWindowForTarget')
-  const metrics = async (height) => {
+  const metrics = async (width, height) => {
     for (let attempt = 0; attempt < 5; attempt++) {
       const [w, h] = await page.evaluate(() => [innerWidth, innerHeight])
-      if (w === WIDTH && h === height) return
+      if (w === width && h === height) return
       const { bounds } = await cdp.send('Browser.getWindowBounds', { windowId })
       await cdp.send('Browser.setWindowBounds', {
         windowId,
-        bounds: { width: bounds.width + WIDTH - w, height: bounds.height + height - h },
+        bounds: { width: bounds.width + width - w, height: bounds.height + height - h },
       })
       await page.waitForTimeout(400)
     }
     const [w, h] = await page.evaluate(() => [innerWidth, innerHeight])
-    throw new Error(`Viewport is ${w} x ${h}, wanted ${WIDTH} x ${height}`)
+    throw new Error(`Viewport is ${w} x ${h}, wanted ${width} x ${height}`)
   }
-  let currentHeight = HEIGHT
+  let current = [WIDTH, HEIGHT]
   await page.goto('about:blank')
-  await metrics(HEIGHT)
+  await metrics(...current)
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] })
   await cdp.send('Emulation.setTimezoneOverride', { timezoneId: 'Africa/Algiers' })
   return {
     context,
     page,
-    setHeight: async (height) => {
-      currentHeight = height
-      await metrics(height)
+    setSize: async (width, height) => {
+      current = [width, height]
+      await metrics(width, height)
     },
     capture: async (file) => {
-      await metrics(currentHeight) // the browser may change its window size on its own (first navigation)
+      await metrics(...current) // the browser may change its window size on its own (first navigation)
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' })
       writeFileSync(file, Buffer.from(data, 'base64'))
     },
@@ -278,13 +279,14 @@ try {
   await settle(page)
   await row.click()
   await page.waitForURL(/\/app\/sales\/invoices\/\d+/)
+  await session.setSize(INVOICE_WIDTH, HEIGHT) // wider first: the page height depends on the width
   await settle(page)
   // tall enough for header, all lines and the totals: the page's own height
   const fullHeight = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight))
-  await session.setHeight(Math.max(HEIGHT, fullHeight))
+  await session.setSize(INVOICE_WIDTH, Math.max(HEIGHT, fullHeight))
   await page.evaluate(() => window.scrollTo(0, 0))
   await shoot(session, 'invoice-fr.png')
-  await session.setHeight(HEIGHT)
+  await session.setSize(WIDTH, HEIGHT)
 
   // 4. products
   await page.goto(`${baseUrl}/app/masterdata/products`)

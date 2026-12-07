@@ -1,0 +1,8 @@
+Copyright (c) 2026 Laib Ahmed Yacine. All rights reserved.
+
+This source code is published for viewing only. No permission is granted to use, copy, modify, merge,
+publish, distribute, sublicense or sell any part of it without the prior written permission of the author.
+
+Third-party files keep their own licenses (for example the Noto fonts in
+backend/src/main/resources/print/fonts/ under the SIL Open Font License, and the Maven Wrapper under the
+Apache License 2.0).

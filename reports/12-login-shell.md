@@ -152,7 +152,7 @@ Open http://localhost:5173 → you land on the login page.
 | | |
 |---|---|
 | Login | **0550000001** (or `demo@example.dz`) |
-| Password | **3jfD2a5itvAv** |
+| Password | <printed by onboard-tenant> |
 
 Things to try: switch to العربية on the login page (everything flips right-to-left); log in (one company → straight to the
 dashboard); open the user menu → "Changer le mot de passe"; switch language in the header (saved on your user: log out

@@ -223,10 +223,11 @@ Production deployment (one VPS, Docker Compose, Caddy, backups) is described in 
 
 ## How it was built
 
-Product design, architecture, business rules, review and testing are by the author, Laib Ahmed Yacine. Most of the
-code was written with Claude Code, following numbered prompts written by the author, one step and one branch at a
-time. The [reports/](reports/) folder holds the report of each prompt.
+Product design, architecture, business rules, review and testing are by the author, Laib Ahmed Yacine. 
+Most of the code was written with Claude Code, following numbered prompts that the author planned and reviewed,
+the later ones designed with Claude as an architecture assistant. Each prompt ran on its own branch and was
+merged through a pull request after review and CI. The [reports/](reports/) folder holds the report of each prompt.
 
 ## License
 
-License: to be decided.
+All rights reserved — the code is public for reading; see [LICENSE](LICENSE).
