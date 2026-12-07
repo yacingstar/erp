@@ -11,13 +11,11 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
-import dz.erp.backend.platform.onboarding.NonSuperuserOwnerProductionTestsAccess;
-
 /**
  * deploy/compose.prod.yaml (report 25) keeps its promises. No Docker: the file is read as text (the tests run in
  * backend/).
  */
-class ProductionComposeTests {
+public class ProductionComposeTests {
 
 	private static String compose() throws IOException {
 		return Files.readString(Path.of("..", "deploy", "compose.prod.yaml"), StandardCharsets.UTF_8);
@@ -30,10 +28,17 @@ class ProductionComposeTests {
 		return m.group(1);
 	}
 
+	/** The image of the "postgres" service: NonSuperuserOwnerProductionTests starts exactly this one. */
+	public static String postgresImage() throws IOException {
+		Matcher m = Pattern.compile("(?m)^    image: (\\S+)").matcher(service(compose(), "postgres"));
+		assertThat(m.find()).as("image of the postgres service").isTrue();
+		return m.group(1);
+	}
+
 	@Test
 	void exactImageTagsAndThePostgresOfTheNonSuperuserTest() throws IOException {
 		String compose = compose();
-		assertThat(service(compose, "postgres")).contains("image: " + NonSuperuserOwnerProductionTestsAccess.IMAGE);
+		assertThat(postgresImage()).startsWith("postgres:");              // its exact tag: checked in the loop below
 		for (Matcher m = Pattern.compile("image: (\\S+)").matcher(compose); m.find();) {
 			String image = m.group(1);
 			if (!image.startsWith("erp-")) {                       // our own images are tagged with the git commit
